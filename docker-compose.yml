@@ -1,0 +1,20 @@
+services:
+  simple-wiring-web-tool:
+    build: .
+    container_name: simple-wiring-web-tool
+    restart: unless-stopped
+    ports:
+      - "${WIRING_PORT:-5005}:5005"
+    env_file:
+      - .env
+    environment:
+      - WIRING_DATA_DIR=/app/data
+      - PORT=5005
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5005/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

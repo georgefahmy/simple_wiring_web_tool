@@ -1,0 +1,1285 @@
+{
+  "version": 1,
+  "name": "Sample Wiring Schematic",
+  "updatedAt": "2026-11-29T19:53:58.777993+00:00",
+  "pages": [
+    {
+      "id": "page-wiring-starter",
+      "name": "Wiring Harness (Starter)",
+      "mode": "detailed",
+      "showAllWireLabels": true,
+      "showAllPinLabels": true,
+      "defaultRouting": "orthogonal",
+      "boxes": [
+        {
+          "id": "box-vpx",
+          "label": "VPX Pro",
+          "subtitle": "Vertical Power X-Pro",
+          "x": 120,
+          "y": 120,
+          "width": 230,
+          "height": 340,
+          "color": "#0f766e",
+          "connectors": [
+            {
+              "id": "conn-vpx-j8",
+              "label": "J8",
+              "presetId": "vpx-j8",
+              "side": "right",
+              "offset": 0.3,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "conn-vpx-j8-p1",
+                  "number": "1",
+                  "label": "Boost Pump Power",
+                  "awg": "18",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j8-p2",
+                  "number": "2",
+                  "label": "Avionics / Trim Power",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j8-p3",
+                  "number": "3",
+                  "label": "Intercom Power",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j8-p4",
+                  "number": "4",
+                  "label": "Garmin G5 Power",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j8-p5",
+                  "number": "5",
+                  "label": "P-Mag 1 Power",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j8-p6",
+                  "number": "6",
+                  "label": "P-Mag 2 Power",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j8-p7",
+                  "number": "7",
+                  "label": "Taxi Light L",
+                  "awg": "18",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j8-p8",
+                  "number": "8",
+                  "label": "Taxi Light R",
+                  "awg": "18",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            },
+            {
+              "id": "conn-vpx-j1",
+              "label": "J1",
+              "presetId": "dsub-9",
+              "side": "right",
+              "offset": 0.78,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "conn-vpx-j1-p1",
+                  "number": "1",
+                  "label": "Serial Tx",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p2",
+                  "number": "2",
+                  "label": "Serial Rx",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p3",
+                  "number": "3",
+                  "label": "Serial GND",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p4",
+                  "number": "4",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p5",
+                  "number": "5",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p6",
+                  "number": "6",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p7",
+                  "number": "7",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p8",
+                  "number": "8",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-vpx-j1-p9",
+                  "number": "9",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "box-hdx-pfd",
+          "label": "HDX1100 PFD",
+          "subtitle": "Primary Flight Display",
+          "x": 580,
+          "y": 110,
+          "width": 290,
+          "height": 240,
+          "color": "#1d4ed8",
+          "connectors": [
+            {
+              "id": "conn-hdx-d15",
+              "label": "D15 Main",
+              "presetId": "dsub-15",
+              "side": "left",
+              "offset": 0.5,
+              "layout": "dual-dsub",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "conn-hdx-d15-p1",
+                  "number": "1",
+                  "label": "+12V Power",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p2",
+                  "number": "2",
+                  "label": "Ground",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p3",
+                  "number": "3",
+                  "label": "Serial 1 Rx",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p4",
+                  "number": "4",
+                  "label": "Serial 1 Tx",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p5",
+                  "number": "5",
+                  "label": "Audio Out",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p6",
+                  "number": "6",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p7",
+                  "number": "7",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p8",
+                  "number": "8",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p9",
+                  "number": "9",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p10",
+                  "number": "10",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p11",
+                  "number": "11",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p12",
+                  "number": "12",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p13",
+                  "number": "13",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p14",
+                  "number": "14",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-d15-p15",
+                  "number": "15",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            },
+            {
+              "id": "conn-hdx-svnet",
+              "label": "SV-Net",
+              "presetId": "dsub-9",
+              "side": "bottom",
+              "offset": 0.5,
+              "layout": "dual-dsub",
+              "hideWireLabels": true,
+              "pins": [
+                {
+                  "id": "conn-hdx-svnet-p1",
+                  "number": "1",
+                  "label": "Data 1A",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p2",
+                  "number": "2",
+                  "label": "Data 1B",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p3",
+                  "number": "3",
+                  "label": "Data 2A",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p4",
+                  "number": "4",
+                  "label": "Data 2B",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p5",
+                  "number": "5",
+                  "label": "GND",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p6",
+                  "number": "6",
+                  "label": "+12V",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p7",
+                  "number": "7",
+                  "label": "Power",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p8",
+                  "number": "8",
+                  "label": "GND",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-hdx-svnet-p9",
+                  "number": "9",
+                  "label": "Shield",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "box-svhub",
+          "label": "SV NET Hub",
+          "subtitle": "SkyView Network Distribution",
+          "x": 580,
+          "y": 430,
+          "width": 290,
+          "height": 150,
+          "color": "#0284c7",
+          "connectors": [
+            {
+              "id": "conn-svhub-p1",
+              "label": "SV-Net Port 1",
+              "presetId": "dsub-9",
+              "side": "top",
+              "offset": 0.5,
+              "layout": "dual-dsub",
+              "hideWireLabels": true,
+              "pins": [
+                {
+                  "id": "conn-svhub-p1-p1",
+                  "number": "1",
+                  "label": "Data 1A",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p2",
+                  "number": "2",
+                  "label": "Data 1B",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p3",
+                  "number": "3",
+                  "label": "Data 2A",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p4",
+                  "number": "4",
+                  "label": "Data 2B",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p5",
+                  "number": "5",
+                  "label": "GND",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p6",
+                  "number": "6",
+                  "label": "+12V",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p7",
+                  "number": "7",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p8",
+                  "number": "8",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p1-p9",
+                  "number": "9",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            },
+            {
+              "id": "conn-svhub-p2",
+              "label": "SV-Net Port 2",
+              "presetId": "dsub-9",
+              "side": "right",
+              "offset": 0.5,
+              "layout": "dual-dsub",
+              "hideWireLabels": true,
+              "pins": [
+                {
+                  "id": "conn-svhub-p2-p1",
+                  "number": "1",
+                  "label": "Data 1A",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p2",
+                  "number": "2",
+                  "label": "Data 1B",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p3",
+                  "number": "3",
+                  "label": "Data 2A",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p4",
+                  "number": "4",
+                  "label": "Data 2B",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p5",
+                  "number": "5",
+                  "label": "GND",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p6",
+                  "number": "6",
+                  "label": "+12V",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p7",
+                  "number": "7",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p8",
+                  "number": "8",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-svhub-p2-p9",
+                  "number": "9",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "box-com",
+          "label": "COM-T25",
+          "subtitle": "VHF Comm Transceiver",
+          "x": 1040,
+          "y": 150,
+          "width": 230,
+          "height": 210,
+          "color": "#be123c",
+          "connectors": [
+            {
+              "id": "conn-com-d9",
+              "label": "D9 Control",
+              "presetId": "dsub-9",
+              "side": "left",
+              "offset": 0.5,
+              "layout": "dual-dsub",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "conn-com-d9-p1",
+                  "number": "1",
+                  "label": "+12V",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p2",
+                  "number": "2",
+                  "label": "GND",
+                  "awg": "20",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p3",
+                  "number": "3",
+                  "label": "Audio In",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p4",
+                  "number": "4",
+                  "label": "PTT",
+                  "awg": "22",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p5",
+                  "number": "5",
+                  "label": "Mic Hi",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p6",
+                  "number": "6",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p7",
+                  "number": "7",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p8",
+                  "number": "8",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                },
+                {
+                  "id": "conn-com-d9-p9",
+                  "number": "9",
+                  "label": "",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            },
+            {
+              "id": "conn-com-ant",
+              "label": "ANT",
+              "presetId": "port-1",
+              "side": "right",
+              "offset": 0.5,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "conn-com-ant-p1",
+                  "number": "1",
+                  "label": "VHF Coax",
+                  "awg": "coax",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "terminations": [
+        {
+          "id": "term-gnd",
+          "kind": "gnd",
+          "label": "GND",
+          "x": 450,
+          "y": 480
+        },
+        {
+          "id": "term-boost",
+          "kind": "external",
+          "label": "To Boost Pump",
+          "x": 440,
+          "y": 110
+        },
+        {
+          "id": "term-ant",
+          "kind": "external",
+          "label": "To VHF Antenna",
+          "x": 1370,
+          "y": 255
+        }
+      ],
+      "wires": [
+        {
+          "id": "wire-1",
+          "from": {
+            "type": "pin",
+            "boxId": "box-vpx",
+            "connectorId": "conn-vpx-j8",
+            "pinId": "conn-vpx-j8-p1"
+          },
+          "to": {
+            "type": "termination",
+            "terminationId": "term-boost"
+          },
+          "color": "#ef4444",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "18",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-2",
+          "from": {
+            "type": "pin",
+            "boxId": "box-vpx",
+            "connectorId": "conn-vpx-j8",
+            "pinId": "conn-vpx-j8-p2"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "box-hdx-pfd",
+            "connectorId": "conn-hdx-d15",
+            "pinId": "conn-hdx-d15-p1"
+          },
+          "color": "#ef4444",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "20",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-3",
+          "from": {
+            "type": "pin",
+            "boxId": "box-vpx",
+            "connectorId": "conn-vpx-j8",
+            "pinId": "conn-vpx-j8-p2"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "box-com",
+            "connectorId": "conn-com-d9",
+            "pinId": "conn-com-d9-p1"
+          },
+          "color": "#ef4444",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "20",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-4",
+          "from": {
+            "type": "pin",
+            "boxId": "box-vpx",
+            "connectorId": "conn-vpx-j1",
+            "pinId": "conn-vpx-j1-p1"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "box-hdx-pfd",
+            "connectorId": "conn-hdx-d15",
+            "pinId": "conn-hdx-d15-p3"
+          },
+          "color": "#2563eb",
+          "stripeColor": "#94a3b8",
+          "shielded": false,
+          "dashed": false,
+          "awg": "22",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-5",
+          "from": {
+            "type": "pin",
+            "boxId": "box-vpx",
+            "connectorId": "conn-vpx-j1",
+            "pinId": "conn-vpx-j1-p2"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "box-hdx-pfd",
+            "connectorId": "conn-hdx-d15",
+            "pinId": "conn-hdx-d15-p4"
+          },
+          "color": "#16a34a",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "22",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-6",
+          "from": {
+            "type": "pin",
+            "boxId": "box-hdx-pfd",
+            "connectorId": "conn-hdx-d15",
+            "pinId": "conn-hdx-d15-p5"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "box-com",
+            "connectorId": "conn-com-d9",
+            "pinId": "conn-com-d9-p3"
+          },
+          "color": "#9333ea",
+          "stripeColor": "",
+          "shielded": true,
+          "dashed": false,
+          "awg": "22",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-7",
+          "from": {
+            "type": "pin",
+            "boxId": "box-hdx-pfd",
+            "connectorId": "conn-hdx-d15",
+            "pinId": "conn-hdx-d15-p2"
+          },
+          "to": {
+            "type": "termination",
+            "terminationId": "term-gnd"
+          },
+          "color": "#1e293b",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "20",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-8",
+          "from": {
+            "type": "pin",
+            "boxId": "box-vpx",
+            "connectorId": "conn-vpx-j1",
+            "pinId": "conn-vpx-j1-p3"
+          },
+          "to": {
+            "type": "termination",
+            "terminationId": "term-gnd"
+          },
+          "color": "#1e293b",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "22",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-9",
+          "from": {
+            "type": "pin",
+            "boxId": "box-hdx-pfd",
+            "connectorId": "conn-hdx-svnet",
+            "pinId": "conn-hdx-svnet-p1"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "box-svhub",
+            "connectorId": "conn-svhub-p1",
+            "pinId": "conn-svhub-p1-p1"
+          },
+          "color": "#0284c7",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "22",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-10",
+          "from": {
+            "type": "pin",
+            "boxId": "box-hdx-pfd",
+            "connectorId": "conn-hdx-svnet",
+            "pinId": "conn-hdx-svnet-p2"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "box-svhub",
+            "connectorId": "conn-svhub-p1",
+            "pinId": "conn-svhub-p1-p2"
+          },
+          "color": "#f97316",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "22",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "wire-11",
+          "from": {
+            "type": "pin",
+            "boxId": "box-com",
+            "connectorId": "conn-com-ant",
+            "pinId": "conn-com-ant-p1"
+          },
+          "to": {
+            "type": "termination",
+            "terminationId": "term-ant"
+          },
+          "color": "#334155",
+          "stripeColor": "",
+          "shielded": true,
+          "dashed": false,
+          "awg": "coax",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        }
+      ],
+      "notes": [
+        {
+          "id": "note-starter",
+          "x": 120,
+          "y": 40,
+          "text": "Simple Wiring — Drag pins to connect, drop on open canvas to terminate, or add boxes/connectors from the left palette."
+        }
+      ]
+    },
+    {
+      "id": "page-system-overview",
+      "name": "System Overview",
+      "mode": "system",
+      "showAllWireLabels": true,
+      "showAllPinLabels": true,
+      "defaultRouting": "orthogonal",
+      "boxes": [
+        {
+          "id": "sys-vpx",
+          "label": "VPX Pro",
+          "subtitle": "Power Distribution",
+          "x": 140,
+          "y": 180,
+          "width": 170,
+          "height": 110,
+          "color": "#0f766e",
+          "connectors": [
+            {
+              "id": "sys-vpx-pwr",
+              "label": "12V Bus",
+              "presetId": "system-port",
+              "side": "right",
+              "offset": 0.35,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "sys-vpx-pwr-p1",
+                  "number": "1",
+                  "label": "Main 12V",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            },
+            {
+              "id": "sys-vpx-ser",
+              "label": "Serial",
+              "presetId": "system-port",
+              "side": "right",
+              "offset": 0.72,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "sys-vpx-ser-p1",
+                  "number": "1",
+                  "label": "RS-232",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys-hdx",
+          "label": "HDX1100 PFD",
+          "subtitle": "Primary Display",
+          "x": 470,
+          "y": 140,
+          "width": 190,
+          "height": 140,
+          "color": "#1d4ed8",
+          "connectors": [
+            {
+              "id": "sys-hdx-pwr",
+              "label": "Power",
+              "presetId": "system-port",
+              "side": "left",
+              "offset": 0.35,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "sys-hdx-pwr-p1",
+                  "number": "1",
+                  "label": "12V In",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            },
+            {
+              "id": "sys-hdx-ser",
+              "label": "Serial",
+              "presetId": "system-port",
+              "side": "left",
+              "offset": 0.72,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "sys-hdx-ser-p1",
+                  "number": "1",
+                  "label": "RS-232",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            },
+            {
+              "id": "sys-hdx-net",
+              "label": "SV-NET",
+              "presetId": "system-port",
+              "side": "right",
+              "offset": 0.5,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "sys-hdx-net-p1",
+                  "number": "1",
+                  "label": "SkyView Net",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys-ems",
+          "label": "EMS-220",
+          "subtitle": "Engine Monitor",
+          "x": 810,
+          "y": 110,
+          "width": 170,
+          "height": 100,
+          "color": "#7c3aed",
+          "connectors": [
+            {
+              "id": "sys-ems-net",
+              "label": "SV-NET",
+              "presetId": "system-port",
+              "side": "left",
+              "offset": 0.5,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "sys-ems-net-p1",
+                  "number": "1",
+                  "label": "SkyView Net",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sys-adahrs",
+          "label": "ADAHRS",
+          "subtitle": "Attitude & Air Data",
+          "x": 810,
+          "y": 260,
+          "width": 170,
+          "height": 100,
+          "color": "#0284c7",
+          "connectors": [
+            {
+              "id": "sys-adahrs-net",
+              "label": "SV-NET",
+              "presetId": "system-port",
+              "side": "left",
+              "offset": 0.5,
+              "layout": "single",
+              "hideWireLabels": false,
+              "pins": [
+                {
+                  "id": "sys-adahrs-net-p1",
+                  "number": "1",
+                  "label": "SkyView Net",
+                  "awg": "",
+                  "breaker": "",
+                  "notes": ""
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "terminations": [],
+      "wires": [
+        {
+          "id": "syswire-1",
+          "from": {
+            "type": "pin",
+            "boxId": "sys-vpx",
+            "connectorId": "sys-vpx-pwr",
+            "pinId": "sys-vpx-pwr-p1"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "sys-hdx",
+            "connectorId": "sys-hdx-pwr",
+            "pinId": "sys-hdx-pwr-p1"
+          },
+          "color": "#ef4444",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "syswire-2",
+          "from": {
+            "type": "pin",
+            "boxId": "sys-vpx",
+            "connectorId": "sys-vpx-ser",
+            "pinId": "sys-vpx-ser-p1"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "sys-hdx",
+            "connectorId": "sys-hdx-ser",
+            "pinId": "sys-hdx-ser-p1"
+          },
+          "color": "#2563eb",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "syswire-3",
+          "from": {
+            "type": "pin",
+            "boxId": "sys-hdx",
+            "connectorId": "sys-hdx-net",
+            "pinId": "sys-hdx-net-p1"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "sys-ems",
+            "connectorId": "sys-ems-net",
+            "pinId": "sys-ems-net-p1"
+          },
+          "color": "#0284c7",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        },
+        {
+          "id": "syswire-4",
+          "from": {
+            "type": "pin",
+            "boxId": "sys-hdx",
+            "connectorId": "sys-hdx-net",
+            "pinId": "sys-hdx-net-p1"
+          },
+          "to": {
+            "type": "pin",
+            "boxId": "sys-adahrs",
+            "connectorId": "sys-adahrs-net",
+            "pinId": "sys-adahrs-net-p1"
+          },
+          "color": "#0284c7",
+          "stripeColor": "",
+          "shielded": false,
+          "dashed": false,
+          "awg": "",
+          "routing": "orthogonal",
+          "waypoints": [],
+          "showLabel": null,
+          "customLabel": ""
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

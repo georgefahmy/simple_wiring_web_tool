@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Wiring — SVG Wiring Schematic Editor</title>
+    <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=14">
+    <link rel="stylesheet" href="/static/editor.css?v=14">
+</head>
+<body>
+    <div id="appShell" class="cad-shell">
+        <!-- TOP TOOLBAR -->
+        <header class="cad-topbar">
+            <div class="cad-topbar-left">
+                <div class="cad-brand">
+                    <img src="/static/logo.svg?v=14" alt="Simple Wiring logo" class="cad-brand-logo" width="26" height="26">
+                    <span class="cad-brand-name">Simple Wiring</span>
+                </div>
+                <span id="saveStatusPill" class="cad-pill cad-pill-ok">Saved</span>
+            </div>
+
+            <div class="cad-toolbar-group" role="group" aria-label="Editor tools">
+                <button type="button" class="cad-btn tool-btn active" data-tool="select" title="Select & Move (V)">↖ Select</button>
+                <button type="button" class="cad-btn tool-btn" data-tool="pan" title="Pan Canvas (H or Space+Drag)">✋ Pan</button>
+                <button type="button" class="cad-btn tool-btn" data-tool="wire" title="Wire Pin-to-Pin (W)">🔌 Wire</button>
+                <button type="button" class="cad-btn tool-btn" data-tool="term" title="Place Termination (T)">⏚ Term</button>
+            </div>
+
+            <div class="cad-toolbar-group" role="group" aria-label="View options">
+                <button type="button" id="toggleWireLabelsBtn" class="cad-btn active" title="Toggle all wire labels on this page">🏷 Wire Labels</button>
+                <button type="button" id="togglePinLabelsBtn" class="cad-btn active" title="Toggle inline pin labels">📍 Pin Labels</button>
+                <button type="button" id="toggleGridSnapBtn" class="cad-btn active" title="Toggle 10px grid snapping">⊞ Snap</button>
+                <button type="button" id="toggleRouteModeBtn" class="cad-btn" title="Default wire routing style">🧭 Orthogonal</button>
+            </div>
+
+            <div class="cad-search-wrap">
+                <input id="searchInput" type="search" class="cad-search-input" placeholder="Search boxes, pins, wires (Enter)...">
+            </div>
+
+            <div class="cad-topbar-right">
+                <button type="button" id="undoBtn" class="cad-btn" title="Undo (Cmd/Ctrl+Z)" disabled>↶</button>
+                <button type="button" id="redoBtn" class="cad-btn" title="Redo (Cmd/Ctrl+Shift+Z)" disabled>↷</button>
+                <div class="cad-zoom-group">
+                    <button type="button" id="zoomOutBtn" class="cad-btn" title="Zoom Out">−</button>
+                    <button type="button" id="zoomPctBtn" class="cad-btn cad-zoom-pct" title="Reset 100%">100%</button>
+                    <button type="button" id="zoomInBtn" class="cad-btn" title="Zoom In">+</button>
+                    <button type="button" id="fitViewBtn" class="cad-btn" title="Fit diagram to screen">Fit</button>
+                </div>
+                <button type="button" id="exportSvgBtn" class="cad-btn" title="Download clean vector SVG">⬇ SVG</button>
+                <button type="button" id="exportJsonBtn" class="cad-btn" title="Download project JSON">⬇ JSON</button>
+                <label class="cad-btn" title="Import project JSON" style="cursor:pointer;">
+                    ⬆ JSON
+                    <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
+                </label>
+                <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)">💾 Save</button>
+                <button type="button" id="themeToggleBtn" class="cad-btn" title="Toggle light/dark theme">🌙</button>
+                <button type="button" id="authBtn" class="cad-btn" title="Sign in to edit/save">🔓 Local</button>
+            </div>
+        </header>
+
+        <!-- MAIN WORKSPACE -->
+        <div class="cad-workspace">
+            <!-- LEFT PALETTE -->
+            <aside id="leftPalette" class="cad-sidebar cad-left">
+                <div class="cad-panel-section">
+                    <div class="cad-section-title">Components &amp; Boxes</div>
+                    <div class="cad-btn-stack">
+                        <button type="button" id="addBlankBoxBtn" class="cad-palette-btn">
+                            <span>📦</span><span>+ Avionics Box</span>
+                        </button>
+                        <button type="button" id="addSystemBlockBtn" class="cad-palette-btn">
+                            <span>🧩</span><span>+ System Diagram Block</span>
+                        </button>
+                        <button type="button" id="addTextNoteBtn" class="cad-palette-btn">
+                            <span>📝</span><span>+ Text Note</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="cad-panel-section">
+                    <div class="cad-section-title">
+                        <span>Unique Connectors</span>
+                        <span id="connectorTargetHint" class="cad-hint-tag">New Box</span>
+                    </div>
+                    <p class="cad-micro-note">Click to add standalone box, or attach directly when a box is selected.</p>
+                    <div id="connectorCatalogList" class="cad-catalog-list"></div>
+                    <div class="cad-custom-conn-row">
+                        <input id="customPinCountInput" type="number" min="1" max="80" value="12" class="cad-input cad-input-sm" title="Custom pin count">
+                        <button type="button" id="addCustomConnBtn" class="cad-btn cad-btn-sm">+ Custom Pins</button>
+                    </div>
+                </div>
+
+                <div class="cad-panel-section">
+                    <div class="cad-section-title">Wire Terminations</div>
+                    <div id="terminationPaletteList" class="cad-term-grid"></div>
+                </div>
+
+                <div class="cad-panel-section">
+                    <div class="cad-section-title">New Wire Style</div>
+                    <div class="cad-label-sm">Solid Color</div>
+                    <div id="wireColorPalette" class="cad-swatch-grid"></div>
+                    <div class="cad-label-sm" style="margin-top:0.5rem;">Stripe Color (Optional)</div>
+                    <div id="wireStripePalette" class="cad-swatch-grid"></div>
+                    <div class="cad-row-inline" style="margin-top:0.55rem;">
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="newWireShielded">
+                            <span>Shielded</span>
+                        </label>
+                        <select id="newWireAwg" class="cad-select cad-select-sm" title="Default AWG">
+                            <option value="">AWG --</option>
+                            <option value="22">22 AWG</option>
+                            <option value="20" selected>20 AWG</option>
+                            <option value="18">18 AWG</option>
+                            <option value="16">16 AWG</option>
+                            <option value="14">14 AWG</option>
+                            <option value="12">12 AWG</option>
+                            <option value="10">10 AWG</option>
+                            <option value="8">8 AWG</option>
+                            <option value="coax">Coax</option>
+                        </select>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- CENTER SVG CANVAS -->
+            <main class="cad-canvas-wrap">
+                <svg id="schematicSvg" class="cad-svg" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <pattern id="gridMinor" width="20" height="20" patternUnits="userSpaceOnUse">
+                            <circle cx="1" cy="1" r="1" class="cad-grid-dot" />
+                        </pattern>
+                        <pattern id="gridMajor" width="100" height="100" patternUnits="userSpaceOnUse">
+                            <rect width="100" height="100" fill="url(#gridMinor)" />
+                            <path d="M 100 0 L 0 0 0 100" fill="none" class="cad-grid-line" stroke-width="1" />
+                        </pattern>
+                    </defs>
+                    <rect id="canvasBg" x="-10000" y="-10000" width="25000" height="25000" fill="url(#gridMajor)" />
+                    <g id="viewportGroup">
+                        <g id="notesLayer"></g>
+                        <g id="boxesLayer"></g>
+                        <g id="wiresLayer"></g>
+                        <g id="pinsLayer"></g>
+                        <g id="terminationsLayer"></g>
+                        <g id="wireLabelsLayer"></g>
+                        <g id="overlayLayer"></g>
+                    </g>
+                </svg>
+
+                <!-- Floating Pin / Wire HUD -->
+                <div id="hoverHud" class="cad-hover-hud" hidden></div>
+                <div id="connContextMenu" class="cad-context-menu" role="menu" hidden></div>
+                <div id="readOnlyBanner" class="cad-readonly-banner" hidden>
+                    <span>🔒 Read-Only View — Sign in to edit &amp; save changes</span>
+                    <button type="button" id="bannerSignInBtn" class="cad-btn cad-btn-sm cad-btn-primary">Sign In</button>
+                </div>
+            </main>
+
+            <!-- RIGHT INSPECTOR -->
+            <aside id="rightInspector" class="cad-sidebar cad-right">
+                <div id="inspectorBody" class="cad-inspector-body"></div>
+            </aside>
+        </div>
+
+        <!-- BOTTOM PAGE TABS -->
+        <footer class="cad-footer">
+            <div id="pageTabsList" class="cad-page-tabs"></div>
+            <div class="cad-footer-actions">
+                <button type="button" id="addPageBtn" class="cad-btn cad-btn-sm">+ New Sheet</button>
+                <button type="button" id="dupPageBtn" class="cad-btn cad-btn-sm">Duplicate Sheet</button>
+                <button type="button" id="delPageBtn" class="cad-btn cad-btn-sm">Delete Sheet</button>
+            </div>
+            <div id="footerStats" class="cad-footer-stats"></div>
+        </footer>
+    </div>
+
+    <!-- SIGN-IN MODAL -->
+    <div id="authModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="authModalTitle">Sign In to Edit Schematics</h2>
+                <button type="button" id="closeAuthModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <form id="authLoginForm" class="cad-modal-body">
+                <label class="cad-field-label">Username
+                    <input id="authUsername" type="text" class="cad-input" value="admin" required autocomplete="username">
+                </label>
+                <label class="cad-field-label">Password
+                    <input id="authPassword" type="password" class="cad-input" required autocomplete="current-password">
+                </label>
+                <div id="authErrorMsg" class="cad-error-msg" hidden></div>
+                <div class="cad-modal-actions">
+                    <button type="button" id="cancelAuthBtn" class="cad-btn">Cancel</button>
+                    <button type="submit" class="cad-btn cad-btn-primary">Sign In</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- NEW SHEET MODAL -->
+    <div id="newSheetModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="newSheetModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="newSheetModalTitle">New Schematic Sheet</h2>
+                <button type="button" id="closeNewSheetModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <form id="newSheetForm" class="cad-modal-body">
+                <label class="cad-field-label">Sheet Name
+                    <input id="newSheetNameInput" type="text" class="cad-input" placeholder="e.g., Power Distribution, Audio &amp; Comms" required maxlength="80">
+                </label>
+
+                <div class="cad-field-label">
+                    <span>Sheet Type</span>
+                    <div class="cad-mode-grid">
+                        <label class="cad-mode-card">
+                            <input type="radio" name="newSheetMode" value="detailed" checked>
+                            <span class="cad-mode-title">🔌 Detailed Wiring</span>
+                            <span class="cad-mode-desc">Pin-to-pin harness, gauges, colors &amp; connectors</span>
+                        </label>
+                        <label class="cad-mode-card">
+                            <input type="radio" name="newSheetMode" value="system">
+                            <span class="cad-mode-title">🧩 System Overview</span>
+                            <span class="cad-mode-desc">High-level avionics block &amp; bus architecture</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="cad-field-label">
+                    <span>Default Wire Routing</span>
+                    <div class="cad-seg-radio">
+                        <label class="cad-seg-pill">
+                            <input type="radio" name="newSheetRouting" value="orthogonal" checked>
+                            <span>Orthogonal</span>
+                        </label>
+                        <label class="cad-seg-pill">
+                            <input type="radio" name="newSheetRouting" value="bezier">
+                            <span>Curved (Bezier)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="cad-modal-checks">
+                    <label class="cad-check-label">
+                        <input type="checkbox" id="newSheetShowWireLabels" checked>
+                        <span>Show wire labels</span>
+                    </label>
+                    <label class="cad-check-label">
+                        <input type="checkbox" id="newSheetShowPinLabels" checked>
+                        <span>Show pin labels</span>
+                    </label>
+                </div>
+
+                <div id="newSheetErrorMsg" class="cad-error-msg" hidden></div>
+                <div class="cad-modal-actions">
+                    <button type="button" id="cancelNewSheetBtn" class="cad-btn">Cancel</button>
+                    <button type="submit" class="cad-btn cad-btn-primary">Create Sheet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/editor.js?v=14"></script>
+</body>
+</html>

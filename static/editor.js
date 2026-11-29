@@ -1,0 +1,4177 @@
+(function () {
+    "use strict";
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const GRID_SIZE = 10;
+    const PIN_SPACING = 16;
+    const HEADER_H = 30;
+
+    const state = {
+        project: null,
+        catalog: null,
+        auth: { authRequired: false, authenticated: true, username: null },
+        activePageId: null,
+        tool: "select", // select | pan | wire | term
+        pendingTermKind: "gnd",
+        gridSnap: true,
+        dirty: false,
+        view: { x: 0, y: 0, zoom: 0.9 },
+        selection: null, // { type: 'box'|'wire'|'term', id: string }
+        hoveredWireId: null,
+        multiSelectedIds: new Set(), // additional box/term IDs via Shift+Click
+        searchHits: new Set(),
+        expandedConnectorId: null,
+        wireStyle: {
+            color: "#334155",
+            stripeColor: "",
+            shielded: false,
+            awg: "20",
+        },
+        undoStack: [],
+        redoStack: [],
+        drag: null, // active pointer interaction or click-to-wire session
+        pinPositions: new Map(), // pinKey -> { x, y, side, box, conn, pin }
+        pinWireCounts: new Map(), // pinKey -> count
+        wireStubSlots: new Map(), // wireId -> { slotA, slotB }
+        wireLaneOffset: new Map(), // wireId -> signed perpendicular lane offset (px)
+        wireDomMap: new Map(), // wireId -> { group, hit, base, stripe, halo, braid, labelGroup }
+        boxDomMap: new Map(), // boxId -> SVGGElement
+        pinBoxDomMap: new Map(), // boxId -> SVGGElement in pinsLayer
+        termDomMap: new Map(), // termId -> SVGGElement
+        noteDomMap: new Map(), // noteId -> SVGGElement
+    };
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    function svgEl(tag, attrs, children) {
+        const node = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+            for (const [k, v] of Object.entries(attrs)) {
+                if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+            }
+        }
+        if (children) {
+            for (const ch of Array.isArray(children) ? children : [children]) {
+                if (ch) node.appendChild(ch);
+            }
+        }
+        return node;
+    }
+
+    function domEl(tag, attrs, children) {
+        const node = document.createElement(tag);
+        if (attrs) {
+            for (const [k, v] of Object.entries(attrs)) {
+                if (v === undefined || v === null) continue;
+                if (k === "className") node.className = v;
+                else if (k === "textContent") node.textContent = v;
+                else if (k === "style" && typeof v === "object") Object.assign(node.style, v);
+                else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
+                else if (k === "checked" || k === "disabled" || k === "hidden" || k === "selected") node[k] = Boolean(v);
+                else node.setAttribute(k, String(v));
+            }
+        }
+        if (children !== undefined && children !== null) {
+            for (const ch of Array.isArray(children) ? children : [children]) {
+                if (ch === null || ch === undefined || ch === false) continue;
+                node.appendChild(typeof ch === "string" || typeof ch === "number" ? document.createTextNode(String(ch)) : ch);
+            }
+        }
+        return node;
+    }
+
+    function uid(prefix) {
+        return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    }
+
+    function snap(v) {
+        return state.gridSnap ? Math.round(v / GRID_SIZE) * GRID_SIZE : Math.round(v);
+    }
+
+    function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+    }
+
+    function canEdit() {
+        return !state.auth.authRequired || state.auth.authenticated;
+    }
+
+    function activePage() {
+        if (!state.project || !state.project.pages) return null;
+        return state.project.pages.find((p) => p.id === state.activePageId) || state.project.pages[0];
+    }
+
+    function pinKey(boxId, connId, pinId) {
+        return `${boxId}::${connId}::${pinId}`;
+    }
+
+    function endpointKey(ep) {
+        if (!ep) return "";
+        return ep.type === "pin" ? pinKey(ep.boxId, ep.connectorId, ep.pinId) : `term::${ep.terminationId}`;
+    }
+
+    function screenToWorld(clientX, clientY) {
+        const svg = document.getElementById("schematicSvg");
+        const rect = svg.getBoundingClientRect();
+        return {
+            x: (clientX - rect.left - state.view.x) / state.view.zoom,
+            y: (clientY - rect.top - state.view.y) / state.view.zoom,
+        };
+    }
+
+    function applyViewportTransform() {
+        const vp = document.getElementById("viewportGroup");
+        if (vp) {
+            vp.setAttribute("transform", `translate(${state.view.x.toFixed(1)}, ${state.view.y.toFixed(1)}) scale(${state.view.zoom.toFixed(4)})`);
+        }
+        const svg = document.getElementById("schematicSvg");
+        if (svg) {
+            svg.classList.toggle("zoom-far", state.view.zoom < 0.30);
+        }
+        const pctBtn = document.getElementById("zoomPctBtn");
+        if (pctBtn) pctBtn.textContent = `${Math.round(state.view.zoom * 100)}%`;
+    }
+
+    // =========================================================================
+    // HISTORY / DIRTY STATE
+    // =========================================================================
+    function pushUndo() {
+        if (!state.project) return;
+        state.undoStack.push(JSON.stringify({ project: state.project, activePageId: state.activePageId }));
+        if (state.undoStack.length > 40) state.undoStack.shift();
+        state.redoStack = [];
+        markDirty(true);
+        updateUndoButtons();
+    }
+
+    function undo() {
+        if (state.undoStack.length === 0) return;
+        state.redoStack.push(JSON.stringify({ project: state.project, activePageId: state.activePageId }));
+        const prev = JSON.parse(state.undoStack.pop());
+        state.project = prev.project;
+        state.activePageId = prev.activePageId;
+        state.selection = null;
+        state.multiSelectedIds.clear();
+        markDirty(true);
+        updateUndoButtons();
+        renderAll();
+    }
+
+    function redo() {
+        if (state.redoStack.length === 0) return;
+        state.undoStack.push(JSON.stringify({ project: state.project, activePageId: state.activePageId }));
+        const nxt = JSON.parse(state.redoStack.pop());
+        state.project = nxt.project;
+        state.activePageId = nxt.activePageId;
+        state.selection = null;
+        state.multiSelectedIds.clear();
+        markDirty(true);
+        updateUndoButtons();
+        renderAll();
+    }
+
+    function updateUndoButtons() {
+        const u = document.getElementById("undoBtn");
+        const r = document.getElementById("redoBtn");
+        if (u) u.disabled = state.undoStack.length === 0 || !canEdit();
+        if (r) r.disabled = state.redoStack.length === 0 || !canEdit();
+    }
+
+    function markDirty(isDirty) {
+        state.dirty = isDirty;
+        const pill = document.getElementById("saveStatusPill");
+        if (!pill) return;
+        if (!canEdit()) {
+            pill.className = "cad-pill cad-pill-warn";
+            pill.textContent = "Read-Only";
+        } else if (isDirty) {
+            pill.className = "cad-pill cad-pill-warn";
+            pill.textContent = "Unsaved changes";
+        } else {
+            pill.className = "cad-pill cad-pill-ok";
+            pill.textContent = "Saved";
+        }
+    }
+
+    // =========================================================================
+    // CONNECTOR & PIN GEOMETRY + AUTO-FIT
+    // =========================================================================
+    function measureConnector(conn) {
+        const pins = conn.pins || [];
+        const n = pins.length;
+        const horizontal = conn.side === "top" || conn.side === "bottom";
+        if (conn.layout === "circular") {
+            const ringR = n <= 1 ? 0 : Math.max(18, (n * 15) / (2 * Math.PI));
+            const size = Math.ceil((ringR + 13) * 2);
+            return {
+                isDual: false,
+                isCircular: true,
+                ringR,
+                horizontal,
+                cw: size,
+                ch: size,
+            };
+        }
+        const isDual = conn.layout === "dual-dsub" && n > 6;
+        const row1Count = isDual ? Math.ceil(n / 2) : Math.max(1, n);
+        const row2Count = isDual ? n - row1Count : 0;
+        const stagger = isDual ? PIN_SPACING * 0.5 : 0;
+        const evenDual = isDual && row2Count === row1Count;
+        const pinSpan = n <= 1 ? 0 : (row1Count - 1) * PIN_SPACING + (evenDual ? stagger : 0);
+        const pad = 11;
+        const mainLen = Math.max(26, Math.ceil(pinSpan + pad * 2));
+        if (horizontal) {
+            return {
+                isDual,
+                isCircular: false,
+                horizontal,
+                pinSpan,
+                stagger,
+                cw: mainLen,
+                ch: isDual ? 34 : 22,
+            };
+        }
+        return {
+            isDual,
+            isCircular: false,
+            horizontal,
+            pinSpan,
+            stagger,
+            cw: isDual ? 34 : 22,
+            ch: mainLen,
+        };
+    }
+
+    const SIDE_LABEL_HEADROOM = 16;
+
+    function connectorHasPinLabels(conn) {
+        return Boolean((conn.pins || []).some((p) => p.label && p.label.trim()));
+    }
+
+    function ensureBoxFitsConnectors(box) {
+        const conns = box.connectors || [];
+        if (conns.length === 0) return;
+
+        const bySide = { top: [], bottom: [], left: [], right: [] };
+        for (const c of conns) {
+            const side = bySide[c.side] ? c.side : "bottom";
+            bySide[side].push({ conn: c, dims: measureConnector(c) });
+        }
+
+        const gap = 12;
+        const sideGap = 10 + SIDE_LABEL_HEADROOM;
+        const topW = bySide.top.reduce((s, d) => s + d.dims.cw, 0) + Math.max(0, bySide.top.length - 1) * gap + 16;
+        const botW = bySide.bottom.reduce((s, d) => s + d.dims.cw, 0) + Math.max(0, bySide.bottom.length - 1) * gap + 16;
+        const leftW = bySide.left.reduce((m, d) => Math.max(m, d.dims.cw), 0);
+        const rightW = bySide.right.reduce((m, d) => Math.max(m, d.dims.cw), 0);
+        const leftLblW = bySide.left.some((d) => connectorHasPinLabels(d.conn)) ? 86 : 0;
+        const rightLblW = bySide.right.some((d) => connectorHasPinLabels(d.conn)) ? 86 : 0;
+        const leftReserve = leftW ? (leftW + leftLblW + 16) : 10;
+        const rightReserve = rightW ? (rightW + rightLblW + 16) : 10;
+
+        const reqW = Math.max(
+            140,
+            topW + leftReserve + rightReserve,
+            botW + leftReserve + rightReserve,
+            leftReserve + rightReserve + 20
+        );
+
+        const topH = bySide.top.reduce((m, d) => Math.max(m, d.dims.ch + 20), 0);
+        const botH = bySide.bottom.reduce((m, d) => Math.max(m, d.dims.ch + 20), 0);
+        const leftH = bySide.left.reduce((s, d) => s + d.dims.ch, 0) + Math.max(0, bySide.left.length - 1) * sideGap;
+        const rightH = bySide.right.reduce((s, d) => s + d.dims.ch, 0) + Math.max(0, bySide.right.length - 1) * sideGap;
+        const topOff = Math.max(SIDE_LABEL_HEADROOM + 4, topH);
+        const reqH = Math.max(
+            90,
+            HEADER_H + topOff + Math.max(leftH, rightH) + 6,
+            HEADER_H + topH + botH + 20
+        );
+
+        box.width = Math.max(box.width || 140, Math.ceil(reqW));
+        box.height = Math.max(box.height || 90, Math.ceil(reqH));
+    }
+
+    function computeBoxConnectorsLayout(box) {
+        const bySide = { top: [], bottom: [], left: [], right: [] };
+        for (const conn of box.connectors || []) {
+            const side = bySide[conn.side] ? conn.side : "bottom";
+            bySide[side].push({ conn, dims: measureConnector(conn) });
+        }
+
+        const leftW = bySide.left.reduce((m, it) => Math.max(m, it.dims.cw), 0);
+        const rightW = bySide.right.reduce((m, it) => Math.max(m, it.dims.cw), 0);
+        const leftLblW = bySide.left.some((it) => connectorHasPinLabels(it.conn)) ? 86 : 0;
+        const rightLblW = bySide.right.some((it) => connectorHasPinLabels(it.conn)) ? 86 : 0;
+        const leftReserve = leftW ? (leftW + leftLblW + 16) : 10;
+        const rightReserve = rightW ? (rightW + rightLblW + 16) : 10;
+        const topH = bySide.top.reduce((m, it) => Math.max(m, it.dims.ch + 20), 0);
+
+        const results = new Map();
+        for (const [side, items] of Object.entries(bySide)) {
+            if (items.length === 0) continue;
+            items.sort((a, b) => (a.conn.offset || 0.5) - (b.conn.offset || 0.5));
+
+            if (side === "top" || side === "bottom") {
+                const gap = 8;
+                const minX = box.x + leftReserve;
+                const maxX = box.x + box.width - rightReserve;
+                let cursor = minX;
+                const placements = items.map((it) => {
+                    const desired = box.x + (it.conn.offset ?? 0.5) * box.width - it.dims.cw / 2;
+                    const cx = Math.max(cursor, Math.min(maxX - it.dims.cw, desired));
+                    cursor = cx + it.dims.cw + gap;
+                    const cy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - it.dims.ch - 5;
+                    return { ...it, cx, cy };
+                });
+                let endBound = maxX;
+                for (let i = placements.length - 1; i >= 0; i--) {
+                    if (placements[i].cx + placements[i].dims.cw > endBound) {
+                        placements[i].cx = Math.max(minX, endBound - placements[i].dims.cw);
+                    }
+                    endBound = placements[i].cx - gap;
+                }
+                placements.forEach((p) => results.set(p.conn.id, buildPinCoords(p.conn, p.cx, p.cy, p.dims)));
+            } else {
+                const gap = 10 + SIDE_LABEL_HEADROOM;
+                const minY = box.y + HEADER_H + Math.max(SIDE_LABEL_HEADROOM + 4, topH);
+                const maxY = box.y + box.height - 6;
+                let cursor = minY;
+                const spanH = Math.max(40, maxY - minY);
+                const placements = items.map((it) => {
+                    const desired = minY + (it.conn.offset ?? 0.5) * spanH - it.dims.ch / 2;
+                    const cy = Math.max(cursor, Math.min(maxY - it.dims.ch, desired));
+                    cursor = cy + it.dims.ch + gap;
+                    const cx = side === "left" ? box.x + 5 : box.x + box.width - it.dims.cw - 5;
+                    return { ...it, cx, cy };
+                });
+                let endBound = maxY;
+                for (let i = placements.length - 1; i >= 0; i--) {
+                    if (placements[i].cy + placements[i].dims.ch > endBound) {
+                        placements[i].cy = Math.max(minY, endBound - placements[i].dims.ch);
+                    }
+                    endBound = placements[i].cy - gap;
+                }
+                placements.forEach((p) => results.set(p.conn.id, buildPinCoords(p.conn, p.cx, p.cy, p.dims)));
+            }
+        }
+        return results;
+    }
+
+    function buildPinCoords(conn, cx, cy, dims) {
+        const pins = conn.pins || [];
+        const n = pins.length;
+        const { cw, ch, horizontal, isDual, isCircular, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5 } = dims;
+
+        const pinCoords = pins.map((pin, idx) => {
+            let px, py;
+            if (isCircular) {
+                const centerX = cx + cw / 2;
+                const centerY = cy + ch / 2;
+                if (n === 1) {
+                    px = centerX;
+                    py = centerY;
+                } else {
+                    const angle = -Math.PI / 2 + Math.PI / n + (2 * Math.PI * idx) / n;
+                    px = centerX + ringR * Math.cos(angle);
+                    py = centerY + ringR * Math.sin(angle);
+                }
+            } else if (isDual) {
+                const row1Count = Math.ceil(n / 2);
+                const row = idx < row1Count ? 0 : 1;
+                const col = row === 0 ? idx : idx - row1Count;
+                const rowShift = row === 1 ? stagger : 0;
+                if (horizontal) {
+                    const startX = cx + (cw - pinSpan) / 2;
+                    px = startX + col * PIN_SPACING + rowShift;
+                    const outerY = conn.side === "top" ? cy + 9 : cy + ch - 9;
+                    const innerY = conn.side === "top" ? cy + ch - 9 : cy + 9;
+                    py = row === 0 ? outerY : innerY;
+                } else {
+                    const startY = cy + (ch - pinSpan) / 2;
+                    py = startY + col * PIN_SPACING + rowShift;
+                    const outerX = conn.side === "left" ? cx + 9 : cx + cw - 9;
+                    const innerX = conn.side === "left" ? cx + cw - 9 : cx + 9;
+                    px = row === 0 ? outerX : innerX;
+                }
+            } else {
+                if (horizontal) {
+                    const startX = cx + (cw - pinSpan) / 2;
+                    px = n <= 1 ? cx + cw / 2 : startX + idx * PIN_SPACING;
+                    py = cy + ch / 2;
+                } else {
+                    const startY = cy + (ch - pinSpan) / 2;
+                    py = n <= 1 ? cy + ch / 2 : startY + idx * PIN_SPACING;
+                    px = cx + cw / 2;
+                }
+            }
+            return { pin, x: px, y: py };
+        });
+
+        return { cx, cy, cw, ch, horizontal, isCircular: Boolean(isCircular), pinCoords };
+    }
+
+    function recomputePagePinIndex(page) {
+        state.pinPositions.clear();
+        state.pinWireCounts.clear();
+        state.wireStubSlots.clear();
+
+        const epSlots = new Map();
+        for (const w of page.wires || []) {
+            const k1 = endpointKey(w.from);
+            const k2 = endpointKey(w.to);
+            const slotA = epSlots.get(k1) || 0;
+            if (k1) {
+                epSlots.set(k1, slotA + 1);
+                state.pinWireCounts.set(k1, slotA + 1);
+            }
+            const slotB = epSlots.get(k2) || 0;
+            if (k2) {
+                epSlots.set(k2, slotB + 1);
+                state.pinWireCounts.set(k2, slotB + 1);
+            }
+            state.wireStubSlots.set(w.id, { slotA, slotB });
+        }
+
+        for (const box of page.boxes || []) {
+            ensureBoxFitsConnectors(box);
+            const connLayouts = computeBoxConnectorsLayout(box);
+            for (const conn of box.connectors || []) {
+                const layout = connLayouts.get(conn.id);
+                if (!layout) continue;
+                for (const item of layout.pinCoords) {
+                    state.pinPositions.set(pinKey(box.id, conn.id, item.pin.id), {
+                        x: item.x,
+                        y: item.y,
+                        side: conn.side,
+                        box,
+                        conn,
+                        pin: item.pin,
+                    });
+                }
+            }
+        }
+
+        // Group parallel orthogonal wires without manual routing into centered 14px-spaced lanes
+        state.wireLaneOffset.clear();
+        const buckets = new Map();
+        for (const w of page.wires || []) {
+            if ((w.routing || page.defaultRouting) === "bezier") continue;
+            if ((w.waypoints && w.waypoints.length > 0) || typeof w.midCoord === "number") continue;
+            const a = resolveEndpointGeom(page, w.from);
+            const b = resolveEndpointGeom(page, w.to);
+            if (!a || !b) continue;
+            const sA = resolveEffectiveSide(a, b);
+            const sB = resolveEffectiveSide(b, a);
+            const horizA = sA === "left" || sA === "right";
+            const horizB = sB === "left" || sB === "right";
+            if (horizA !== horizB) continue;
+            const corridor = horizA ? (a.x + b.x) / 2 : (a.y + b.y) / 2;
+            const sortCoord = horizA ? (a.y + b.y) : (a.x + b.x);
+            const bKey = `${horizA ? "H" : "V"}:${Math.round(corridor / 60)}`;
+            if (!buckets.has(bKey)) buckets.set(bKey, []);
+            buckets.get(bKey).push({ wire: w, sortCoord });
+        }
+        for (const items of buckets.values()) {
+            if (items.length <= 1) continue;
+            items.sort((u, v) => u.sortCoord - v.sortCoord || String(u.wire.id).localeCompare(String(v.wire.id)));
+            items.forEach((entry, idx) => {
+                state.wireLaneOffset.set(entry.wire.id, (idx - (items.length - 1) / 2) * 14);
+            });
+        }
+    }
+
+    function resolveEndpointGeom(page, ep) {
+        if (!ep) return null;
+        if (ep.type === "pin") {
+            return state.pinPositions.get(pinKey(ep.boxId, ep.connectorId, ep.pinId)) || null;
+        }
+        if (ep.type === "termination") {
+            const t = (page.terminations || []).find((x) => x.id === ep.terminationId);
+            if (!t) return null;
+            return { x: t.x, y: t.y, side: null, term: t };
+        }
+        return null;
+    }
+
+    // =========================================================================
+    // WIRE ROUTING & AUTO-LABELS
+    // =========================================================================
+    function formatEndpointLabel(epGeom, compact = false) {
+        if (!epGeom) return "?";
+        if (epGeom.term) {
+            const lbl = epGeom.term.label || epGeom.term.kind.toUpperCase();
+            if (compact && lbl.length > 12) return `${lbl.slice(0, 11).trimEnd()}…`;
+            return lbl;
+        }
+        const { box, conn, pin } = epGeom;
+        const bName = box.label || "Box";
+        const cName = conn.label || "";
+        const pinNum = pin.number || "1";
+        if (compact) {
+            const shortB = bName.length > 8 ? `${bName.slice(0, 7).trimEnd()}…` : bName;
+            const tok = cName.split(/\s+/)[0] || "";
+            const shortC = !cName ? "" : (tok.length <= 6 ? tok : `${cName.slice(0, 5).trimEnd()}…`);
+            if (!shortC || shortC === shortB || shortC === "I/O" || shortC === "PWR") {
+                return `${shortB}.${pinNum}`;
+            }
+            return `${shortB} ${shortC}.${pinNum}`;
+        }
+        if (!cName || cName === bName || cName === "I/O" || cName === "PWR") {
+            return `${bName}.${pinNum}`;
+        }
+        return `${bName} ${cName}.${pinNum}`;
+    }
+
+    function computeAutoWireLabel(page, wire) {
+        if (wire.customLabel && wire.customLabel.trim()) return wire.customLabel.trim();
+        const epA = resolveEndpointGeom(page, wire.from);
+        const epB = resolveEndpointGeom(page, wire.to);
+        return `${formatEndpointLabel(epA, false)} ↔ ${formatEndpointLabel(epB, false)}`;
+    }
+
+    function computeCompactWireLabel(page, wire, maxChars) {
+        const text = wire.customLabel && wire.customLabel.trim()
+            ? wire.customLabel.trim()
+            : (() => {
+                const epA = resolveEndpointGeom(page, wire.from);
+                const epB = resolveEndpointGeom(page, wire.to);
+                return `${formatEndpointLabel(epA, true)} ↔ ${formatEndpointLabel(epB, true)}`;
+            })();
+        if (text.length > maxChars) {
+            return `${text.slice(0, Math.max(2, maxChars - 1)).trimEnd()}…`;
+        }
+        return text;
+    }
+
+    function computeWireHoverDetail(page, wire) {
+        const epA = resolveEndpointGeom(page, wire.from);
+        const epB = resolveEndpointGeom(page, wire.to);
+        const lblA = epA && epA.pin && epA.pin.label ? epA.pin.label.trim() : "";
+        const lblB = epB && epB.pin && epB.pin.label ? epB.pin.label.trim() : "";
+        let sig = "";
+        if (lblA && lblB) sig = `${lblA} ↔ ${lblB}`;
+        else if (lblA || lblB) sig = lblA || lblB;
+        const awg = wire.awg ? `${wire.awg} AWG` : "";
+        if (sig && awg) return `${sig} · ${awg}`;
+        return sig || awg;
+    }
+
+    function isWireLabelVisible(page, wire) {
+        if (!page.showAllWireLabels) return false;
+        if (wire.showLabel === false) return false;
+        if (wire.showLabel === true) return true;
+        const epA = resolveEndpointGeom(page, wire.from);
+        const epB = resolveEndpointGeom(page, wire.to);
+        if (epA && epA.conn && epA.conn.hideWireLabels) return false;
+        if (epB && epB.conn && epB.conn.hideWireLabels) return false;
+        return true;
+    }
+
+    function stubPoint(pt, side, dist) {
+        if (side === "top") return { x: pt.x, y: pt.y - dist };
+        if (side === "bottom") return { x: pt.x, y: pt.y + dist };
+        if (side === "left") return { x: pt.x - dist, y: pt.y };
+        if (side === "right") return { x: pt.x + dist, y: pt.y };
+        return { x: pt.x, y: pt.y };
+    }
+
+    function appendOrthoBridge(pts, fromPt, toPt, horizontalFirst) {
+        if (Math.abs(fromPt.x - toPt.x) < 0.5 || Math.abs(fromPt.y - toPt.y) < 0.5) {
+            pts.push(toPt);
+            return;
+        }
+        if (horizontalFirst) {
+            pts.push({ x: toPt.x, y: fromPt.y }, toPt);
+        } else {
+            pts.push({ x: fromPt.x, y: toPt.y }, toPt);
+        }
+    }
+
+    function samplePolylineAtFraction(clean, fraction) {
+        if (!clean || clean.length < 2) {
+            const p = (clean && clean[0]) || { x: 0, y: 0 };
+            return { x: p.x, y: p.y, vertical: false, totalLen: 0 };
+        }
+        const segs = [];
+        let totalLen = 0;
+        for (let i = 0; i < clean.length - 1; i++) {
+            const dx = clean[i + 1].x - clean[i].x;
+            const dy = clean[i + 1].y - clean[i].y;
+            const len = Math.hypot(dx, dy);
+            segs.push({ p0: clean[i], p1: clean[i + 1], dx, dy, len });
+            totalLen += len;
+        }
+        if (totalLen < 0.5) {
+            return { x: clean[0].x, y: clean[0].y, vertical: false, totalLen: 0 };
+        }
+        const target = Math.max(0, Math.min(totalLen, totalLen * fraction));
+        let acc = 0;
+        let segIdx = segs.length - 1;
+        let localDist = segs[segIdx].len;
+        for (let i = 0; i < segs.length; i++) {
+            if (acc + segs[i].len >= target) {
+                segIdx = i;
+                localDist = target - acc;
+                break;
+            }
+            acc += segs[i].len;
+        }
+
+        // If point lands very near an interior bend vertex, nudge onto the longer adjacent segment
+        if (localDist < 8 && segIdx > 0 && segs[segIdx - 1].len > segs[segIdx].len) {
+            segIdx = segIdx - 1;
+            localDist = Math.max(segs[segIdx].len * 0.5, segs[segIdx].len - 8);
+        } else if (segs[segIdx].len - localDist < 8 && segIdx < segs.length - 1 && segs[segIdx + 1].len > segs[segIdx].len) {
+            segIdx = segIdx + 1;
+            localDist = Math.min(segs[segIdx].len * 0.5, 8);
+        }
+
+        const seg = segs[segIdx];
+        const t = seg.len > 0 ? Math.max(0, Math.min(1, localDist / seg.len)) : 0;
+        return {
+            x: seg.p0.x + seg.dx * t,
+            y: seg.p0.y + seg.dy * t,
+            vertical: Math.abs(seg.dy) > Math.abs(seg.dx),
+            totalLen,
+        };
+    }
+
+    function buildRoundedOrthogonalPath(pts) {
+        if (pts.length < 2) return { d: "", mid: { x: (pts[0] || {}).x || 0, y: (pts[0] || {}).y || 0, vertical: false }, cleanPts: pts, totalLen: 0 };
+        const clean = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+            const prev = clean[clean.length - 1];
+            if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) > 0.5) {
+                clean.push(pts[i]);
+            }
+        }
+        let simplified = true;
+        while (simplified && clean.length >= 3) {
+            simplified = false;
+            for (let i = 1; i < clean.length - 1; i++) {
+                const p0 = clean[i - 1];
+                const p1 = clean[i];
+                const p2 = clean[i + 1];
+                if (
+                    (Math.abs(p0.x - p1.x) < 0.5 && Math.abs(p1.x - p2.x) < 0.5) ||
+                    (Math.abs(p0.y - p1.y) < 0.5 && Math.abs(p1.y - p2.y) < 0.5)
+                ) {
+                    clean.splice(i, 1);
+                    simplified = true;
+                    break;
+                }
+            }
+        }
+        if (clean.length < 2) return { d: "", mid: { x: clean[0].x, y: clean[0].y, vertical: false }, cleanPts: clean, totalLen: 0 };
+
+        let d = `M ${clean[0].x.toFixed(1)} ${clean[0].y.toFixed(1)}`;
+        const rMax = 8;
+        for (let i = 1; i < clean.length - 1; i++) {
+            const p0 = clean[i - 1];
+            const p1 = clean[i];
+            const p2 = clean[i + 1];
+            const d1 = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+            const d2 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+            const r = Math.min(rMax, d1 / 2, d2 / 2);
+            if (r < 1) {
+                d += ` L ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+                continue;
+            }
+            const ux1 = (p1.x - p0.x) / d1;
+            const uy1 = (p1.y - p0.y) / d1;
+            const ux2 = (p2.x - p1.x) / d2;
+            const uy2 = (p2.y - p1.y) / d2;
+            const ax = p1.x - ux1 * r;
+            const ay = p1.y - uy1 * r;
+            const bx = p1.x + ux2 * r;
+            const by = p1.y + uy2 * r;
+            d += ` L ${ax.toFixed(1)} ${ay.toFixed(1)} Q ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`;
+        }
+        const last = clean[clean.length - 1];
+        d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+
+        const mid = samplePolylineAtFraction(clean, 0.5);
+        return { d, mid, cleanPts: clean, totalLen: mid.totalLen };
+    }
+
+    function resolveEffectiveSide(pt, otherPt) {
+        if (!pt || !pt.side || !otherPt) return pt ? pt.side : null;
+        if (pt.side === "left" && otherPt.x > pt.x + 16) return "right";
+        if (pt.side === "right" && otherPt.x < pt.x - 16) return "left";
+        if (pt.side === "top" && otherPt.y > pt.y + 16) return "bottom";
+        if (pt.side === "bottom" && otherPt.y < pt.y - 16) return "top";
+        return pt.side;
+    }
+
+    function nextHorizFirst(pts, fallback) {
+        if (!pts || pts.length < 2) return fallback;
+        const pPrev = pts[pts.length - 2];
+        const pCur = pts[pts.length - 1];
+        const dx = Math.abs(pCur.x - pPrev.x);
+        const dy = Math.abs(pCur.y - pPrev.y);
+        if (dy < 0.5 && dx > 0.5) return false;
+        if (dx < 0.5 && dy > 0.5) return true;
+        return fallback;
+    }
+
+    function computeRouteFromEndpoints(a, b, routing, wps, wireId, midCoord) {
+        const targetForA = (wps && wps.length > 0) ? wps[0] : b;
+        const targetForB = (wps && wps.length > 0) ? wps[wps.length - 1] : a;
+        const effSideA = resolveEffectiveSide(a, targetForA);
+        const effSideB = resolveEffectiveSide(b, targetForB);
+
+        if (routing === "bezier" && (!wps || wps.length === 0)) {
+            const dist = Math.max(35, Math.min(140, Math.hypot(b.x - a.x, b.y - a.y) * 0.4));
+            const c1 = stubPoint(a, effSideA || "right", dist);
+            const c2 = stubPoint(b, effSideB || "left", dist);
+            const d = `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+            const tx = 0.75 * (b.x - a.x + c2.x - c1.x);
+            const ty = 0.75 * (b.y - a.y + c2.y - c1.y);
+            const mid = {
+                x: 0.125 * a.x + 0.375 * c1.x + 0.375 * c2.x + 0.125 * b.x,
+                y: 0.125 * a.y + 0.375 * c1.y + 0.375 * c2.y + 0.125 * b.y,
+                vertical: Math.abs(ty) > Math.abs(tx),
+            };
+            const totalLen = Math.hypot(b.x - a.x, b.y - a.y);
+            return { d, mid, pts: [a, b], cleanPts: null, totalLen };
+        }
+
+        const slots = wireId ? (state.wireStubSlots.get(wireId) || { slotA: 0, slotB: 0 }) : { slotA: 0, slotB: 0 };
+        const laneShift = wireId ? (state.wireLaneOffset.get(wireId) || 0) : 0;
+
+        const stubA = 20 + slots.slotA * 10;
+        const stubB = 20 + slots.slotB * 10;
+        const sA = effSideA ? stubPoint(a, effSideA, stubA) : { x: a.x, y: a.y };
+        const sB = effSideB ? stubPoint(b, effSideB, stubB) : { x: b.x, y: b.y };
+
+        const horizA = effSideA === "left" || effSideA === "right";
+        const horizB = effSideB === "left" || effSideB === "right";
+
+        let pts;
+        if (wps && wps.length > 0) {
+            const useStubA = !(Math.abs(wps[0].x - a.x) < 0.5 || Math.abs(wps[0].y - a.y) < 0.5);
+            const lastWp = wps[wps.length - 1];
+            const useStubB = !(Math.abs(lastWp.x - b.x) < 0.5 || Math.abs(lastWp.y - b.y) < 0.5);
+            const startPt = useStubA ? sA : a;
+            const endPt = useStubB ? sB : b;
+            pts = useStubA ? [a, sA] : [a];
+            let prev = startPt;
+            const initHorizFirst = useStubA
+                ? !horizA
+                : Math.abs(wps[0].x - a.x) >= Math.abs(wps[0].y - a.y);
+            for (const wp of wps) {
+                if (Math.hypot(wp.x - prev.x, wp.y - prev.y) < 0.5) continue;
+                appendOrthoBridge(pts, prev, wp, nextHorizFirst(pts, initHorizFirst));
+                prev = wp;
+            }
+            appendOrthoBridge(pts, prev, endPt, nextHorizFirst(pts, initHorizFirst));
+            if (useStubB) pts.push(b);
+        } else if (horizA === horizB && typeof midCoord === "number" && Number.isFinite(midCoord)) {
+            if (horizA) {
+                const mx = midCoord;
+                if (mx >= Math.min(a.x, b.x) + 8 && mx <= Math.max(a.x, b.x) - 8) {
+                    pts = [a, { x: mx, y: a.y }, { x: mx, y: b.y }, b];
+                } else {
+                    pts = [a, sA, { x: mx, y: sA.y }, { x: mx, y: sB.y }, sB, b];
+                }
+            } else {
+                const my = midCoord;
+                if (my >= Math.min(a.y, b.y) + 8 && my <= Math.max(a.y, b.y) - 8) {
+                    pts = [a, { x: a.x, y: my }, { x: b.x, y: my }, b];
+                } else {
+                    pts = [a, sA, { x: sA.x, y: my }, { x: sB.x, y: my }, sB, b];
+                }
+            }
+        } else {
+            if (horizA === horizB) {
+                if (horizA) {
+                    const mx = (sA.x + sB.x) / 2 + laneShift;
+                    pts = [a, sA, { x: mx, y: sA.y }, { x: mx, y: sB.y }, sB, b];
+                } else {
+                    const my = (sA.y + sB.y) / 2 + laneShift;
+                    pts = [a, sA, { x: sA.x, y: my }, { x: sB.x, y: my }, sB, b];
+                }
+            } else if (horizA) {
+                pts = [a, sA, { x: sB.x, y: sA.y }, sB, b];
+            } else {
+                pts = [a, sA, { x: sA.x, y: sB.y }, sB, b];
+            }
+        }
+        return { ...buildRoundedOrthogonalPath(pts), pts };
+    }
+
+    function computeWireGeometry(page, wire) {
+        const a = resolveEndpointGeom(page, wire.from);
+        const b = resolveEndpointGeom(page, wire.to);
+        if (!a || !b) return null;
+        const routing = wire.routing || page.defaultRouting || "orthogonal";
+        return computeRouteFromEndpoints(a, b, routing, wire.waypoints || [], wire.id, wire.midCoord);
+    }
+
+    function syncWireWaypointsToCleanPts(page, wire) {
+        if (!wire || !Array.isArray(wire.waypoints) || wire.waypoints.length === 0) return;
+        const geom = computeWireGeometry(page, wire);
+        if (!geom || !geom.cleanPts || geom.cleanPts.length <= 2) {
+            wire.waypoints = [];
+            return;
+        }
+        wire.waypoints = geom.cleanPts.slice(1, -1).map((p) => ({
+            x: Math.round(p.x),
+            y: Math.round(p.y),
+        }));
+    }
+
+    function findClosestWireSegment(cleanPts, pt) {
+        if (!cleanPts || cleanPts.length < 2) return null;
+        let best = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < cleanPts.length - 1; i++) {
+            const p0 = cleanPts[i];
+            const p1 = cleanPts[i + 1];
+            const dx = p1.x - p0.x;
+            const dy = p1.y - p0.y;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq < 64) continue;
+            const t = Math.max(0, Math.min(1, ((pt.x - p0.x) * dx + (pt.y - p0.y) * dy) / lenSq));
+            const px = p0.x + t * dx;
+            const py = p0.y + t * dy;
+            const dist = Math.hypot(pt.x - px, pt.y - py);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = { segIdx: i, isVertical: Math.abs(dy) > Math.abs(dx), p0, p1 };
+            }
+        }
+        return best;
+    }
+
+    function rectsOverlap(a, b) {
+        return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+    }
+
+    function computeWireLabelPlacement(geom, desiredW, pillH, placedRects, boxRects) {
+        const candidates = [];
+        const boxes = boxRects || [];
+        if (geom.cleanPts && geom.cleanPts.length >= 2) {
+            const horizSegs = [];
+            for (let i = 0; i < geom.cleanPts.length - 1; i++) {
+                const p0 = geom.cleanPts[i];
+                const p1 = geom.cleanPts[i + 1];
+                const dx = Math.abs(p1.x - p0.x);
+                const dy = Math.abs(p1.y - p0.y);
+                const len = Math.hypot(dx, dy);
+                if (dx >= dy && len >= 26) {
+                    horizSegs.push({ p0, p1, len });
+                }
+            }
+            horizSegs.sort((u, v) => v.len - u.len);
+            for (const s of horizSegs) {
+                const sy = (s.p0.y + s.p1.y) / 2;
+                const segMinX = Math.min(s.p0.x, s.p1.x);
+                const segMaxX = Math.max(s.p0.x, s.p1.x);
+                const blockers = boxes
+                    .filter((b) => b.top <= sy + 20 && b.bottom >= sy - 20 && b.right > segMinX && b.left < segMaxX)
+                    .sort((a, b) => a.left - b.left);
+                let curX = segMinX;
+                for (const b of blockers) {
+                    if (b.left - curX >= 26) {
+                        candidates.push({ x: (curX + b.left) / 2, y: sy, vertical: false, segMinX: curX, segMaxX: b.left });
+                    }
+                    curX = Math.max(curX, b.right);
+                }
+                if (blockers.length > 0 && segMaxX - curX >= 26) {
+                    candidates.push({ x: (curX + segMaxX) / 2, y: sy, vertical: false, segMinX: curX, segMaxX });
+                }
+                for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.16, 0.84]) {
+                    candidates.push({
+                        x: s.p0.x + (s.p1.x - s.p0.x) * t,
+                        y: s.p0.y + (s.p1.y - s.p0.y) * t,
+                        vertical: false,
+                        segMinX,
+                        segMaxX,
+                    });
+                }
+            }
+            for (const f of [0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.16, 0.84]) {
+                candidates.push(samplePolylineAtFraction(geom.cleanPts, f));
+            }
+        } else {
+            candidates.push(geom.mid || { x: 0, y: 0, vertical: false });
+        }
+
+        const makeRect = (lx, ly, rw) => ({
+            left: lx - rw / 2 - 3,
+            right: lx + rw / 2 + 3,
+            top: ly - pillH / 2 - 2,
+            bottom: ly + pillH / 2 + 2,
+        });
+
+        const offsetsForPt = (pt) => (
+            pt.vertical
+                ? [
+                    { x: pt.x, y: pt.y, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
+                    { x: pt.x + desiredW / 2 + 8, y: pt.y, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
+                    { x: pt.x - desiredW / 2 - 8, y: pt.y, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
+                ]
+                : [
+                    { x: pt.x, y: pt.y - 8.5, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
+                    { x: pt.x, y: pt.y + 9.5, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
+                ]
+        );
+
+        const tested = [];
+        for (const pt of candidates) {
+            for (const pos of offsetsForPt(pt)) {
+                tested.push({ ...pos, rect: makeRect(pos.x, pos.y, desiredW) });
+            }
+        }
+
+        const placed = placedRects || [];
+
+        // Pass 1: full desiredW avoiding both existing wire labels and boxes
+        for (const cand of tested) {
+            if (!placed.some((r) => rectsOverlap(cand.rect, r)) && !boxes.some((r) => rectsOverlap(cand.rect, r))) {
+                return { x: cand.x, y: cand.y, rotate: 0, width: desiredW, rect: cand.rect, truncated: false, hidden: false };
+            }
+        }
+
+        // Helper: fit/shrink pill into obstacle-free horizontal corridor at pos.y
+        const fitCandidate = (pos, obstacles) => {
+            const bandTop = pos.y - pillH / 2 - 2;
+            const bandBot = pos.y + pillH / 2 + 2;
+            const inBand = obstacles.filter((r) => r.bottom >= bandTop && r.top <= bandBot);
+            if (inBand.some((r) => pos.x >= r.left && pos.x <= r.right)) return null;
+
+            let leftBound = -Infinity;
+            let rightBound = Infinity;
+            for (const r of inBand) {
+                if (r.right <= pos.x) leftBound = Math.max(leftBound, r.right);
+                if (r.left >= pos.x) rightBound = Math.min(rightBound, r.left);
+            }
+            const corridorL = leftBound === -Infinity
+                ? (Number.isFinite(pos.segMinX) ? pos.segMinX - 10 : pos.x - desiredW / 2 - 4)
+                : leftBound + 3;
+            const corridorR = rightBound === Infinity
+                ? (Number.isFinite(pos.segMaxX) ? pos.segMaxX + 10 : pos.x + desiredW / 2 + 4)
+                : rightBound - 3;
+            const availW = Math.min(desiredW, Math.floor(corridorR - corridorL));
+            if (availW < 24) return null;
+
+            const cx = Math.max(corridorL + availW / 2, Math.min(corridorR - availW / 2, pos.x));
+            const rect = makeRect(cx, pos.y, availW);
+            if (obstacles.some((r) => rectsOverlap(rect, r))) return null;
+            return { x: cx, y: pos.y, rotate: 0, width: availW, rect, truncated: availW < desiredW, hidden: false };
+        };
+
+        const nudgedList = [...tested];
+        if (tested[0]) {
+            for (const dy of [15, -15, 30, -30]) {
+                nudgedList.push({ ...tested[0], y: tested[0].y + dy });
+            }
+        }
+
+        // Pass 2: shrink/shift avoiding both boxes (hard) and existing wire labels
+        const bothObs = [...boxes, ...placed];
+        let bestBoth = null;
+        for (const cand of nudgedList) {
+            const fit = fitCandidate(cand, bothObs);
+            if (fit && (!bestBoth || fit.width > bestBoth.width)) {
+                bestBoth = fit;
+            }
+        }
+        if (bestBoth) return bestBoth;
+
+        // Pass 3: dense bundle fallback — strictly outside all boxes
+        let bestBoxFree = null;
+        for (const cand of nudgedList) {
+            const fit = fitCandidate(cand, boxes);
+            if (fit && (!bestBoxFree || fit.width > bestBoxFree.width)) {
+                bestBoxFree = fit;
+            }
+        }
+        if (bestBoxFree) return bestBoxFree;
+
+        // Pass 4: zero box-free room along wire — suppress resting label rather than overlapping a box
+        const fallback = tested[0] || { x: 0, y: 0 };
+        return { x: fallback.x, y: fallback.y, rotate: 0, width: 0, rect: null, truncated: true, hidden: true };
+    }
+
+    function formatLabelTransform(placement) {
+        return `translate(${placement.x.toFixed(1)}, ${placement.y.toFixed(1)})`;
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderAll() {
+        const page = activePage();
+        if (!page) return;
+        state.hoveredWireId = null;
+        recomputePagePinIndex(page);
+        renderNotesLayer(page);
+        renderBoxesLayer(page);
+        renderWiresLayer(page);
+        renderPinsLayer(page);
+        renderTerminationsLayer(page);
+        renderOverlayLayer(page);
+        renderPageTabs();
+        renderFooterStats(page);
+        renderInspector();
+        updateToolbarButtons(page);
+        updateConnectorTargetHint();
+    }
+
+    function renderNotesLayer(page) {
+        const layer = document.getElementById("notesLayer");
+        if (!layer) return;
+        state.noteDomMap.clear();
+        const nodes = (page.notes || []).map((n) => {
+            if (!n.id) n.id = uid("note");
+            const isSel = state.selection && state.selection.type === "note" && state.selection.id === n.id;
+            const g = svgEl("g", {
+                class: `cad-note-group ${isSel ? "selected" : ""}`,
+                "data-note-id": n.id,
+                transform: `translate(${n.x}, ${n.y})`,
+            });
+            const lines = String(n.text || "").split(/\r?\n/);
+            const maxLen = Math.max(10, ...lines.map((l) => l.length));
+            const w = Math.min(900, Math.max(140, Math.round(maxLen * 6.5 + 24)));
+            const h = Math.max(32, lines.length * 16 + 16);
+            g.appendChild(svgEl("rect", {
+                class: "cad-note-body",
+                x: 0, y: 0, width: w, height: h, rx: 8,
+            }));
+            lines.forEach((line, idx) => {
+                g.appendChild(svgEl("text", {
+                    class: "cad-note-text",
+                    x: 12,
+                    y: 20 + idx * 16,
+                }, [document.createTextNode(line || " ")]));
+            });
+            state.noteDomMap.set(n.id, g);
+            return g;
+        });
+        layer.replaceChildren(...nodes);
+    }
+
+    function renderBoxesLayer(page) {
+        const layer = document.getElementById("boxesLayer");
+        if (!layer) return;
+        state.boxDomMap.clear();
+
+        const nodes = (page.boxes || []).map((box) => {
+            const isSel = state.selection && state.selection.type === "box" && state.selection.id === box.id;
+            const isMulti = state.multiSelectedIds.has(box.id);
+            const isHit = state.searchHits.has(box.id);
+            const g = svgEl("g", {
+                class: `cad-box-group ${isSel ? "selected" : ""} ${isMulti ? "multi-selected" : ""} ${isHit ? "search-hit" : ""}`,
+                "data-box-id": box.id,
+            });
+
+            g.appendChild(svgEl("rect", {
+                class: "cad-box-body",
+                x: box.x, y: box.y, width: box.width, height: box.height, rx: 8,
+            }));
+            g.appendChild(svgEl("path", {
+                d: `M ${box.x} ${box.y + HEADER_H} L ${box.x} ${box.y + 8} Q ${box.x} ${box.y} ${box.x + 8} ${box.y} L ${box.x + box.width - 8} ${box.y} Q ${box.x + box.width} ${box.y} ${box.x + box.width} ${box.y + 8} L ${box.x + box.width} ${box.y + HEADER_H} Z`,
+                fill: box.color || "#1e293b",
+                "data-box-header": box.id,
+            }));
+            g.appendChild(svgEl("text", {
+                class: "cad-box-title",
+                x: box.x + 10,
+                y: box.y + (box.subtitle ? 14 : 19),
+            }, [document.createTextNode(box.label)]));
+            if (box.subtitle) {
+                g.appendChild(svgEl("text", {
+                    class: "cad-box-subtitle",
+                    x: box.x + 10,
+                    y: box.y + 25,
+                }, [document.createTextNode(box.subtitle)]));
+            }
+
+            const connLayouts = computeBoxConnectorsLayout(box);
+            for (const conn of box.connectors || []) {
+                const layout = connLayouts.get(conn.id);
+                if (!layout) continue;
+                const isConnActive = isSel && state.expandedConnectorId === conn.id;
+                if (layout.isCircular) {
+                    g.appendChild(svgEl("circle", {
+                        class: `cad-conn-body ${isConnActive ? "active-conn" : ""}`,
+                        cx: layout.cx + layout.cw / 2,
+                        cy: layout.cy + layout.ch / 2,
+                        r: Math.min(layout.cw, layout.ch) / 2,
+                        "data-conn-id": conn.id,
+                        "data-conn-box-id": box.id,
+                    }));
+                    g.appendChild(svgEl("circle", {
+                        cx: layout.cx + layout.cw / 2,
+                        cy: layout.cy + 3.5,
+                        r: 2,
+                        fill: "#ef4444",
+                        "data-conn-id": conn.id,
+                        "data-conn-box-id": box.id,
+                    }));
+                } else {
+                    g.appendChild(svgEl("rect", {
+                        class: `cad-conn-body ${isConnActive ? "active-conn" : ""}`,
+                        x: layout.cx, y: layout.cy, width: layout.cw, height: layout.ch, rx: 5,
+                        "data-conn-id": conn.id,
+                        "data-conn-box-id": box.id,
+                    }));
+                }
+
+                const lblX = layout.horizontal
+                    ? layout.cx + layout.cw / 2
+                    : (conn.side === "right" ? layout.cx + layout.cw : layout.cx);
+                const lblY = layout.horizontal && conn.side === "top" ? layout.cy + layout.ch + 12 : layout.cy - 5;
+                const lblAnchor = layout.horizontal ? "middle" : (conn.side === "right" ? "end" : "start");
+                g.appendChild(svgEl("text", {
+                    class: "cad-conn-label",
+                    x: lblX, y: lblY, "text-anchor": lblAnchor,
+                    "data-conn-id": conn.id,
+                    "data-conn-box-id": box.id,
+                }, [document.createTextNode(conn.label)]));
+            }
+
+            if (isSel && canEdit()) {
+                g.appendChild(svgEl("rect", {
+                    class: "cad-resize-handle",
+                    "data-resize-box": box.id,
+                    x: box.x + box.width - 10,
+                    y: box.y + box.height - 10,
+                    width: 10, height: 10, rx: 2,
+                }));
+            }
+
+            state.boxDomMap.set(box.id, g);
+            return g;
+        });
+
+        layer.replaceChildren(...nodes);
+    }
+
+    function renderPinsLayer(page) {
+        const layer = document.getElementById("pinsLayer");
+        if (!layer) return;
+        state.pinBoxDomMap.clear();
+
+        const horizWireSegs = [];
+        for (const wire of page.wires || []) {
+            const dom = state.wireDomMap.get(wire.id);
+            const cleanPts = (dom && dom.cleanPts) || (computeWireGeometry(page, wire)?.cleanPts) || [];
+            const halfThick = wire.shielded ? 4 : 2;
+            for (let i = 0; i < cleanPts.length - 1; i++) {
+                const p0 = cleanPts[i];
+                const p1 = cleanPts[i + 1];
+                if (Math.abs(p1.y - p0.y) <= 1 && Math.abs(p1.x - p0.x) >= 6) {
+                    horizWireSegs.push({
+                        minX: Math.min(p0.x, p1.x),
+                        maxX: Math.max(p0.x, p1.x),
+                        y: (p0.y + p1.y) / 2,
+                        halfThick,
+                    });
+                }
+            }
+        }
+
+        const nodes = (page.boxes || []).map((box) => {
+            const g = svgEl("g", { "data-pins-box-id": box.id });
+            const connLayouts = computeBoxConnectorsLayout(box);
+            for (const conn of box.connectors || []) {
+                const layout = connLayouts.get(conn.id);
+                if (!layout) continue;
+                for (const item of layout.pinCoords) {
+                    const key = pinKey(box.id, conn.id, item.pin.id);
+                    const wireCount = state.pinWireCounts.get(key) || 0;
+                    const pinGroup = svgEl("g", { class: "cad-pin-item" });
+
+                    pinGroup.appendChild(svgEl("circle", {
+                        class: `cad-pin-circle ${wireCount > 0 ? "has-wire" : ""}`,
+                        cx: item.x, cy: item.y, r: 5.4,
+                    }));
+                    pinGroup.appendChild(svgEl("text", {
+                        class: "cad-pin-num",
+                        x: item.x, y: item.y + 2.6, "text-anchor": "middle",
+                    }, [document.createTextNode(item.pin.number)]));
+                    pinGroup.appendChild(svgEl("circle", {
+                        class: "cad-pin-hit",
+                        cx: item.x, cy: item.y, r: 8.5,
+                        "data-box-id": box.id,
+                        "data-conn-id": conn.id,
+                        "data-pin-id": item.pin.id,
+                    }));
+                    g.appendChild(pinGroup);
+                }
+
+                if (page.showAllPinLabels && !layout.horizontal && !layout.isCircular) {
+                    const hasOtherSideConns = box.connectors.some((oc) => oc.side === (conn.side === "left" ? "right" : "left"));
+                    const maxChars = hasOtherSideConns ? 12 : 15;
+                    const isDual = conn.layout === "dual-dsub" && (conn.pins || []).length > 6;
+                    const tx = conn.side === "left" ? layout.cx + layout.cw + 8 : layout.cx - 8;
+                    const labeled = layout.pinCoords
+                        .filter((it) => it.pin.label && it.pin.label.trim())
+                        .slice()
+                        .sort((a, b) => a.y - b.y);
+                    let prevY = -Infinity;
+                    const minLabelY = box.y + HEADER_H + 10;
+                    const maxLabelY = box.y + box.height - 6;
+                    for (let idx = 0; idx < labeled.length; idx++) {
+                        const item = labeled[idx];
+                        const rawLbl = isDual ? `${item.pin.number}: ${item.pin.label.trim()}` : item.pin.label.trim();
+                        const shortLbl = rawLbl.length > maxChars ? `${rawLbl.slice(0, maxChars - 1).trimEnd()}…` : rawLbl;
+                        const estW = shortLbl.length * 4.6;
+                        const lblMinX = conn.side === "left" ? tx - 2 : tx - estW - 2;
+                        const lblMaxX = conn.side === "left" ? tx + estW + 2 : tx + 2;
+                        const findCrossingWire = (yBaseline) =>
+                            horizWireSegs.find(
+                                (seg) =>
+                                    seg.maxX >= lblMinX &&
+                                    seg.minX <= lblMaxX &&
+                                    Math.abs(seg.y - (yBaseline - 2.5)) < seg.halfThick + 4.5
+                            );
+                        let actualY = Math.min(maxLabelY, Math.max(item.y + 2.5, prevY + 11));
+                        const hit = findCrossingWire(actualY);
+                        if (hit) {
+                            const nextItem = labeled[idx + 1];
+                            const aboveY = hit.y - hit.halfThick - 2.5;
+                            const belowY = hit.y + hit.halfThick + 7.5;
+                            const canBelow =
+                                belowY <= maxLabelY &&
+                                (!nextItem || belowY + 9.5 <= nextItem.y + 2.5) &&
+                                !findCrossingWire(belowY);
+                            const canAbove =
+                                aboveY >= minLabelY &&
+                                aboveY >= prevY + 9.5 &&
+                                !findCrossingWire(aboveY);
+                            if (canBelow) actualY = belowY;
+                            else if (canAbove) actualY = aboveY;
+                        }
+                        prevY = actualY;
+                        g.appendChild(svgEl("text", {
+                            class: "cad-pin-inline-lbl",
+                            x: tx,
+                            y: actualY.toFixed(1),
+                            "text-anchor": conn.side === "left" ? "start" : "end",
+                        }, [document.createTextNode(shortLbl)]));
+                    }
+                }
+            }
+            state.pinBoxDomMap.set(box.id, g);
+            return g;
+        });
+
+        layer.replaceChildren(...nodes);
+    }
+
+    function renderTerminationsLayer(page) {
+        const layer = document.getElementById("terminationsLayer");
+        if (!layer) return;
+        state.termDomMap.clear();
+
+        const nodes = (page.terminations || []).map((t) => {
+            const isSel = (state.selection && state.selection.type === "term" && state.selection.id === t.id) || state.multiSelectedIds.has(t.id);
+            const g = svgEl("g", {
+                class: `cad-term-group ${isSel ? "selected" : ""}`,
+                "data-term-id": t.id,
+                transform: `translate(${t.x}, ${t.y})`,
+            });
+
+            if (t.kind === "gnd") {
+                g.appendChild(svgEl("circle", { cx: 0, cy: 0, r: 13, fill: "transparent", "data-term-id": t.id }));
+                g.appendChild(svgEl("path", {
+                    class: "cad-term-shape",
+                    d: "M 0 -8 L 0 2 M -10 2 L 10 2 M -6 6 L 6 6 M -3 10 L 3 10",
+                    stroke: "#334155", "stroke-width": 2, fill: "none", "stroke-linecap": "round",
+                }));
+                g.appendChild(svgEl("text", { class: "cad-term-label", x: 0, y: 22, "text-anchor": "middle" }, [document.createTextNode(t.label || "GND")]));
+            } else if (t.kind === "splice") {
+                g.appendChild(svgEl("circle", {
+                    class: "cad-term-shape",
+                    cx: 0, cy: 0, r: 6.5,
+                    fill: "#f59e0b", stroke: "#0f172a", "stroke-width": 1.6,
+                    "data-term-id": t.id,
+                }));
+                if (t.label && t.label !== "Splice") {
+                    g.appendChild(svgEl("text", { class: "cad-term-label", x: 0, y: -11, "text-anchor": "middle" }, [document.createTextNode(t.label)]));
+                }
+            } else {
+                const badgeColor = t.kind === "power" ? "#ef4444" : (t.kind === "nc" ? "#64748b" : "#0284c7");
+                const txt = t.label || (t.kind === "nc" ? "NC" : "External");
+                const w = Math.max(52, Math.min(140, txt.length * 6.4 + 16));
+                g.appendChild(svgEl("rect", {
+                    class: "cad-term-shape",
+                    x: -w / 2, y: -11, width: w, height: 22, rx: 11,
+                    fill: "var(--surface)", stroke: badgeColor, "stroke-width": 1.8,
+                    "data-term-id": t.id,
+                }));
+                g.appendChild(svgEl("text", {
+                    class: "cad-term-label",
+                    x: 0, y: 3.5, "text-anchor": "middle",
+                }, [document.createTextNode(txt.length > 20 ? `${txt.slice(0, 19)}…` : txt)]));
+            }
+
+            state.termDomMap.set(t.id, g);
+            return g;
+        });
+
+        layer.replaceChildren(...nodes);
+    }
+
+    function createWireElement(page, wire, placedRects, boxRects) {
+        const geom = computeWireGeometry(page, wire);
+        if (!geom) return null;
+        const isSel = state.selection && state.selection.type === "wire" && state.selection.id === wire.id;
+        const g = svgEl("g", {
+            class: `cad-wire-group ${isSel ? "selected" : ""}`,
+            "data-wire-id": wire.id,
+        });
+
+        const halo = svgEl("path", { class: "cad-wire-halo", d: geom.d, fill: "none" });
+        g.appendChild(halo);
+
+        let braid = null;
+        if (wire.shielded) {
+            braid = svgEl("path", {
+                class: "cad-wire-path",
+                d: geom.d,
+                fill: "none",
+                stroke: "#94a3b8",
+                "stroke-width": 6.5,
+                "stroke-opacity": 0.38,
+            });
+            g.appendChild(braid);
+        }
+
+        const base = svgEl("path", {
+            class: "cad-wire-path",
+            d: geom.d,
+            fill: "none",
+            stroke: wire.color || "#334155",
+            "stroke-width": isSel ? 3 : 2.1,
+        });
+        if (wire.dashed && !wire.stripeColor) {
+            base.setAttribute("stroke-dasharray", "6 4");
+        }
+        g.appendChild(base);
+
+        let stripe = null;
+        if (wire.stripeColor) {
+            stripe = svgEl("path", {
+                class: "cad-wire-path",
+                d: geom.d,
+                fill: "none",
+                stroke: wire.stripeColor,
+                "stroke-width": isSel ? 2.6 : 1.9,
+                "stroke-dasharray": "7 7",
+            });
+            g.appendChild(stripe);
+        }
+
+        const hit = svgEl("path", {
+            class: "cad-wire-hit",
+            d: geom.d,
+            fill: "none",
+            "data-wire-id": wire.id,
+        });
+        g.appendChild(hit);
+
+        const availPx = Math.max(46, Math.min(156, (geom.totalLen || 120) * 0.72));
+        const maxChars = Math.max(10, Math.floor((availPx - 12) / 5.2));
+        const fullText = computeAutoWireLabel(page, wire);
+        let displayText = computeCompactWireLabel(page, wire, maxChars);
+        const detailText = computeWireHoverDetail(page, wire);
+        const desiredW = Math.max(40, displayText.length * 5.2 + 12);
+        let lw = desiredW;
+        const lh = 14;
+        const placement = computeWireLabelPlacement(geom, desiredW, lh, placedRects, boxRects);
+
+        let labelNode = null;
+        let labelRect = null;
+        let labelText = null;
+        if (isWireLabelVisible(page, wire) && !placement.hidden) {
+            if (placement.width < desiredW) {
+                const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.2));
+                displayText = computeCompactWireLabel(page, wire, fitChars);
+                lw = Math.min(placement.width, Math.max(24, displayText.length * 5.2 + 10));
+            }
+            if (placedRects && placement.rect) {
+                placedRects.push({
+                    left: placement.x - lw / 2 - 3,
+                    right: placement.x + lw / 2 + 3,
+                    top: placement.y - lh / 2 - 2,
+                    bottom: placement.y + lh / 2 + 2,
+                });
+            }
+            const labelFill = document.body.classList.contains("dark-mode") ? "#f1f5f9" : "#0f172a";
+            labelNode = svgEl("g", {
+                class: `cad-wire-label-group ${isSel ? "selected" : ""}`,
+                "data-wire-id": wire.id,
+            });
+            labelRect = svgEl("rect", {
+                class: "cad-wire-label-bg",
+                x: (placement.x - lw / 2).toFixed(1),
+                y: (placement.y - lh / 2).toFixed(1),
+                width: lw,
+                height: lh,
+                rx: 3,
+                "data-wire-id": wire.id,
+            });
+            labelText = svgEl("text", {
+                class: "cad-wire-label-txt",
+                x: placement.x.toFixed(1),
+                y: (placement.y + 3).toFixed(1),
+                "text-anchor": "middle",
+                fill: labelFill,
+            }, [document.createTextNode(displayText)]);
+            labelNode.appendChild(labelRect);
+            labelNode.appendChild(labelText);
+        }
+
+        if (isSel && canEdit()) {
+            if ((wire.routing || page.defaultRouting) !== "bezier" && geom.cleanPts) {
+                const segGroup = svgEl("g");
+                for (let i = 0; i < geom.cleanPts.length - 1; i++) {
+                    const p0 = geom.cleanPts[i];
+                    const p1 = geom.cleanPts[i + 1];
+                    if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 18) continue;
+                    const mx = (p0.x + p1.x) / 2;
+                    const my = (p0.y + p1.y) / 2;
+                    const isVert = Math.abs(p1.y - p0.y) > Math.abs(p1.x - p0.x);
+                    const hw = isVert ? 8 : 18;
+                    const hh = isVert ? 18 : 8;
+                    segGroup.appendChild(svgEl("rect", {
+                        class: `cad-seg-handle ${isVert ? "seg-v" : "seg-h"}`,
+                        x: (mx - hw / 2).toFixed(1),
+                        y: (my - hh / 2).toFixed(1),
+                        width: hw,
+                        height: hh,
+                        rx: 4,
+                        "data-seg-wire-id": wire.id,
+                        "data-seg-idx": i,
+                        "data-seg-vertical": isVert ? "1" : "0",
+                        title: "Drag to reposition wire segment",
+                    }));
+                }
+                g.appendChild(segGroup);
+            }
+            if (wire.waypoints && wire.waypoints.length > 0) {
+                const wpGroup = svgEl("g");
+                const cornerPts = geom.cleanPts && geom.cleanPts.length > 2 ? geom.cleanPts.slice(1, -1) : [];
+                cornerPts.forEach((wp, idx) => {
+                    wpGroup.appendChild(svgEl("circle", {
+                        class: "cad-waypoint-handle",
+                        cx: wp.x, cy: wp.y, r: 5.5,
+                        "data-wire-id": wire.id,
+                        "data-wp-idx": idx,
+                        title: "Drag to adjust bend · Right-click to remove",
+                    }));
+                });
+                g.appendChild(wpGroup);
+            }
+        }
+
+        state.wireDomMap.set(wire.id, {
+            group: g,
+            hit,
+            base,
+            stripe,
+            halo,
+            braid,
+            labelGroup: labelNode,
+            labelRect,
+            labelText,
+            labelPos: { x: placement.x, y: placement.y },
+            pillW: desiredW,
+            pillH: lh,
+            fullText,
+            detailText,
+            wireColor: wire.color || "#334155",
+            cleanPts: geom.cleanPts || null,
+            shielded: Boolean(wire.shielded),
+        });
+        return { wireNode: g, labelNode };
+    }
+
+    function renderWiresLayer(page) {
+        const layer = document.getElementById("wiresLayer");
+        const labelsLayer = document.getElementById("wireLabelsLayer");
+        if (!layer) return;
+        state.wireDomMap.clear();
+        const placedRects = [];
+        const boxRects = (page.boxes || []).map((b) => ({
+            left: b.x - 4,
+            right: b.x + b.width + 4,
+            top: b.y - 4,
+            bottom: b.y + b.height + 4,
+        }));
+        const wireNodes = [];
+        const labelNodes = [];
+        for (const wire of page.wires || []) {
+            const built = createWireElement(page, wire, placedRects, boxRects);
+            if (!built) continue;
+            wireNodes.push(built.wireNode);
+            if (built.labelNode) labelNodes.push(built.labelNode);
+        }
+        layer.replaceChildren(...wireNodes);
+        if (labelsLayer) labelsLayer.replaceChildren(...labelNodes);
+    }
+
+    function updateConnectedWiresFast(page, filterFn) {
+        recomputePagePinIndex(page);
+        const boxRects = (page.boxes || []).map((b) => ({
+            left: b.x - 4,
+            right: b.x + b.width + 4,
+            top: b.y - 4,
+            bottom: b.y + b.height + 4,
+        }));
+        for (const wire of page.wires || []) {
+            if (!filterFn(wire)) continue;
+            const dom = state.wireDomMap.get(wire.id);
+            const geom = computeWireGeometry(page, wire);
+            if (!dom || !geom) continue;
+            dom.hit.setAttribute("d", geom.d);
+            dom.base.setAttribute("d", geom.d);
+            dom.halo.setAttribute("d", geom.d);
+            if (dom.stripe) dom.stripe.setAttribute("d", geom.d);
+            if (dom.braid) dom.braid.setAttribute("d", geom.d);
+            const desiredW = dom.pillW || 60;
+            const ph = dom.pillH || 14;
+            const placement = computeWireLabelPlacement(geom, desiredW, ph, null, boxRects);
+            dom.labelPos = { x: placement.x, y: placement.y };
+            if (dom.labelGroup) {
+                dom.labelGroup.style.display = placement.hidden ? "none" : "";
+            }
+            if (!placement.hidden && dom.labelRect && dom.labelText) {
+                let lw = desiredW;
+                let txt = computeCompactWireLabel(page, wire, Math.max(10, Math.floor((desiredW - 12) / 5.2)));
+                if (placement.width < desiredW) {
+                    const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.2));
+                    txt = computeCompactWireLabel(page, wire, fitChars);
+                    lw = Math.min(placement.width, Math.max(24, txt.length * 5.2 + 10));
+                }
+                dom.labelText.textContent = txt;
+                dom.labelRect.setAttribute("width", lw);
+                dom.labelRect.setAttribute("x", (placement.x - lw / 2).toFixed(1));
+                dom.labelRect.setAttribute("y", (placement.y - ph / 2).toFixed(1));
+                dom.labelText.setAttribute("x", placement.x.toFixed(1));
+                dom.labelText.setAttribute("y", (placement.y + 3).toFixed(1));
+            }
+        }
+    }
+
+    function renderOverlayLayer() {
+        const layer = document.getElementById("overlayLayer");
+        if (!layer) return;
+        layer.replaceChildren();
+    }
+
+    // =========================================================================
+    // PALETTE, PAGE TABS, INSPECTOR
+    // =========================================================================
+    function renderCatalogPalette() {
+        if (!state.catalog) return;
+        const list = document.getElementById("connectorCatalogList");
+        if (list) {
+            list.replaceChildren(
+                ...state.catalog.connectors.map((c) =>
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-conn-preset-btn",
+                        title: c.description,
+                        onClick: () => handleAddConnectorPreset(c),
+                    }, [
+                        domEl("span", { textContent: c.name }),
+                        domEl("span", { className: "cad-conn-pins-pill", textContent: `${c.pinCount}p` }),
+                    ])
+                )
+            );
+        }
+
+        const termList = document.getElementById("terminationPaletteList");
+        if (termList) {
+            termList.replaceChildren(
+                ...state.catalog.terminationKinds.map((t) =>
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-palette-btn",
+                        onClick: () => {
+                            state.pendingTermKind = t.id;
+                            setTool("term");
+                        },
+                    }, [domEl("span", { textContent: t.symbol }), domEl("span", { textContent: t.label })])
+                )
+            );
+        }
+
+        renderWireColorSwatches();
+    }
+
+    function renderWireColorSwatches() {
+        if (!state.catalog) return;
+        const solidHost = document.getElementById("wireColorPalette");
+        const stripeHost = document.getElementById("wireStripePalette");
+        if (solidHost) {
+            solidHost.replaceChildren(
+                ...state.catalog.wireColors.map((c) =>
+                    domEl("button", {
+                        type: "button",
+                        className: `cad-swatch ${state.wireStyle.color === c.hex ? "active" : ""}`,
+                        style: { backgroundColor: c.hex },
+                        title: c.name,
+                        onClick: () => {
+                            state.wireStyle.color = c.hex;
+                            renderWireColorSwatches();
+                        },
+                    })
+                )
+            );
+        }
+        if (stripeHost) {
+            stripeHost.replaceChildren(
+                domEl("button", {
+                    type: "button",
+                    className: `cad-swatch cad-swatch-none ${!state.wireStyle.stripeColor ? "active" : ""}`,
+                    title: "Solid (no stripe)",
+                    onClick: () => {
+                        state.wireStyle.stripeColor = "";
+                        renderWireColorSwatches();
+                    },
+                }),
+                ...state.catalog.wireColors.slice(1).map((c) =>
+                    domEl("button", {
+                        type: "button",
+                        className: `cad-swatch ${state.wireStyle.stripeColor === c.hex ? "active" : ""}`,
+                        style: { backgroundColor: c.hex },
+                        title: `Stripe: ${c.name}`,
+                        onClick: () => {
+                            state.wireStyle.stripeColor = c.hex;
+                            renderWireColorSwatches();
+                        },
+                    })
+                )
+            );
+        }
+    }
+
+    function updateConnectorTargetHint() {
+        const hint = document.getElementById("connectorTargetHint");
+        if (!hint) return;
+        if (state.selection && state.selection.type === "box") {
+            const box = (activePage()?.boxes || []).find((b) => b.id === state.selection.id);
+            hint.textContent = box ? `Attach to ${box.label}` : "New Box";
+        } else {
+            hint.textContent = "New Box";
+        }
+    }
+
+    function makePinsArray(count, startNum = 1) {
+        const arr = [];
+        for (let i = 0; i < count; i++) {
+            arr.push({ id: uid("pin"), number: String(startNum + i), label: "", awg: "", breaker: "", notes: "" });
+        }
+        return arr;
+    }
+
+    function centerWorldCoords() {
+        const svg = document.getElementById("schematicSvg");
+        const rect = svg.getBoundingClientRect();
+        return screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    }
+
+    function handleAddConnectorPreset(preset) {
+        if (!canEdit()) return openAuthModal();
+        const page = activePage();
+        if (!page) return;
+        pushUndo();
+
+        const selectedBox = state.selection && state.selection.type === "box"
+            ? page.boxes.find((b) => b.id === state.selection.id)
+            : null;
+
+        if (selectedBox) {
+            const newConn = {
+                id: uid("conn"),
+                label: preset.shortName || preset.name,
+                presetId: preset.id,
+                side: "bottom",
+                offset: 0.5,
+                layout: preset.layout || "single",
+                hideWireLabels: false,
+                pins: makePinsArray(preset.pinCount),
+            };
+            selectedBox.connectors.push(newConn);
+            ensureBoxFitsConnectors(selectedBox);
+            state.expandedConnectorId = newConn.id;
+            renderAll();
+            return;
+        }
+
+        const c = centerWorldCoords();
+        const box = {
+            id: uid("box"),
+            label: preset.name,
+            subtitle: `${preset.pinCount}-Pin Connector`,
+            x: snap(c.x - 100),
+            y: snap(c.y - 60),
+            width: 170,
+            height: 110,
+            color: "#1e293b",
+            connectors: [
+                {
+                    id: uid("conn"),
+                    label: preset.shortName || preset.name,
+                    presetId: preset.id,
+                    side: "bottom",
+                    offset: 0.5,
+                    layout: preset.layout || "single",
+                    hideWireLabels: false,
+                    pins: makePinsArray(preset.pinCount),
+                },
+            ],
+        };
+        ensureBoxFitsConnectors(box);
+        page.boxes.push(box);
+        state.selection = { type: "box", id: box.id };
+        state.expandedConnectorId = box.connectors[0].id;
+        renderAll();
+    }
+
+    function addBlankBox(isSystemBlock) {
+        if (!canEdit()) return openAuthModal();
+        const page = activePage();
+        if (!page) return;
+        pushUndo();
+        const c = centerWorldCoords();
+        const box = {
+            id: uid("box"),
+            label: isSystemBlock ? "Avionics System" : "New Avionics Box",
+            subtitle: isSystemBlock ? "System Block" : "",
+            x: snap(c.x - 95),
+            y: snap(c.y - 55),
+            width: 190,
+            height: 110,
+            color: isSystemBlock ? "#0284c7" : "#1e293b",
+            connectors: isSystemBlock
+                ? [
+                      {
+                          id: uid("conn"),
+                          label: "SV-NET",
+                          presetId: "system-port",
+                          side: "bottom",
+                          offset: 0.5,
+                          layout: "single",
+                          hideWireLabels: false,
+                          pins: makePinsArray(1),
+                      },
+                  ]
+                : [],
+        };
+        page.boxes.push(box);
+        state.selection = { type: "box", id: box.id };
+        renderAll();
+    }
+
+    function addTextNote() {
+        if (!canEdit()) return openAuthModal();
+        const page = activePage();
+        if (!page) return;
+        pushUndo();
+        const c = centerWorldCoords();
+        page.notes = page.notes || [];
+        const note = {
+            id: uid("note"),
+            x: snap(c.x - 140),
+            y: snap(c.y - 16),
+            text: "New schematic note",
+        };
+        page.notes.push(note);
+        state.selection = { type: "note", id: note.id };
+        state.multiSelectedIds.clear();
+        renderAll();
+        requestAnimationFrame(() => {
+            const ta = document.querySelector(`[data-inspector-note-text="${note.id}"]`);
+            if (ta) {
+                ta.focus();
+                ta.select();
+            }
+        });
+    }
+
+    function renderPageTabs() {
+        const host = document.getElementById("pageTabsList");
+        if (!host || !state.project) return;
+        host.replaceChildren(
+            ...state.project.pages.map((p) =>
+                domEl("button", {
+                    type: "button",
+                    className: `cad-page-tab ${p.id === state.activePageId ? "active" : ""}`,
+                    textContent: `${p.mode === "system" ? "🧩" : "🔌"} ${p.name}`,
+                    title: "Click to switch · Double-click to rename",
+                    onClick: () => {
+                        state.activePageId = p.id;
+                        state.selection = null;
+                        state.multiSelectedIds.clear();
+                        renderAll();
+                        fitViewToContent();
+                    },
+                    onDblclick: () => {
+                        if (!canEdit()) return;
+                        const nextName = prompt("Rename schematic sheet:", p.name);
+                        if (nextName && nextName.trim()) {
+                            pushUndo();
+                            p.name = nextName.trim();
+                            renderPageTabs();
+                        }
+                    },
+                })
+            )
+        );
+    }
+
+    function renderFooterStats(page) {
+        const stats = document.getElementById("footerStats");
+        if (!stats) return;
+        const conns = (page.boxes || []).reduce((acc, b) => acc + (b.connectors?.length || 0), 0);
+        const pins = (page.boxes || []).reduce((acc, b) => acc + (b.connectors || []).reduce((a, c) => a + (c.pins?.length || 0), 0), 0);
+        stats.textContent = `${page.boxes.length} boxes · ${conns} connectors · ${pins} pins · ${page.wires.length} wires · ${page.terminations.length} terminations`;
+    }
+
+    function updateToolbarButtons(page) {
+        document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === state.tool));
+        const wl = document.getElementById("toggleWireLabelsBtn");
+        const pl = document.getElementById("togglePinLabelsBtn");
+        const gs = document.getElementById("toggleGridSnapBtn");
+        const rm = document.getElementById("toggleRouteModeBtn");
+        if (wl) wl.classList.toggle("active", Boolean(page.showAllWireLabels));
+        if (pl) pl.classList.toggle("active", Boolean(page.showAllPinLabels));
+        if (gs) gs.classList.toggle("active", state.gridSnap);
+        if (rm) rm.textContent = page.defaultRouting === "bezier" ? "➰ Bezier" : "🧭 Orthogonal";
+    }
+
+    // =========================================================================
+    // RIGHT INSPECTOR
+    // =========================================================================
+    function renderInspector() {
+        const body = document.getElementById("inspectorBody");
+        const page = activePage();
+        if (!body || !page) return;
+        const disabled = !canEdit();
+
+        if (!state.selection) {
+            const svNetConns = [];
+            for (const b of page.boxes || []) {
+                for (const c of b.connectors || []) {
+                    if (/sv[- ]?net/i.test(c.label) || /sv net/i.test(b.label)) {
+                        svNetConns.push({ box: b, conn: c });
+                    }
+                }
+            }
+            const svHidden = svNetConns.filter((x) => x.conn.hideWireLabels).length;
+
+            body.replaceChildren(
+                domEl("div", { className: "cad-section-title", textContent: `Sheet: ${page.name}` }),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Sheet Name" }),
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input",
+                            value: page.name,
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                page.name = e.target.value.trim() || page.name;
+                                renderPageTabs();
+                            },
+                        }),
+                    ]),
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Diagram Mode" }),
+                        domEl("select", {
+                            className: "cad-select",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                page.mode = e.target.value;
+                                renderPageTabs();
+                            },
+                        }, [
+                            domEl("option", { value: "detailed", textContent: "Detailed Wiring Schematic", selected: page.mode === "detailed" }),
+                            domEl("option", { value: "system", textContent: "High-Level System Diagram", selected: page.mode === "system" }),
+                        ]),
+                    ]),
+                ]),
+                svNetConns.length > 0
+                    ? domEl("div", { className: "cad-insp-card" }, [
+                          domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: "Repeating Connector Labels" }),
+                          domEl("p", { className: "cad-micro-note", textContent: `${svNetConns.length} SkyView Net D9 connectors (${svHidden} hidden).` }),
+                          domEl("div", { className: "cad-row-inline" }, [
+                              domEl("button", {
+                                  type: "button",
+                                  className: "cad-btn cad-btn-sm",
+                                  disabled,
+                                  textContent: "Hide All SV-Net",
+                                  onClick: () => {
+                                      pushUndo();
+                                      svNetConns.forEach((x) => { x.conn.hideWireLabels = true; });
+                                      renderAll();
+                                  },
+                              }),
+                              domEl("button", {
+                                  type: "button",
+                                  className: "cad-btn cad-btn-sm",
+                                  disabled,
+                                  textContent: "Show All SV-Net",
+                                  onClick: () => {
+                                      pushUndo();
+                                      svNetConns.forEach((x) => { x.conn.hideWireLabels = false; });
+                                      renderAll();
+                                  },
+                              }),
+                          ]),
+                      ])
+                    : null,
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: "Quick Tips" }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Drag any pin → pin (many-to-many) or use Wire mode to click-connect." }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Drag a pin onto empty canvas to drop a Termination node." }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Double-click a box header, pin, or termination to quick-rename." }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Double-click a wire to add a bend; right-click bend to remove." }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Shift+Click multiple boxes/terminations to drag them together." }),
+                ])
+            );
+            return;
+        }
+
+        if (state.selection.type === "box") {
+            const box = page.boxes.find((b) => b.id === state.selection.id);
+            if (!box) return;
+
+            const addConnSelect = domEl("select", { className: "cad-select cad-select-sm", disabled }, [
+                domEl("option", { value: "", textContent: "+ Add connector preset..." }),
+                ...(state.catalog?.connectors || []).map((c) => domEl("option", { value: c.id, textContent: `${c.name} (${c.pinCount}p)` })),
+            ]);
+            addConnSelect.addEventListener("change", () => {
+                const preset = (state.catalog?.connectors || []).find((c) => c.id === addConnSelect.value);
+                if (preset) handleAddConnectorPreset(preset);
+                addConnSelect.value = "";
+            });
+
+            const connCards = (box.connectors || []).map((conn) => {
+                const isExp = state.expandedConnectorId === conn.id;
+                return domEl("div", {
+                    className: isExp ? "cad-insp-card active-conn-card" : "cad-insp-card",
+                    "data-inspector-conn-id": conn.id,
+                }, [
+                    domEl("div", { className: "cad-row-inline" }, [
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input cad-input-sm",
+                            value: conn.label,
+                            "data-inspector-conn-label": conn.id,
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                conn.label = e.target.value;
+                                renderAll();
+                            },
+                        }),
+                        domEl("select", {
+                            className: "cad-select cad-select-sm",
+                            style: { width: "86px" },
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                conn.side = e.target.value;
+                                ensureBoxFitsConnectors(box);
+                                renderAll();
+                            },
+                        }, ["top", "bottom", "left", "right"].map((s) => domEl("option", { value: s, textContent: s, selected: conn.side === s }))),
+                    ]),
+                    domEl("div", { className: "cad-row-inline" }, [
+                        domEl("select", {
+                            className: "cad-select cad-select-sm",
+                            style: { width: "120px" },
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                conn.layout = e.target.value;
+                                ensureBoxFitsConnectors(box);
+                                renderAll();
+                            },
+                        }, [
+                            domEl("option", { value: "single", textContent: "Single Row", selected: conn.layout !== "dual-dsub" && conn.layout !== "circular" }),
+                            domEl("option", { value: "dual-dsub", textContent: "2-Row D-Sub", selected: conn.layout === "dual-dsub" }),
+                            domEl("option", { value: "circular", textContent: "Circular (LEMO)", selected: conn.layout === "circular" }),
+                        ]),
+                        domEl("div", { className: "cad-row-inline" }, [
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                disabled,
+                                title: "Add 1 pin to connector",
+                                textContent: "+Pin",
+                                onClick: () => {
+                                    pushUndo();
+                                    const nextNum = conn.pins.length + 1;
+                                    conn.pins.push({ id: uid("pin"), number: String(nextNum), label: "", awg: "", breaker: "", notes: "" });
+                                    ensureBoxFitsConnectors(box);
+                                    renderAll();
+                                },
+                            }),
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                disabled: disabled || conn.pins.length <= 1,
+                                title: "Remove last pin",
+                                textContent: "−Pin",
+                                onClick: () => {
+                                    if (conn.pins.length <= 1) return;
+                                    pushUndo();
+                                    const removed = conn.pins.pop();
+                                    page.wires = page.wires.filter(
+                                        (w) =>
+                                            !(w.from.type === "pin" && w.from.pinId === removed.id) &&
+                                            !(w.to.type === "pin" && w.to.pinId === removed.id)
+                                    );
+                                    renderAll();
+                                },
+                            }),
+                        ]),
+                    ]),
+                    domEl("div", { className: "cad-row-inline" }, [
+                        domEl("label", { className: "cad-check-label" }, [
+                            domEl("input", {
+                                type: "checkbox",
+                                checked: Boolean(conn.hideWireLabels),
+                                disabled,
+                                onChange: (e) => {
+                                    pushUndo();
+                                    conn.hideWireLabels = e.target.checked;
+                                    renderAll();
+                                },
+                            }),
+                            domEl("span", { textContent: "Hide wire labels" }),
+                        ]),
+                        domEl("div", { className: "cad-row-inline" }, [
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                textContent: isExp ? "Hide Pins" : `Pins (${conn.pins.length})`,
+                                onClick: () => {
+                                    state.expandedConnectorId = isExp ? null : conn.id;
+                                    renderInspector();
+                                },
+                            }),
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm cad-btn-danger",
+                                disabled,
+                                textContent: "✕",
+                                title: "Remove connector & attached wires",
+                                onClick: () => {
+                                    pushUndo();
+                                    box.connectors = box.connectors.filter((c) => c.id !== conn.id);
+                                    page.wires = page.wires.filter(
+                                        (w) =>
+                                            !(w.from.type === "pin" && w.from.connectorId === conn.id) &&
+                                            !(w.to.type === "pin" && w.to.connectorId === conn.id)
+                                    );
+                                    renderAll();
+                                },
+                            }),
+                        ]),
+                    ]),
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Edge Position" }),
+                        domEl("input", {
+                            type: "range",
+                            min: "0.1",
+                            max: "0.9",
+                            step: "0.05",
+                            value: String(conn.offset),
+                            disabled,
+                            onPointerdown: () => {
+                                if (canEdit()) pushUndo();
+                            },
+                            onInput: (e) => {
+                                conn.offset = parseFloat(e.target.value);
+                                renderBoxesLayer(page);
+                                renderPinsLayer(page);
+                                updateConnectedWiresFast(
+                                    page,
+                                    (w) =>
+                                        (w.from.type === "pin" && w.from.boxId === box.id) ||
+                                        (w.to.type === "pin" && w.to.boxId === box.id)
+                                );
+                            },
+                            onChange: () => {
+                                renderAll();
+                            },
+                        }),
+                    ]),
+                    isExp
+                        ? domEl("div", { className: "cad-pin-editor-list" }, conn.pins.map((p) =>
+                              domEl("div", { className: "cad-pin-edit-row" }, [
+                                  domEl("span", { className: "cad-pin-num-tag", textContent: p.number }),
+                                  domEl("input", {
+                                      type: "text",
+                                      className: "cad-input cad-input-sm",
+                                      placeholder: "Pin label...",
+                                      value: p.label || "",
+                                      "data-inspector-pin-id": p.id,
+                                      disabled,
+                                      onChange: (e) => {
+                                          pushUndo();
+                                          p.label = e.target.value;
+                                          renderAll();
+                                      },
+                                  }),
+                                  domEl("input", {
+                                      type: "text",
+                                      className: "cad-input cad-input-sm",
+                                      placeholder: "AWG",
+                                      value: p.awg || "",
+                                      disabled,
+                                      onChange: (e) => {
+                                          pushUndo();
+                                          p.awg = e.target.value;
+                                      },
+                                  }),
+                              ])
+                          ))
+                        : null,
+                ]);
+            });
+
+            body.replaceChildren(
+                domEl("div", { className: "cad-section-title", textContent: "Box Properties" }),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Box Label" }),
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input",
+                            value: box.label,
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                box.label = e.target.value;
+                                renderAll();
+                            },
+                        }),
+                    ]),
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Subtitle" }),
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input",
+                            value: box.subtitle || "",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                box.subtitle = e.target.value;
+                                renderAll();
+                            },
+                        }),
+                    ]),
+                    domEl("div", { className: "cad-row-inline" }, [
+                        domEl("label", { className: "cad-field-label", style: { flex: 1 } }, [
+                            domEl("span", { textContent: "Width" }),
+                            domEl("input", {
+                                type: "number",
+                                className: "cad-input cad-input-sm",
+                                value: String(box.width),
+                                disabled,
+                                onChange: (e) => {
+                                    pushUndo();
+                                    box.width = Math.max(90, parseInt(e.target.value, 10) || box.width);
+                                    renderAll();
+                                },
+                            }),
+                        ]),
+                        domEl("label", { className: "cad-field-label", style: { flex: 1 } }, [
+                            domEl("span", { textContent: "Height" }),
+                            domEl("input", {
+                                type: "number",
+                                className: "cad-input cad-input-sm",
+                                value: String(box.height),
+                                disabled,
+                                onChange: (e) => {
+                                    pushUndo();
+                                    box.height = Math.max(60, parseInt(e.target.value, 10) || box.height);
+                                    renderAll();
+                                },
+                            }),
+                        ]),
+                    ]),
+                    domEl("div", { className: "cad-swatch-grid" }, (state.catalog?.boxColors || []).map((c) =>
+                        domEl("button", {
+                            type: "button",
+                            className: `cad-swatch ${box.color === c.hex ? "active" : ""}`,
+                            style: { backgroundColor: c.hex },
+                            title: c.name,
+                            disabled,
+                            onClick: () => {
+                                pushUndo();
+                                box.color = c.hex;
+                                renderAll();
+                            },
+                        })
+                    )),
+                    domEl("div", { className: "cad-row-inline" }, [
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            disabled,
+                            textContent: "Duplicate",
+                            onClick: () => {
+                                pushUndo();
+                                const copy = clone(box);
+                                copy.id = uid("box");
+                                copy.x += 30;
+                                copy.y += 30;
+                                copy.label = `${box.label} Copy`;
+                                copy.connectors.forEach((c) => {
+                                    c.id = uid("conn");
+                                    c.pins.forEach((p) => { p.id = uid("pin"); });
+                                });
+                                page.boxes.push(copy);
+                                state.selection = { type: "box", id: copy.id };
+                                renderAll();
+                            },
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm cad-btn-danger",
+                            disabled,
+                            textContent: "Delete Box",
+                            onClick: () => deleteSelection(),
+                        }),
+                    ]),
+                ]),
+                domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: `Connectors (${box.connectors.length})` }),
+                addConnSelect,
+                ...connCards
+            );
+            return;
+        }
+
+        if (state.selection.type === "wire") {
+            const wire = page.wires.find((w) => w.id === state.selection.id);
+            if (!wire) return;
+            const epA = resolveEndpointGeom(page, wire.from);
+            const epB = resolveEndpointGeom(page, wire.to);
+            const autoLabel = computeAutoWireLabel(page, wire);
+
+            body.replaceChildren(
+                domEl("div", { className: "cad-section-title", textContent: "Wire Properties" }),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-label-sm", textContent: "Connected Endpoints" }),
+                    domEl("div", { style: { fontSize: "0.77rem", fontWeight: 600 }, textContent: `From: ${formatEndpointLabel(epA)}` }),
+                    domEl("div", { style: { fontSize: "0.77rem", fontWeight: 600 }, textContent: `To: ${formatEndpointLabel(epB)}` }),
+                ]),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-label-sm", textContent: "Wire Color" }),
+                    domEl("div", { className: "cad-swatch-grid" }, (state.catalog?.wireColors || []).map((c) =>
+                        domEl("button", {
+                            type: "button",
+                            className: `cad-swatch ${wire.color === c.hex ? "active" : ""}`,
+                            style: { backgroundColor: c.hex },
+                            title: c.name,
+                            disabled,
+                            onClick: () => {
+                                pushUndo();
+                                wire.color = c.hex;
+                                renderAll();
+                            },
+                        })
+                    )),
+                    domEl("div", { className: "cad-label-sm", style: { marginTop: "0.35rem" }, textContent: "Stripe Color" }),
+                    domEl("div", { className: "cad-swatch-grid" }, [
+                        domEl("button", {
+                            type: "button",
+                            className: `cad-swatch cad-swatch-none ${!wire.stripeColor ? "active" : ""}`,
+                            title: "No Stripe",
+                            disabled,
+                            onClick: () => {
+                                pushUndo();
+                                wire.stripeColor = "";
+                                renderAll();
+                            },
+                        }),
+                        ...(state.catalog?.wireColors || []).slice(1).map((c) =>
+                            domEl("button", {
+                                type: "button",
+                                className: `cad-swatch ${wire.stripeColor === c.hex ? "active" : ""}`,
+                                style: { backgroundColor: c.hex },
+                                title: c.name,
+                                disabled,
+                                onClick: () => {
+                                    pushUndo();
+                                    wire.stripeColor = c.hex;
+                                    renderAll();
+                                },
+                            })
+                        ),
+                    ]),
+                    domEl("div", { className: "cad-row-inline", style: { marginTop: "0.35rem" } }, [
+                        domEl("label", { className: "cad-check-label" }, [
+                            domEl("input", {
+                                type: "checkbox",
+                                checked: Boolean(wire.shielded),
+                                disabled,
+                                onChange: (e) => {
+                                    pushUndo();
+                                    wire.shielded = e.target.checked;
+                                    renderAll();
+                                },
+                            }),
+                            domEl("span", { textContent: "Shielded" }),
+                        ]),
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input cad-input-sm",
+                            style: { width: "74px" },
+                            placeholder: "AWG",
+                            value: wire.awg || "",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                wire.awg = e.target.value;
+                            },
+                        }),
+                    ]),
+                ]),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Routing Style" }),
+                        domEl("select", {
+                            className: "cad-select cad-select-sm",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                wire.routing = e.target.value;
+                                renderAll();
+                            },
+                        }, [
+                            domEl("option", { value: "orthogonal", textContent: "Orthogonal (90° Rounded)", selected: (wire.routing || page.defaultRouting) === "orthogonal" }),
+                            domEl("option", { value: "bezier", textContent: "Smooth Bezier Curve", selected: (wire.routing || page.defaultRouting) === "bezier" }),
+                        ]),
+                    ]),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        disabled: disabled || !(typeof wire.midCoord === "number" || (wire.waypoints && wire.waypoints.length > 0)),
+                        textContent: "Reset Manual Routing",
+                        onClick: () => {
+                            pushUndo();
+                            wire.midCoord = null;
+                            wire.waypoints = [];
+                            renderAll();
+                        },
+                    }),
+                    domEl("p", {
+                        className: "cad-micro-note",
+                        textContent: "Drag any wire segment or handle to move it · Double-click wire to add bend",
+                    }),
+                ]),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-label-sm", textContent: `Auto Label: ${autoLabel}` }),
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Label Visibility" }),
+                        domEl("select", {
+                            className: "cad-select cad-select-sm",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                const v = e.target.value;
+                                wire.showLabel = v === "auto" ? null : v === "show";
+                                renderAll();
+                            },
+                        }, [
+                            domEl("option", { value: "auto", textContent: "Auto (Inherit Sheet & Connector)", selected: wire.showLabel === null || wire.showLabel === undefined }),
+                            domEl("option", { value: "show", textContent: "Force Show", selected: wire.showLabel === true }),
+                            domEl("option", { value: "hide", textContent: "Hide", selected: wire.showLabel === false }),
+                        ]),
+                    ]),
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Custom Label Override (optional)" }),
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input cad-input-sm",
+                            placeholder: "Leave blank for auto-generated",
+                            value: wire.customLabel || "",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                wire.customLabel = e.target.value;
+                                renderAll();
+                            },
+                        }),
+                    ]),
+                ]),
+                domEl("button", {
+                    type: "button",
+                    className: "cad-btn cad-btn-danger",
+                    disabled,
+                    textContent: "Delete Wire",
+                    onClick: () => deleteSelection(),
+                })
+            );
+            return;
+        }
+
+        if (state.selection.type === "term") {
+            const term = page.terminations.find((t) => t.id === state.selection.id);
+            if (!term) return;
+            body.replaceChildren(
+                domEl("div", { className: "cad-section-title", textContent: "Termination Properties" }),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Label" }),
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input",
+                            value: term.label || "",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                term.label = e.target.value;
+                                renderAll();
+                            },
+                        }),
+                    ]),
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Termination Type" }),
+                        domEl("select", {
+                            className: "cad-select",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                term.kind = e.target.value;
+                                renderAll();
+                            },
+                        }, (state.catalog?.terminationKinds || []).map((k) =>
+                            domEl("option", { value: k.id, textContent: k.label, selected: term.kind === k.id })
+                        )),
+                    ]),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-danger",
+                        disabled,
+                        textContent: "Delete Termination",
+                        onClick: () => deleteSelection(),
+                    }),
+                ])
+            );
+        } else if (state.selection.type === "note") {
+            const note = (page.notes || []).find((n) => n.id === state.selection.id);
+            if (!note) return;
+            let noteUndoPushed = false;
+            host.replaceChildren(
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("h3", { textContent: "Text Note" }),
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Note Text" }),
+                        domEl("textarea", {
+                            className: "cad-textarea",
+                            "data-inspector-note-text": note.id,
+                            value: note.text || "",
+                            disabled,
+                            onInput: (e) => {
+                                if (!noteUndoPushed && canEdit()) {
+                                    pushUndo();
+                                    noteUndoPushed = true;
+                                }
+                                note.text = e.target.value;
+                                renderNotesLayer(page);
+                            },
+                            onBlur: () => {
+                                noteUndoPushed = false;
+                            },
+                        }),
+                    ]),
+                    domEl("div", {
+                        className: "cad-micro-note",
+                        textContent: "Drag on canvas to move · Double-click or right-click to edit · Delete key removes.",
+                    }),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-danger",
+                        disabled,
+                        textContent: "Delete Text Box",
+                        onClick: () => deleteSelection(),
+                    }),
+                ])
+            );
+        }
+    }
+
+    function deleteSelection() {
+        if (!canEdit() || !state.selection) return;
+        const page = activePage();
+        if (!page) return;
+        pushUndo();
+        if (state.selection.type === "box") {
+            const toDel = new Set([state.selection.id, ...state.multiSelectedIds]);
+            page.boxes = page.boxes.filter((b) => !toDel.has(b.id));
+            page.terminations = page.terminations.filter((t) => !toDel.has(t.id));
+            page.wires = page.wires.filter(
+                (w) =>
+                    !(w.from.type === "pin" && toDel.has(w.from.boxId)) &&
+                    !(w.to.type === "pin" && toDel.has(w.to.boxId)) &&
+                    !(w.from.type === "termination" && toDel.has(w.from.terminationId)) &&
+                    !(w.to.type === "termination" && toDel.has(w.to.terminationId))
+            );
+        } else if (state.selection.type === "wire") {
+            page.wires = page.wires.filter((w) => w.id !== state.selection.id);
+        } else if (state.selection.type === "term") {
+            const toDel = new Set([state.selection.id, ...state.multiSelectedIds]);
+            page.terminations = page.terminations.filter((t) => !toDel.has(t.id));
+            page.wires = page.wires.filter(
+                (w) =>
+                    !(w.from.type === "termination" && toDel.has(w.from.terminationId)) &&
+                    !(w.to.type === "termination" && toDel.has(w.to.terminationId))
+            );
+        } else if (state.selection.type === "note") {
+            page.notes = (page.notes || []).filter((n) => n.id !== state.selection.id);
+        }
+        state.selection = null;
+        state.multiSelectedIds.clear();
+        renderAll();
+    }
+
+    // =========================================================================
+    // INTERACTIVE SVG POINTER HANDLERS
+    // =========================================================================
+    function createWireAndSelect(page, fromEp, toEp) {
+        pushUndo();
+        const wire = {
+            id: uid("wire"),
+            from: fromEp,
+            to: toEp,
+            color: state.wireStyle.color,
+            stripeColor: state.wireStyle.stripeColor,
+            shielded: state.wireStyle.shielded,
+            dashed: false,
+            awg: state.wireStyle.awg,
+            routing: page.defaultRouting || "orthogonal",
+            waypoints: [],
+            showLabel: null,
+            customLabel: "",
+        };
+        page.wires.push(wire);
+        state.selection = { type: "wire", id: wire.id };
+        state.multiSelectedIds.clear();
+        renderAll();
+    }
+
+    function updateWirePreview(page, dragObj, worldPt) {
+        const overlay = document.getElementById("overlayLayer");
+        const hud = document.getElementById("hoverHud");
+        let snapPt = worldPt;
+        let snapEp = null;
+        let snapLabel = "Drop on open canvas to terminate wire";
+        let bestD = 18 / state.view.zoom;
+
+        for (const [k, pinfo] of state.pinPositions.entries()) {
+            if (endpointKey(dragObj.fromEp) === k) continue;
+            const d = Math.hypot(pinfo.x - worldPt.x, pinfo.y - worldPt.y);
+            if (d < bestD) {
+                bestD = d;
+                snapPt = { x: pinfo.x, y: pinfo.y };
+                snapEp = { type: "pin", boxId: pinfo.box.id, connectorId: pinfo.conn.id, pinId: pinfo.pin.id };
+                snapLabel = `Connect to ${pinfo.box.label} ${pinfo.conn.label}.${pinfo.pin.number}${pinfo.pin.label ? " (" + pinfo.pin.label + ")" : ""}`;
+            }
+        }
+        if (!snapEp) {
+            for (const t of page.terminations || []) {
+                if (endpointKey(dragObj.fromEp) === `term::${t.id}`) continue;
+                const d = Math.hypot(t.x - worldPt.x, t.y - worldPt.y);
+                if (d < bestD) {
+                    bestD = d;
+                    snapPt = { x: t.x, y: t.y };
+                    snapEp = { type: "termination", terminationId: t.id };
+                    snapLabel = `Connect to ${t.label || t.kind}`;
+                }
+            }
+        }
+        dragObj.snapEp = snapEp;
+        dragObj.lastWorldPt = snapPt;
+
+        const targetGeom = { x: snapPt.x, y: snapPt.y, side: snapEp && snapEp.type === "pin" ? state.pinPositions.get(endpointKey(snapEp))?.side : null };
+        const previewGeom = computeRouteFromEndpoints(dragObj.startPt, targetGeom, page.defaultRouting || "orthogonal", [], "preview");
+
+        const previewPath = svgEl("path", {
+            d: previewGeom.d,
+            fill: "none",
+            stroke: state.wireStyle.color,
+            "stroke-width": 2.4,
+            "stroke-dasharray": "6 4",
+        });
+        const targetRing = snapEp
+            ? svgEl("circle", { cx: snapPt.x, cy: snapPt.y, r: 9.5, fill: "none", stroke: "#22c55e", "stroke-width": 2.5 })
+            : svgEl("circle", { cx: snapPt.x, cy: snapPt.y, r: 6, fill: "#0284c7", opacity: 0.75 });
+        overlay.replaceChildren(previewPath, targetRing);
+        if (hud) {
+            hud.textContent = snapLabel;
+            hud.hidden = false;
+        }
+    }
+
+    function closeConnectorMenu() {
+        const menu = document.getElementById("connContextMenu");
+        if (!menu) return;
+        menu.hidden = true;
+        menu.replaceChildren();
+    }
+
+    function openConnectorMenu(page, box, conn, clientX, clientY) {
+        const menu = document.getElementById("connContextMenu");
+        const wrap = menu ? menu.parentElement : null;
+        if (!menu || !wrap) return;
+
+        const disabled = !canEdit();
+        const sideLabels = { top: "Top", bottom: "Bottom", left: "Left", right: "Right" };
+        const sideButtons = [];
+
+        ["top", "bottom", "left", "right"].forEach((side) => {
+            const btn = domEl("button", {
+                type: "button",
+                className: `cad-ctx-side-btn${conn.side === side ? " active" : ""}`,
+                textContent: sideLabels[side],
+                disabled,
+                onClick: () => {
+                    if (!canEdit() || conn.side === side) return;
+                    pushUndo();
+                    conn.side = side;
+                    ensureBoxFitsConnectors(box);
+                    renderAll();
+                    sideButtons.forEach((b) => b.button.classList.toggle("active", b.side === side));
+                },
+            });
+            sideButtons.push({ side, button: btn });
+        });
+
+        menu.replaceChildren(
+            domEl("div", {
+                className: "cad-ctx-header",
+                textContent: `${box.label} · ${conn.label || "Connector"}`,
+            }),
+            domEl("div", { className: "cad-ctx-section" }, [
+                domEl("span", { className: "cad-ctx-label", textContent: "Move to Edge" }),
+                domEl("div", { className: "cad-ctx-side-grid" }, sideButtons.map((b) => b.button)),
+            ]),
+            domEl("div", { className: "cad-ctx-section" }, [
+                domEl("span", { className: "cad-ctx-label", textContent: "Edge Position" }),
+                domEl("input", {
+                    type: "range",
+                    className: "cad-ctx-slider",
+                    min: "0.1",
+                    max: "0.9",
+                    step: "0.05",
+                    value: String(conn.offset),
+                    disabled,
+                    onPointerdown: () => {
+                        if (canEdit()) pushUndo();
+                    },
+                    onInput: (e) => {
+                        conn.offset = parseFloat(e.target.value);
+                        renderBoxesLayer(page);
+                        renderPinsLayer(page);
+                        updateConnectedWiresFast(
+                            page,
+                            (w) =>
+                                (w.from.type === "pin" && w.from.boxId === box.id) ||
+                                (w.to.type === "pin" && w.to.boxId === box.id)
+                        );
+                    },
+                    onChange: () => {
+                        renderAll();
+                    },
+                }),
+            ]),
+            domEl("div", { className: "cad-ctx-divider" }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                textContent: "Edit Details & Pins",
+                onClick: () => {
+                    closeConnectorMenu();
+                    openConnectorInspector(box.id, conn.id, null, true);
+                },
+            }),
+            domEl("div", { className: "cad-ctx-divider" }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item danger",
+                disabled,
+                textContent: "Delete Connector",
+                onClick: () => {
+                    if (!canEdit()) return;
+                    closeConnectorMenu();
+                    pushUndo();
+                    box.connectors = box.connectors.filter((c) => c.id !== conn.id);
+                    page.wires = page.wires.filter(
+                        (w) =>
+                            !(w.from.type === "pin" && w.from.connectorId === conn.id) &&
+                            !(w.to.type === "pin" && w.to.connectorId === conn.id)
+                    );
+                    if (state.expandedConnectorId === conn.id) {
+                        state.expandedConnectorId = null;
+                    }
+                    renderAll();
+                },
+            })
+        );
+
+        menu.hidden = false;
+        const wrapRect = wrap.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 210;
+        const menuH = menu.offsetHeight || 200;
+        const x = Math.max(8, Math.min(wrapRect.width - menuW - 8, clientX - wrapRect.left));
+        const y = Math.max(8, Math.min(wrapRect.height - menuH - 8, clientY - wrapRect.top));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+    }
+
+    function openNoteMenu(page, note, clientX, clientY) {
+        const menu = document.getElementById("connContextMenu");
+        const wrap = menu ? menu.parentElement : null;
+        if (!menu || !wrap) return;
+
+        const disabled = !canEdit();
+        menu.replaceChildren(
+            domEl("div", { className: "cad-ctx-header", textContent: "Text Note" }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                textContent: "Edit Text",
+                onClick: () => {
+                    closeConnectorMenu();
+                    state.selection = { type: "note", id: note.id };
+                    state.multiSelectedIds.clear();
+                    renderAll();
+                    requestAnimationFrame(() => {
+                        const ta = document.querySelector(`[data-inspector-note-text="${note.id}"]`);
+                        if (ta && canEdit()) {
+                            ta.focus();
+                            ta.select();
+                        }
+                    });
+                },
+            }),
+            domEl("div", { className: "cad-ctx-divider" }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item danger",
+                disabled,
+                textContent: "Delete Text Box",
+                onClick: () => {
+                    if (!canEdit()) return;
+                    closeConnectorMenu();
+                    pushUndo();
+                    page.notes = (page.notes || []).filter((n) => n.id !== note.id);
+                    if (state.selection && state.selection.type === "note" && state.selection.id === note.id) {
+                        state.selection = null;
+                    }
+                    renderAll();
+                },
+            })
+        );
+
+        menu.hidden = false;
+        const wrapRect = wrap.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 185;
+        const menuH = menu.offsetHeight || 110;
+        const x = Math.max(8, Math.min(wrapRect.width - menuW - 8, clientX - wrapRect.left));
+        const y = Math.max(8, Math.min(wrapRect.height - menuH - 8, clientY - wrapRect.top));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+    }
+
+    function setupCanvasInteractions() {
+        const svg = document.getElementById("schematicSvg");
+        const hud = document.getElementById("hoverHud");
+        let spaceDown = false;
+
+        document.addEventListener("pointerdown", (e) => {
+            const menu = document.getElementById("connContextMenu");
+            if (menu && !menu.hidden && !menu.contains(e.target)) {
+                closeConnectorMenu();
+            }
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                const newSheetModal = document.getElementById("newSheetModal");
+                if (newSheetModal && !newSheetModal.hidden) {
+                    closeNewSheetModal();
+                    return;
+                }
+            }
+            if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+            if (e.key === "Escape") {
+                const menu = document.getElementById("connContextMenu");
+                if (menu && !menu.hidden) {
+                    closeConnectorMenu();
+                    return;
+                }
+                if (state.drag && state.drag.kind === "wire-click") {
+                    state.drag = null;
+                    renderOverlayLayer();
+                    hud.hidden = true;
+                    return;
+                }
+            }
+            if (e.code === "Space") {
+                spaceDown = true;
+                svg.style.cursor = "grab";
+            } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+                e.preventDefault();
+                if (e.shiftKey) redo();
+                else undo();
+            } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                e.preventDefault();
+                saveProjectToServer();
+            } else if (e.key === "Delete" || e.key === "Backspace") {
+                deleteSelection();
+            } else if (e.key.toLowerCase() === "v") setTool("select");
+            else if (e.key.toLowerCase() === "h") setTool("pan");
+            else if (e.key.toLowerCase() === "w") setTool("wire");
+            else if (e.key.toLowerCase() === "t") setTool("term");
+        });
+
+        document.addEventListener("keyup", (e) => {
+            if (e.code === "Space") {
+                spaceDown = false;
+                svg.style.cursor = "";
+            }
+        });
+
+        svg.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            closeConnectorMenu();
+            const rect = svg.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            let rawDelta = e.deltaY;
+            if (e.deltaMode === 1) rawDelta *= 16;
+            else if (e.deltaMode === 2) rawDelta *= 100;
+            const clampedDelta = Math.max(-80, Math.min(80, rawDelta));
+            const sensitivity = e.ctrlKey ? 0.004 : 0.0018;
+            const factor = Math.exp(-clampedDelta * sensitivity);
+            const nextZoom = Math.max(0.18, Math.min(3.5, state.view.zoom * factor));
+            const scaleChange = nextZoom / state.view.zoom;
+            state.view.x = mx - (mx - state.view.x) * scaleChange;
+            state.view.y = my - (my - state.view.y) * scaleChange;
+            state.view.zoom = nextZoom;
+            applyViewportTransform();
+        }, { passive: false });
+
+        // Right-click waypoint handle to delete bend, or connector to open quick-edit menu
+        svg.addEventListener("contextmenu", (e) => {
+            const wpIdxStr = e.target.getAttribute("data-wp-idx");
+            if (wpIdxStr !== null && canEdit()) {
+                e.preventDefault();
+                closeConnectorMenu();
+                const page = activePage();
+                const wire = page?.wires.find((w) => w.id === e.target.getAttribute("data-wire-id"));
+                if (wire && Array.isArray(wire.waypoints)) {
+                    pushUndo();
+                    syncWireWaypointsToCleanPts(page, wire);
+                    const idx = parseInt(wpIdxStr, 10);
+                    if (idx >= 0 && idx < wire.waypoints.length) {
+                        wire.waypoints.splice(idx, 1);
+                        syncWireWaypointsToCleanPts(page, wire);
+                    }
+                    renderAll();
+                }
+                return;
+            }
+
+            const connTarget = e.target && e.target.closest ? e.target.closest("[data-conn-id]") : null;
+            if (connTarget) {
+                const connId = connTarget.getAttribute("data-conn-id");
+                const boxId = connTarget.getAttribute("data-conn-box-id") || connTarget.getAttribute("data-box-id");
+                const page = activePage();
+                const box = page?.boxes.find((b) => b.id === boxId);
+                const conn = box?.connectors.find((c) => c.id === connId);
+                if (page && box && conn) {
+                    e.preventDefault();
+                    state.drag = null;
+                    state.selection = { type: "box", id: box.id };
+                    state.multiSelectedIds.clear();
+                    state.expandedConnectorId = conn.id;
+                    renderAll();
+                    openConnectorMenu(page, box, conn, e.clientX, e.clientY);
+                    return;
+                }
+            }
+
+            const noteTarget = e.target && e.target.closest ? e.target.closest("[data-note-id]") : null;
+            if (noteTarget) {
+                const nid = noteTarget.getAttribute("data-note-id");
+                const page = activePage();
+                const note = (page?.notes || []).find((n) => n.id === nid);
+                if (page && note) {
+                    e.preventDefault();
+                    state.drag = null;
+                    state.selection = { type: "note", id: note.id };
+                    state.multiSelectedIds.clear();
+                    renderAll();
+                    openNoteMenu(page, note, e.clientX, e.clientY);
+                    return;
+                }
+            }
+            closeConnectorMenu();
+        });
+
+        svg.addEventListener("pointerdown", (e) => {
+            closeConnectorMenu();
+            const page = activePage();
+            if (!page) return;
+            setHoveredWire(page, null);
+            if (e.button === 2 || (e.button === 0 && e.ctrlKey)) return;
+            const target = e.target;
+            const worldPt = screenToWorld(e.clientX, e.clientY);
+
+            // If a click-to-wire session is active, finish it on click
+            if (state.drag && state.drag.kind === "wire-click" && e.button === 0) {
+                const drag = state.drag;
+                updateWirePreview(page, drag, worldPt);
+                state.drag = null;
+                renderOverlayLayer();
+                hud.hidden = true;
+                let toEp = drag.snapEp;
+                if (!toEp) {
+                    const term = {
+                        id: uid("term"),
+                        kind: "external",
+                        label: "External",
+                        x: snap(worldPt.x),
+                        y: snap(worldPt.y),
+                    };
+                    page.terminations.push(term);
+                    toEp = { type: "termination", terminationId: term.id };
+                }
+                createWireAndSelect(page, drag.fromEp, toEp);
+                return;
+            }
+
+            if (e.button === 1 || spaceDown || state.tool === "pan") {
+                state.drag = {
+                    kind: "pan",
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    origViewX: state.view.x,
+                    origViewY: state.view.y,
+                };
+                svg.setPointerCapture(e.pointerId);
+                return;
+            }
+
+            if (state.tool === "term" && canEdit()) {
+                pushUndo();
+                const term = {
+                    id: uid("term"),
+                    kind: state.pendingTermKind || "gnd",
+                    label: state.pendingTermKind === "gnd" ? "GND" : state.pendingTermKind.toUpperCase(),
+                    x: snap(worldPt.x),
+                    y: snap(worldPt.y),
+                };
+                page.terminations.push(term);
+                state.selection = { type: "term", id: term.id };
+                setTool("select");
+                renderAll();
+                return;
+            }
+
+            // Pin interaction -> drag OR click-to-wire
+            const pinAttr = target.getAttribute("data-pin-id");
+            if (pinAttr && canEdit()) {
+                const boxId = target.getAttribute("data-box-id");
+                const connId = target.getAttribute("data-conn-id");
+                const ep = { type: "pin", boxId, connectorId: connId, pinId: pinAttr };
+                const pos = state.pinPositions.get(pinKey(boxId, connId, pinAttr));
+                if (pos) {
+                    state.drag = {
+                        kind: "wire-draw",
+                        fromEp: ep,
+                        startPt: pos,
+                        snapEp: null,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                    };
+                    svg.setPointerCapture(e.pointerId);
+                    return;
+                }
+            }
+
+            // Waypoint drag
+            const wpIdxStr = target.getAttribute("data-wp-idx");
+            if (wpIdxStr !== null && canEdit() && e.button === 0) {
+                const wireId = target.getAttribute("data-wire-id");
+                const wire = page.wires.find((w) => w.id === wireId);
+                if (wire) {
+                    const geom = computeWireGeometry(page, wire);
+                    const cleanPts = geom && geom.cleanPts ? geom.cleanPts : [];
+                    const idx = parseInt(wpIdxStr, 10);
+                    const baseCorners = cleanPts.length > 2
+                        ? cleanPts.slice(1, -1).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+                        : [];
+                    if (idx >= 0 && idx < baseCorners.length) {
+                        const prevPt = cleanPts[idx];
+                        const currPt = cleanPts[idx + 1];
+                        const nextPt = cleanPts[idx + 2];
+                        pushUndo();
+                        state.drag = {
+                            kind: "waypoint",
+                            wire,
+                            idx,
+                            baseCorners,
+                            prevIsHoriz: Math.abs(prevPt.y - currPt.y) < 0.5 && Math.abs(prevPt.x - currPt.x) >= 0.5,
+                            prevIsVert: Math.abs(prevPt.x - currPt.x) < 0.5 && Math.abs(prevPt.y - currPt.y) >= 0.5,
+                            nextIsHoriz: Math.abs(nextPt.y - currPt.y) < 0.5 && Math.abs(nextPt.x - currPt.x) >= 0.5,
+                            nextIsVert: Math.abs(nextPt.x - currPt.x) < 0.5 && Math.abs(nextPt.y - currPt.y) >= 0.5,
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                        return;
+                    }
+                }
+            }
+
+            // Resize handle
+            const resizeBoxId = target.getAttribute("data-resize-box");
+            if (resizeBoxId && canEdit()) {
+                const box = page.boxes.find((b) => b.id === resizeBoxId);
+                if (box) {
+                    pushUndo();
+                    state.drag = { kind: "resize", box, startW: box.width, startH: box.height, startPt: worldPt };
+                    svg.setPointerCapture(e.pointerId);
+                    return;
+                }
+            }
+
+            // Segment slide handle drag
+            const segWireId = target.getAttribute("data-seg-wire-id");
+            if (segWireId && canEdit() && e.button === 0) {
+                const wire = page.wires.find((w) => w.id === segWireId);
+                if (wire) {
+                    const geom = computeWireGeometry(page, wire);
+                    state.selection = { type: "wire", id: wire.id };
+                    state.multiSelectedIds.clear();
+                    state.drag = {
+                        kind: "wire-seg",
+                        wire,
+                        segIdx: parseInt(target.getAttribute("data-seg-idx"), 10),
+                        isVertical: target.getAttribute("data-seg-vertical") === "1",
+                        geom,
+                        startClientX: e.clientX,
+                        startClientY: e.clientY,
+                        moved: false,
+                        mode: null,
+                        wpIndices: null,
+                    };
+                    svg.setPointerCapture(e.pointerId);
+                    renderAll();
+                    return;
+                }
+            }
+
+            // Wire click or direct wire-segment drag
+            const wireId = target.getAttribute("data-wire-id");
+            if (wireId) {
+                const wire = page.wires.find((w) => w.id === wireId);
+                state.selection = { type: "wire", id: wireId };
+                state.multiSelectedIds.clear();
+                if (
+                    wire &&
+                    target.classList.contains("cad-wire-hit") &&
+                    canEdit() &&
+                    e.button === 0 &&
+                    state.tool === "select" &&
+                    (wire.routing || page.defaultRouting) !== "bezier"
+                ) {
+                    const geom = computeWireGeometry(page, wire);
+                    const seg = geom && geom.cleanPts ? findClosestWireSegment(geom.cleanPts, worldPt) : null;
+                    if (seg) {
+                        state.drag = {
+                            kind: "wire-seg",
+                            wire,
+                            segIdx: seg.segIdx,
+                            isVertical: seg.isVertical,
+                            geom,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            moved: false,
+                            mode: null,
+                            wpIndices: null,
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                    }
+                }
+                renderAll();
+                return;
+            }
+
+            // Termination drag or wire start
+            const termEl = target.closest ? target.closest("[data-term-id]") : null;
+            if (termEl) {
+                const tid = termEl.getAttribute("data-term-id");
+                const term = page.terminations.find((t) => t.id === tid);
+                if (term) {
+                    if (state.tool === "wire" && canEdit()) {
+                        state.drag = {
+                            kind: "wire-draw",
+                            fromEp: { type: "termination", terminationId: tid },
+                            startPt: { x: term.x, y: term.y },
+                            snapEp: null,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                        return;
+                    }
+                    if (e.shiftKey && state.selection) {
+                        if (state.multiSelectedIds.has(tid)) state.multiSelectedIds.delete(tid);
+                        else state.multiSelectedIds.add(tid);
+                        renderAll();
+                        return;
+                    }
+                    state.selection = { type: "term", id: tid };
+                    state.multiSelectedIds.clear();
+                    if (canEdit()) {
+                        pushUndo();
+                        state.drag = { kind: "term", term, offsetX: worldPt.x - term.x, offsetY: worldPt.y - term.y, moved: false };
+                        svg.setPointerCapture(e.pointerId);
+                    }
+                    renderAll();
+                    return;
+                }
+            }
+
+            // Box drag (supports Shift+Click multi-select & group drag)
+            const boxEl = target.closest ? target.closest("[data-box-id]") : null;
+            if (boxEl) {
+                const bid = boxEl.getAttribute("data-box-id");
+                const box = page.boxes.find((b) => b.id === bid);
+                if (box) {
+                    if (e.shiftKey && state.selection) {
+                        if (state.multiSelectedIds.has(bid)) state.multiSelectedIds.delete(bid);
+                        else state.multiSelectedIds.add(bid);
+                        renderAll();
+                        return;
+                    }
+                    if (!state.multiSelectedIds.has(bid)) {
+                        state.multiSelectedIds.clear();
+                    }
+                    state.selection = { type: "box", id: bid };
+                    const clickedConnId = target.getAttribute("data-conn-id");
+                    if (clickedConnId) {
+                        state.expandedConnectorId = clickedConnId;
+                    }
+
+                    const movingIds = new Set([bid, ...state.multiSelectedIds]);
+                    const movingBoxes = page.boxes.filter((b) => movingIds.has(b.id));
+                    const movingTerms = page.terminations.filter((t) => movingIds.has(t.id));
+
+                    if (canEdit()) {
+                        state.drag = {
+                            kind: "group-move",
+                            primaryBox: box,
+                            movingIds,
+                            boxes: movingBoxes.map((b) => ({ item: b, origX: b.x, origY: b.y })),
+                            terms: movingTerms.map((t) => ({ item: t, origX: t.x, origY: t.y })),
+                            startWorld: worldPt,
+                            moved: false,
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                    }
+                    renderAll();
+                    if (clickedConnId) {
+                        requestAnimationFrame(() => {
+                            document.querySelector(`[data-inspector-conn-id="${clickedConnId}"]`)
+                                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                        });
+                    }
+                    return;
+                }
+            }
+
+            // Text note click / drag
+            const noteEl = target.closest ? target.closest("[data-note-id]") : null;
+            if (noteEl) {
+                const nid = noteEl.getAttribute("data-note-id");
+                const note = (page.notes || []).find((n) => n.id === nid);
+                if (note) {
+                    state.selection = { type: "note", id: note.id };
+                    state.multiSelectedIds.clear();
+                    if (canEdit()) {
+                        state.drag = {
+                            kind: "note",
+                            note,
+                            offsetX: worldPt.x - note.x,
+                            offsetY: worldPt.y - note.y,
+                            moved: false,
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                    }
+                    renderAll();
+                    return;
+                }
+            }
+
+            // Empty canvas click -> clear selection & pan
+            state.selection = null;
+            state.multiSelectedIds.clear();
+            renderAll();
+            state.drag = {
+                kind: "pan",
+                startClientX: e.clientX,
+                startClientY: e.clientY,
+                origViewX: state.view.x,
+                origViewY: state.view.y,
+            };
+            svg.setPointerCapture(e.pointerId);
+        });
+
+        svg.addEventListener("pointermove", (e) => {
+            const page = activePage();
+            if (!page) return;
+            const worldPt = screenToWorld(e.clientX, e.clientY);
+
+            if (!state.drag) {
+                const pinId = e.target.getAttribute("data-pin-id");
+                if (pinId) {
+                    setHoveredWire(page, null);
+                    const boxId = e.target.getAttribute("data-box-id");
+                    const connId = e.target.getAttribute("data-conn-id");
+                    const key = pinKey(boxId, connId, pinId);
+                    const info = state.pinPositions.get(key);
+                    if (info) {
+                        hud.textContent = `${info.box.label} · ${info.conn.label} · Pin ${info.pin.number}${info.pin.label ? " — " + info.pin.label : ""}${info.pin.awg ? " (" + info.pin.awg + " AWG)" : ""}`;
+                        hud.hidden = false;
+                        highlightPinWires(page, key);
+                    }
+                    return;
+                }
+                const hoveredWireEl = e.target.getAttribute("data-wire-id") ? e.target : (e.target.closest ? e.target.closest("[data-wire-id]") : null);
+                const wireId = hoveredWireEl ? hoveredWireEl.getAttribute("data-wire-id") : null;
+                if (wireId) {
+                    if (state.hoveredWireId !== wireId) {
+                        highlightPinWires(page, null);
+                        setHoveredWire(page, wireId);
+                    }
+                    const dom = state.wireDomMap.get(wireId);
+                    if (dom) {
+                        hud.textContent = dom.detailText ? `${dom.fullText} — ${dom.detailText}` : dom.fullText;
+                        hud.hidden = false;
+                    }
+                    return;
+                }
+                setHoveredWire(page, null);
+                hud.hidden = true;
+                highlightPinWires(page, null);
+                return;
+            }
+
+            if (state.drag.kind === "pan") {
+                state.view.x = state.drag.origViewX + (e.clientX - state.drag.startClientX);
+                state.view.y = state.drag.origViewY + (e.clientY - state.drag.startClientY);
+                applyViewportTransform();
+            } else if (state.drag.kind === "group-move") {
+                const rawDx = worldPt.x - state.drag.startWorld.x;
+                const rawDy = worldPt.y - state.drag.startWorld.y;
+                const lead = state.drag.boxes[0];
+                const snappedX = snap(lead.origX + rawDx);
+                const snappedY = snap(lead.origY + rawDy);
+                const totalDx = snappedX - lead.origX;
+                const totalDy = snappedY - lead.origY;
+
+                if (totalDx !== 0 || totalDy !== 0) {
+                    if (!state.drag.moved) {
+                        pushUndo();
+                        state.drag.moved = true;
+                    }
+                    for (const entry of state.drag.boxes) {
+                        entry.item.x = entry.origX + totalDx;
+                        entry.item.y = entry.origY + totalDy;
+                        const domBox = state.boxDomMap.get(entry.item.id);
+                        const domPins = state.pinBoxDomMap.get(entry.item.id);
+                        const tf = `translate(${totalDx}, ${totalDy})`;
+                        if (domBox) domBox.setAttribute("transform", tf);
+                        if (domPins) domPins.setAttribute("transform", tf);
+                    }
+                    for (const entry of state.drag.terms) {
+                        entry.item.x = entry.origX + totalDx;
+                        entry.item.y = entry.origY + totalDy;
+                        const domTerm = state.termDomMap.get(entry.item.id);
+                        if (domTerm) domTerm.setAttribute("transform", `translate(${entry.item.x}, ${entry.item.y})`);
+                    }
+                    const moving = state.drag.movingIds;
+                    updateConnectedWiresFast(
+                        page,
+                        (w) =>
+                            (w.from.type === "pin" && moving.has(w.from.boxId)) ||
+                            (w.to.type === "pin" && moving.has(w.to.boxId)) ||
+                            (w.from.type === "termination" && moving.has(w.from.terminationId)) ||
+                            (w.to.type === "termination" && moving.has(w.to.terminationId))
+                    );
+                }
+            } else if (state.drag.kind === "term") {
+                const term = state.drag.term;
+                term.x = snap(worldPt.x - state.drag.offsetX);
+                term.y = snap(worldPt.y - state.drag.offsetY);
+                state.drag.moved = true;
+                const domTerm = state.termDomMap.get(term.id);
+                if (domTerm) domTerm.setAttribute("transform", `translate(${term.x}, ${term.y})`);
+                updateConnectedWiresFast(
+                    page,
+                    (w) =>
+                        (w.from.type === "termination" && w.from.terminationId === term.id) ||
+                        (w.to.type === "termination" && w.to.terminationId === term.id)
+                );
+            } else if (state.drag.kind === "resize") {
+                const box = state.drag.box;
+                box.width = Math.max(100, snap(state.drag.startW + (worldPt.x - state.drag.startPt.x)));
+                box.height = Math.max(70, snap(state.drag.startH + (worldPt.y - state.drag.startPt.y)));
+                ensureBoxFitsConnectors(box);
+                renderBoxesLayer(page);
+                renderPinsLayer(page);
+                updateConnectedWiresFast(
+                    page,
+                    (w) =>
+                        (w.from.type === "pin" && w.from.boxId === box.id) ||
+                        (w.to.type === "pin" && w.to.boxId === box.id)
+                );
+            } else if (state.drag.kind === "wire-seg") {
+                const drag = state.drag;
+                if (!drag.moved && Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) < 4) {
+                    return;
+                }
+                const { wire, geom } = drag;
+                if (!drag.moved) {
+                    pushUndo();
+                    drag.moved = true;
+                    setHoveredWire(page, null);
+                    const a = resolveEndpointGeom(page, wire.from);
+                    const b = resolveEndpointGeom(page, wire.to);
+                    const cleanPts = geom && geom.cleanPts ? geom.cleanPts : [];
+                    const effA = resolveEffectiveSide(a, b);
+                    const effB = resolveEffectiveSide(b, a);
+                    const horizA = effA === "left" || effA === "right";
+                    const horizB = effB === "left" || effB === "right";
+                    const isMidTrunk =
+                        (!wire.waypoints || wire.waypoints.length === 0) &&
+                        a && b &&
+                        horizA === horizB &&
+                        ((horizA && drag.isVertical) || (!horizA && !drag.isVertical)) &&
+                        drag.segIdx > 0 &&
+                        drag.segIdx < cleanPts.length - 2;
+                    if (isMidTrunk) {
+                        drag.mode = "midCoord";
+                    } else {
+                        drag.mode = "waypoints";
+                        const wps = cleanPts.slice(1, -1).map((p) => ({ x: p.x, y: p.y }));
+                        let i0 = drag.segIdx - 1;
+                        let i1 = drag.segIdx;
+                        if (drag.segIdx === 0 && a) {
+                            wps.unshift({ x: a.x, y: a.y });
+                            i0 = 0;
+                            i1 = 1;
+                        }
+                        if (drag.segIdx === cleanPts.length - 2 && b) {
+                            wps.push({ x: b.x, y: b.y });
+                            if (drag.segIdx === 0) {
+                                i0 = 0;
+                                i1 = wps.length - 1;
+                            } else {
+                                i0 = wps.length - 2;
+                                i1 = wps.length - 1;
+                            }
+                        }
+                        wire.midCoord = null;
+                        wire.waypoints = wps;
+                        drag.wpIndices = [i0, i1];
+                    }
+                }
+                if (drag.mode === "midCoord") {
+                    wire.midCoord = drag.isVertical ? snap(worldPt.x) : snap(worldPt.y);
+                } else if (drag.mode === "waypoints" && drag.wpIndices) {
+                    const coord = drag.isVertical ? snap(worldPt.x) : snap(worldPt.y);
+                    for (const idx of drag.wpIndices) {
+                        if (!wire.waypoints[idx]) continue;
+                        if (drag.isVertical) wire.waypoints[idx].x = coord;
+                        else wire.waypoints[idx].y = coord;
+                    }
+                }
+                renderWiresLayer(page);
+            } else if (state.drag.kind === "waypoint") {
+                const drag = state.drag;
+                const { wire, idx, baseCorners } = drag;
+                const nx = snap(worldPt.x);
+                const ny = snap(worldPt.y);
+                const nextCorners = baseCorners.map((p) => ({ x: p.x, y: p.y }));
+                nextCorners[idx] = { x: nx, y: ny };
+                if (idx > 0) {
+                    if (drag.prevIsHoriz) nextCorners[idx - 1].y = ny;
+                    else if (drag.prevIsVert) nextCorners[idx - 1].x = nx;
+                }
+                if (idx < nextCorners.length - 1) {
+                    if (drag.nextIsHoriz) nextCorners[idx + 1].y = ny;
+                    else if (drag.nextIsVert) nextCorners[idx + 1].x = nx;
+                }
+                wire.midCoord = null;
+                wire.waypoints = nextCorners;
+                renderWiresLayer(page);
+            } else if (state.drag.kind === "note") {
+                const drag = state.drag;
+                const note = drag.note;
+                const nextX = snap(worldPt.x - drag.offsetX);
+                const nextY = snap(worldPt.y - drag.offsetY);
+                if (nextX !== note.x || nextY !== note.y) {
+                    if (!drag.moved) {
+                        pushUndo();
+                        drag.moved = true;
+                    }
+                    note.x = nextX;
+                    note.y = nextY;
+                    const domNote = state.noteDomMap.get(note.id);
+                    if (domNote) domNote.setAttribute("transform", `translate(${note.x}, ${note.y})`);
+                }
+            } else if (state.drag.kind === "wire-draw" || state.drag.kind === "wire-click") {
+                updateWirePreview(page, state.drag, worldPt);
+            }
+        });
+
+        svg.addEventListener("pointerup", (e) => {
+            if (!state.drag) return;
+            const page = activePage();
+            const drag = state.drag;
+
+            if (drag.kind === "wire-draw" && page) {
+                const movedScreen = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
+                // If user clicked a pin in Wire mode without dragging, switch to click-to-wire session!
+                if (movedScreen < 6 && state.tool === "wire") {
+                    state.drag = { kind: "wire-click", fromEp: drag.fromEp, startPt: drag.startPt, snapEp: null };
+                    return;
+                }
+                state.drag = null;
+                renderOverlayLayer();
+                hud.hidden = true;
+                const dist = drag.lastWorldPt ? Math.hypot(drag.lastWorldPt.x - drag.startPt.x, drag.lastWorldPt.y - drag.startPt.y) : 0;
+                if (drag.snapEp || dist > 18) {
+                    let toEp = drag.snapEp;
+                    if (!toEp) {
+                        const pt = drag.lastWorldPt || screenToWorld(e.clientX, e.clientY);
+                        const term = {
+                            id: uid("term"),
+                            kind: "external",
+                            label: "External",
+                            x: snap(pt.x),
+                            y: snap(pt.y),
+                        };
+                        page.terminations.push(term);
+                        toEp = { type: "termination", terminationId: term.id };
+                    }
+                    createWireAndSelect(page, drag.fromEp, toEp);
+                }
+                return;
+            }
+
+            state.drag = null;
+            if ((drag.kind === "group-move" || drag.kind === "term" || drag.kind === "note") && drag.moved) {
+                if (page && drag.kind !== "note") {
+                    for (const w of page.wires || []) {
+                        if (w.waypoints && w.waypoints.length > 0) syncWireWaypointsToCleanPts(page, w);
+                    }
+                }
+                renderAll();
+            } else if (drag.kind === "waypoint" || drag.kind === "wire-seg") {
+                if (page && drag.wire) syncWireWaypointsToCleanPts(page, drag.wire);
+                renderAll();
+            } else if (drag.kind === "resize") {
+                renderAll();
+            }
+        });
+
+        svg.addEventListener("pointerleave", () => {
+            if (state.drag) return;
+            const page = activePage();
+            if (page) {
+                setHoveredWire(page, null);
+                highlightPinWires(page, null);
+            }
+            hud.hidden = true;
+        });
+
+        function openConnectorInspector(boxId, connId, focusPinId = null, focusConnLabel = false) {
+            if (!boxId || !connId) return;
+            state.selection = { type: "box", id: boxId };
+            state.multiSelectedIds.clear();
+            state.expandedConnectorId = connId;
+            renderAll();
+            requestAnimationFrame(() => {
+                if (focusPinId) {
+                    const pinInput = document.querySelector(`[data-inspector-pin-id="${focusPinId}"]`);
+                    if (pinInput) {
+                        pinInput.scrollIntoView({ behavior: "smooth", block: "center" });
+                        if (canEdit()) {
+                            pinInput.focus();
+                            pinInput.select();
+                        }
+                        return;
+                    }
+                }
+                const card = document.querySelector(`[data-inspector-conn-id="${connId}"]`);
+                if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                if (focusConnLabel && canEdit()) {
+                    const connInput = document.querySelector(`[data-inspector-conn-label="${connId}"]`);
+                    if (connInput) {
+                        connInput.focus();
+                        connInput.select();
+                    }
+                }
+            });
+        }
+
+        // Double-click: pin/connector -> open inspector editor; wire -> add bend; header -> rename box; termination -> rename term
+        svg.addEventListener("dblclick", (e) => {
+            const page = activePage();
+            if (!page) return;
+            const t = e.target;
+
+            const pinId = t.getAttribute("data-pin-id");
+            if (pinId) {
+                state.drag = null;
+                renderOverlayLayer();
+                hud.hidden = true;
+                openConnectorInspector(t.getAttribute("data-box-id"), t.getAttribute("data-conn-id"), pinId);
+                return;
+            }
+
+            const connId = t.getAttribute("data-conn-id");
+            if (connId) {
+                openConnectorInspector(t.getAttribute("data-conn-box-id"), connId, null, true);
+                return;
+            }
+
+            if (!canEdit()) return;
+
+            const wireId = t.getAttribute("data-wire-id");
+            if (wireId) {
+                const wire = page.wires.find((w) => w.id === wireId);
+                if (!wire) return;
+                pushUndo();
+                const pt = screenToWorld(e.clientX, e.clientY);
+                wire.waypoints = wire.waypoints || [];
+                wire.waypoints.push({ x: snap(pt.x), y: snap(pt.y) });
+                syncWireWaypointsToCleanPts(page, wire);
+                state.selection = { type: "wire", id: wire.id };
+                renderAll();
+                return;
+            }
+
+            const termEl = t.closest ? t.closest("[data-term-id]") : null;
+            if (termEl) {
+                const term = page.terminations.find((x) => x.id === termEl.getAttribute("data-term-id"));
+                if (term) {
+                    const nextLbl = prompt("Termination label:", term.label || "");
+                    if (nextLbl !== null) {
+                        pushUndo();
+                        term.label = nextLbl.trim() || term.label;
+                        renderAll();
+                    }
+                }
+                return;
+            }
+
+            const boxHeaderId = t.getAttribute("data-box-header");
+            if (boxHeaderId) {
+                const box = page.boxes.find((b) => b.id === boxHeaderId);
+                if (box) {
+                    const nextLbl = prompt("Rename box:", box.label);
+                    if (nextLbl && nextLbl.trim()) {
+                        pushUndo();
+                        box.label = nextLbl.trim();
+                        renderAll();
+                    }
+                }
+                return;
+            }
+
+            const noteEl = t.closest ? t.closest("[data-note-id]") : null;
+            if (noteEl) {
+                const nid = noteEl.getAttribute("data-note-id");
+                const note = (page.notes || []).find((n) => n.id === nid);
+                if (note) {
+                    state.selection = { type: "note", id: note.id };
+                    state.multiSelectedIds.clear();
+                    renderAll();
+                    requestAnimationFrame(() => {
+                        const ta = document.querySelector(`[data-inspector-note-text="${note.id}"]`);
+                        if (ta) {
+                            ta.focus();
+                            ta.select();
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    function highlightPinWires(page, targetKey) {
+        for (const wire of page.wires || []) {
+            const dom = state.wireDomMap.get(wire.id);
+            if (!dom) continue;
+            const hit = targetKey && (endpointKey(wire.from) === targetKey || endpointKey(wire.to) === targetKey);
+            dom.group.classList.toggle("highlighted", Boolean(hit));
+            if (dom.labelGroup) dom.labelGroup.classList.toggle("highlighted", Boolean(hit));
+        }
+    }
+
+    function setHoveredWire(page, wireId) {
+        if (state.hoveredWireId === wireId) return;
+        if (state.hoveredWireId) {
+            const prevDom = state.wireDomMap.get(state.hoveredWireId);
+            if (prevDom) {
+                prevDom.group.classList.remove("highlighted");
+                if (prevDom.labelGroup) prevDom.labelGroup.classList.remove("highlighted");
+            }
+        }
+        const existing = document.getElementById("expandedWireLabel");
+        if (existing) existing.remove();
+
+        state.hoveredWireId = wireId || null;
+        if (!wireId || state.drag) return;
+
+        const dom = state.wireDomMap.get(wireId);
+        const overlay = document.getElementById("overlayLayer");
+        if (!dom || !overlay) return;
+
+        dom.group.classList.add("highlighted");
+        if (dom.labelGroup) dom.labelGroup.classList.add("highlighted");
+        const pos = dom.labelPos || { x: 0, y: 0 };
+        const hasDetail = Boolean(dom.detailText);
+        const w = Math.max(70, Math.max(dom.fullText.length * 5.9, (dom.detailText || "").length * 4.9) + 22);
+        const h = hasDetail ? 34 : 22;
+
+        const g = svgEl("g", {
+            id: "expandedWireLabel",
+            class: "cad-wire-label-expanded",
+            transform: `translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`,
+        });
+        g.appendChild(svgEl("rect", {
+            class: "cad-wire-label-expanded-bg",
+            x: -w / 2,
+            y: -h / 2,
+            width: w,
+            height: h,
+            rx: 6,
+            stroke: dom.wireColor || "#38bdf8",
+        }));
+        g.appendChild(svgEl("text", {
+            class: "cad-wire-label-expanded-txt",
+            x: 0,
+            y: hasDetail ? -2.5 : 3.5,
+            "text-anchor": "middle",
+        }, [document.createTextNode(dom.fullText)]));
+        if (hasDetail) {
+            g.appendChild(svgEl("text", {
+                class: "cad-wire-label-expanded-sub",
+                x: 0,
+                y: 10,
+                "text-anchor": "middle",
+            }, [document.createTextNode(dom.detailText)]));
+        }
+        overlay.appendChild(g);
+    }
+
+    function setTool(tool) {
+        state.tool = tool;
+        const page = activePage();
+        if (page) updateToolbarButtons(page);
+    }
+
+    // =========================================================================
+    // FIT VIEW, SEARCH, EXPORT, SAVE, AUTH
+    // =========================================================================
+    function fitViewToContent() {
+        const page = activePage();
+        const svg = document.getElementById("schematicSvg");
+        if (!page || !svg) return;
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const b of page.boxes || []) {
+            minX = Math.min(minX, b.x);
+            minY = Math.min(minY, b.y);
+            maxX = Math.max(maxX, b.x + b.width);
+            maxY = Math.max(maxY, b.y + b.height);
+        }
+        for (const t of page.terminations || []) {
+            minX = Math.min(minX, t.x - 45);
+            minY = Math.min(minY, t.y - 25);
+            maxX = Math.max(maxX, t.x + 45);
+            maxY = Math.max(maxY, t.y + 25);
+        }
+        if (!Number.isFinite(minX)) {
+            state.view = { x: 40, y: 40, zoom: 1 };
+            applyViewportTransform();
+            return;
+        }
+        const pad = 60;
+        const contentW = Math.max(200, maxX - minX + pad * 2);
+        const contentH = Math.max(200, maxY - minY + pad * 2);
+        const zoom = Math.max(0.2, Math.min(1.15, Math.min(rect.width / contentW, rect.height / contentH)));
+        state.view.zoom = zoom;
+        state.view.x = (rect.width - (maxX - minX) * zoom) / 2 - minX * zoom;
+        state.view.y = (rect.height - (maxY - minY) * zoom) / 2 - minY * zoom;
+        applyViewportTransform();
+    }
+
+    function runSearch(query) {
+        const page = activePage();
+        state.searchHits.clear();
+        const q = (query || "").trim().toLowerCase();
+        if (!page || !q) {
+            renderAll();
+            return;
+        }
+        let focusPt = null;
+        for (const b of page.boxes || []) {
+            const matchBox = b.label.toLowerCase().includes(q) || (b.subtitle || "").toLowerCase().includes(q);
+            const matchPin = (b.connectors || []).some(
+                (c) =>
+                    c.label.toLowerCase().includes(q) ||
+                    (c.pins || []).some((p) => (p.label || "").toLowerCase().includes(q) || p.number === q)
+            );
+            if (matchBox || matchPin) {
+                state.searchHits.add(b.id);
+                if (!focusPt) focusPt = { x: b.x + b.width / 2, y: b.y + b.height / 2, id: b.id };
+            }
+        }
+        if (focusPt) {
+            const svg = document.getElementById("schematicSvg");
+            const rect = svg.getBoundingClientRect();
+            state.selection = { type: "box", id: focusPt.id };
+            state.view.zoom = Math.max(0.9, state.view.zoom);
+            state.view.x = rect.width / 2 - focusPt.x * state.view.zoom;
+            state.view.y = rect.height / 2 - focusPt.y * state.view.zoom;
+            applyViewportTransform();
+        }
+        renderAll();
+    }
+
+    function exportCurrentSvg() {
+        const page = activePage();
+        const svg = document.getElementById("schematicSvg");
+        const vp = document.getElementById("viewportGroup");
+        if (!page || !svg || !vp) return;
+
+        const bbox = vp.getBBox();
+        const pad = 40;
+        const cloneSvg = svg.cloneNode(true);
+        const cloneVp = cloneSvg.querySelector("#viewportGroup");
+        cloneVp.removeAttribute("transform");
+        const bg = cloneSvg.querySelector("#canvasBg");
+        if (bg) bg.setAttribute("fill", document.body.classList.contains("dark-mode") ? "#111419" : "#ffffff");
+        cloneSvg.setAttribute("viewBox", `${bbox.x - pad} ${bbox.y - pad} ${Math.max(400, bbox.width + pad * 2)} ${Math.max(300, bbox.height + pad * 2)}`);
+        cloneSvg.setAttribute("width", Math.round(bbox.width + pad * 2));
+        cloneSvg.setAttribute("height", Math.round(bbox.height + pad * 2));
+
+        const styleEl = svgEl("style", null, [
+            document.createTextNode(
+                ".cad-box-body{fill:#ffffff;stroke:#475569;stroke-width:1.5;}" +
+                ".cad-box-title{fill:#ffffff;font-family:sans-serif;font-size:12px;font-weight:700;}" +
+                ".cad-box-subtitle{fill:rgba(255,255,255,0.8);font-family:sans-serif;font-size:9.5px;}" +
+                ".cad-conn-body{fill:#e2e8f0;stroke:#64748b;stroke-width:1.2;}" +
+                ".cad-conn-label{fill:#0f172a;font-family:sans-serif;font-size:9.5px;font-weight:700;}" +
+                ".cad-pin-circle{fill:#ffffff;stroke:#334155;stroke-width:1.5;}" +
+                ".cad-pin-circle.has-wire{fill:#bae6fd;stroke:#0284c7;}" +
+                ".cad-pin-num{fill:#0f172a;font-family:monospace;font-size:7.5px;font-weight:700;}" +
+                ".cad-pin-inline-lbl{fill:#475569;font-family:sans-serif;font-size:8px;font-weight:500;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round;}" +
+                ".cad-wire-path{fill:none;stroke-linecap:round;stroke-linejoin:round;}" +
+                ".cad-wire-halo{fill:none;stroke:none;}" +
+                ".cad-wire-label-bg{fill:rgba(255,255,255,0.92);stroke:#cbd5e1;stroke-width:0.8;}" +
+                ".cad-wire-label-txt{fill:#0f172a;font-family:sans-serif;font-size:9px;font-weight:600;}" +
+                ".cad-term-label{fill:#0f172a;font-family:sans-serif;font-size:10px;font-weight:700;}"
+            ),
+        ]);
+        cloneSvg.insertBefore(styleEl, cloneSvg.firstChild);
+
+        const xml = new XMLSerializer().serializeToString(cloneSvg);
+        const blob = new Blob([xml], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = domEl("a", { href: url, download: `wiring_${page.name.replace(/\s+/g, "_")}.svg` });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function exportProjectJson() {
+        if (!state.project) return;
+        const blob = new Blob([JSON.stringify(state.project, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = domEl("a", { href: url, download: "wiring_project.json" });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    async function saveProjectToServer() {
+        if (!state.project) return;
+        if (!canEdit()) return openAuthModal();
+        const saveBtn = document.getElementById("saveBtn");
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+            const resp = await fetch("/api/project", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(state.project),
+            });
+            if (resp.status === 401) {
+                state.auth.authenticated = false;
+                updateAuthUi();
+                openAuthModal();
+                return;
+            }
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            markDirty(false);
+        } catch (err) {
+            alert(`Save failed: ${err.message}`);
+        } finally {
+            if (saveBtn) saveBtn.disabled = false;
+        }
+    }
+
+    function updateAuthUi() {
+        const btn = document.getElementById("authBtn");
+        const banner = document.getElementById("readOnlyBanner");
+        const saveBtn = document.getElementById("saveBtn");
+        if (!state.auth.authRequired) {
+            if (btn) btn.textContent = "🔓 Local";
+            if (banner) banner.hidden = true;
+            if (saveBtn) saveBtn.disabled = false;
+        } else if (state.auth.authenticated) {
+            if (btn) btn.textContent = `🔓 ${state.auth.username || "Sign Out"}`;
+            if (banner) banner.hidden = true;
+            if (saveBtn) saveBtn.disabled = false;
+        } else {
+            if (btn) btn.textContent = "🔒 Sign In";
+            if (banner) banner.hidden = false;
+            if (saveBtn) saveBtn.disabled = true;
+        }
+        markDirty(state.dirty);
+        updateUndoButtons();
+    }
+
+    function openAuthModal() {
+        const modal = document.getElementById("authModal");
+        const err = document.getElementById("authErrorMsg");
+        if (err) err.hidden = true;
+        if (modal) modal.hidden = false;
+        document.getElementById("authPassword")?.focus();
+    }
+
+    function closeAuthModal() {
+        const modal = document.getElementById("authModal");
+        if (modal) modal.hidden = true;
+    }
+
+    function openNewSheetModal() {
+        if (!canEdit()) return openAuthModal();
+        const modal = document.getElementById("newSheetModal");
+        const nameInput = document.getElementById("newSheetNameInput");
+        const err = document.getElementById("newSheetErrorMsg");
+        if (!modal) return;
+
+        const pages = state.project?.pages || [];
+        const existingNames = new Set(pages.map((p) => (p.name || "").trim().toLowerCase()));
+        let n = pages.length + 1;
+        let defaultName = `Wiring Sheet ${n}`;
+        while (existingNames.has(defaultName.toLowerCase())) {
+            n += 1;
+            defaultName = `Wiring Sheet ${n}`;
+        }
+
+        if (nameInput) nameInput.value = defaultName;
+        const detRadio = document.querySelector('input[name="newSheetMode"][value="detailed"]');
+        if (detRadio) detRadio.checked = true;
+        const orthoRadio = document.querySelector('input[name="newSheetRouting"][value="orthogonal"]');
+        if (orthoRadio) orthoRadio.checked = true;
+        const wireLblChk = document.getElementById("newSheetShowWireLabels");
+        if (wireLblChk) wireLblChk.checked = true;
+        const pinLblChk = document.getElementById("newSheetShowPinLabels");
+        if (pinLblChk) pinLblChk.checked = true;
+        if (err) err.hidden = true;
+
+        modal.hidden = false;
+        requestAnimationFrame(() => {
+            if (nameInput) {
+                nameInput.focus();
+                nameInput.select();
+            }
+        });
+    }
+
+    function closeNewSheetModal() {
+        const modal = document.getElementById("newSheetModal");
+        if (modal) modal.hidden = true;
+    }
+
+    // =========================================================================
+    // BOOTSTRAP
+    // =========================================================================
+    async function init() {
+        const applyTheme = (isDark) => {
+            document.body.classList.toggle("dark-mode", isDark);
+            localStorage.setItem("theme", isDark ? "dark" : "light");
+            const btn = document.getElementById("themeToggleBtn");
+            if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+            if (state.project) renderAll();
+        };
+        applyTheme(localStorage.getItem("theme") === "dark");
+        document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
+            applyTheme(!document.body.classList.contains("dark-mode"));
+        });
+
+        const [authResp, catResp, projResp] = await Promise.all([
+            fetch("/api/auth/status"),
+            fetch("/api/catalog"),
+            fetch("/api/project"),
+        ]);
+        state.auth = await authResp.json();
+        state.catalog = await catResp.json();
+        state.project = await projResp.json();
+        state.activePageId = state.project.pages[0]?.id || null;
+
+        renderCatalogPalette();
+        updateAuthUi();
+        setupCanvasInteractions();
+        const initialPage = activePage();
+        if (initialPage) recomputePagePinIndex(initialPage);
+        fitViewToContent();
+        renderAll();
+
+        document.querySelectorAll(".tool-btn").forEach((b) => {
+            b.addEventListener("click", () => setTool(b.dataset.tool));
+        });
+        document.getElementById("toggleWireLabelsBtn")?.addEventListener("click", () => {
+            const p = activePage();
+            if (!p) return;
+            pushUndo();
+            p.showAllWireLabels = !p.showAllWireLabels;
+            renderAll();
+        });
+        document.getElementById("togglePinLabelsBtn")?.addEventListener("click", () => {
+            const p = activePage();
+            if (!p) return;
+            pushUndo();
+            p.showAllPinLabels = !p.showAllPinLabels;
+            renderAll();
+        });
+        document.getElementById("toggleGridSnapBtn")?.addEventListener("click", () => {
+            state.gridSnap = !state.gridSnap;
+            const p = activePage();
+            if (p) updateToolbarButtons(p);
+        });
+        document.getElementById("toggleRouteModeBtn")?.addEventListener("click", () => {
+            const p = activePage();
+            if (!p || !canEdit()) return;
+            pushUndo();
+            p.defaultRouting = p.defaultRouting === "bezier" ? "orthogonal" : "bezier";
+            p.wires.forEach((w) => { w.routing = p.defaultRouting; });
+            renderAll();
+        });
+
+        document.getElementById("searchInput")?.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") runSearch(e.target.value);
+        });
+        document.getElementById("searchInput")?.addEventListener("input", (e) => {
+            if (!e.target.value.trim()) runSearch("");
+        });
+
+        document.getElementById("undoBtn")?.addEventListener("click", undo);
+        document.getElementById("redoBtn")?.addEventListener("click", redo);
+        document.getElementById("zoomInBtn")?.addEventListener("click", () => {
+            state.view.zoom = Math.min(3.5, state.view.zoom * 1.2);
+            applyViewportTransform();
+        });
+        document.getElementById("zoomOutBtn")?.addEventListener("click", () => {
+            state.view.zoom = Math.max(0.18, state.view.zoom * 0.82);
+            applyViewportTransform();
+        });
+        document.getElementById("zoomPctBtn")?.addEventListener("click", () => {
+            state.view.zoom = 1;
+            applyViewportTransform();
+        });
+        document.getElementById("fitViewBtn")?.addEventListener("click", fitViewToContent);
+
+        document.getElementById("exportSvgBtn")?.addEventListener("click", exportCurrentSvg);
+        document.getElementById("exportJsonBtn")?.addEventListener("click", exportProjectJson);
+        document.getElementById("importJsonInput")?.addEventListener("change", async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                if (!parsed || !Array.isArray(parsed.pages) || parsed.pages.length === 0) {
+                    throw new Error("Missing pages array.");
+                }
+                pushUndo();
+                state.project = parsed;
+                state.activePageId = parsed.pages[0].id;
+                state.selection = null;
+                state.multiSelectedIds.clear();
+                renderAll();
+                fitViewToContent();
+            } catch (err) {
+                alert(`Import failed: ${err.message}`);
+            }
+            e.target.value = "";
+        });
+
+        document.getElementById("saveBtn")?.addEventListener("click", saveProjectToServer);
+        document.getElementById("addBlankBoxBtn")?.addEventListener("click", () => addBlankBox(false));
+        document.getElementById("addSystemBlockBtn")?.addEventListener("click", () => addBlankBox(true));
+        document.getElementById("addTextNoteBtn")?.addEventListener("click", addTextNote);
+        document.getElementById("addCustomConnBtn")?.addEventListener("click", () => {
+            const count = Math.max(1, Math.min(80, parseInt(document.getElementById("customPinCountInput")?.value || "12", 10)));
+            handleAddConnectorPreset({
+                id: `custom-${count}`,
+                name: `Custom ${count}-pin`,
+                shortName: `J-${count}`,
+                pinCount: count,
+                layout: count >= 9 ? "dual-dsub" : "single",
+            });
+        });
+
+        document.getElementById("newWireShielded")?.addEventListener("change", (e) => {
+            state.wireStyle.shielded = e.target.checked;
+        });
+        document.getElementById("newWireAwg")?.addEventListener("change", (e) => {
+            state.wireStyle.awg = e.target.value;
+        });
+
+        document.getElementById("addPageBtn")?.addEventListener("click", openNewSheetModal);
+        document.getElementById("closeNewSheetModalBtn")?.addEventListener("click", closeNewSheetModal);
+        document.getElementById("cancelNewSheetBtn")?.addEventListener("click", closeNewSheetModal);
+        document.getElementById("newSheetModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "newSheetModal") closeNewSheetModal();
+        });
+        document.getElementById("newSheetForm")?.addEventListener("submit", (e) => {
+            e.preventDefault();
+            if (!canEdit()) return openAuthModal();
+            const nameInput = document.getElementById("newSheetNameInput");
+            const errEl = document.getElementById("newSheetErrorMsg");
+            const rawName = (nameInput?.value || "").trim();
+            if (!rawName) {
+                if (errEl) {
+                    errEl.textContent = "Please enter a sheet name.";
+                    errEl.hidden = false;
+                }
+                nameInput?.focus();
+                return;
+            }
+            const mode = document.querySelector('input[name="newSheetMode"]:checked')?.value || "detailed";
+            const routing = document.querySelector('input[name="newSheetRouting"]:checked')?.value || "orthogonal";
+            const showWireLabels = Boolean(document.getElementById("newSheetShowWireLabels")?.checked ?? true);
+            const showPinLabels = Boolean(document.getElementById("newSheetShowPinLabels")?.checked ?? true);
+
+            pushUndo();
+            const np = {
+                id: uid("page"),
+                name: rawName,
+                mode,
+                showAllWireLabels: showWireLabels,
+                showAllPinLabels: showPinLabels,
+                defaultRouting: routing,
+                boxes: [],
+                terminations: [],
+                wires: [],
+                notes: [],
+            };
+            state.project.pages.push(np);
+            state.activePageId = np.id;
+            state.selection = null;
+            state.multiSelectedIds.clear();
+            closeNewSheetModal();
+            renderAll();
+            fitViewToContent();
+        });
+
+        document.getElementById("dupPageBtn")?.addEventListener("click", () => {
+            if (!canEdit()) return openAuthModal();
+            const cur = activePage();
+            if (!cur) return;
+            pushUndo();
+            const copy = clone(cur);
+            copy.id = uid("page");
+            copy.name = `${cur.name} (Copy)`;
+            state.project.pages.push(copy);
+            state.activePageId = copy.id;
+            renderAll();
+        });
+
+        document.getElementById("delPageBtn")?.addEventListener("click", () => {
+            if (!canEdit()) return openAuthModal();
+            if (state.project.pages.length <= 1) return alert("Cannot delete the last remaining sheet.");
+            const cur = activePage();
+            if (!cur || !confirm(`Delete sheet "${cur.name}"?`)) return;
+            pushUndo();
+            state.project.pages = state.project.pages.filter((p) => p.id !== cur.id);
+            state.activePageId = state.project.pages[0].id;
+            state.selection = null;
+            state.multiSelectedIds.clear();
+            renderAll();
+            fitViewToContent();
+        });
+
+        document.getElementById("authBtn")?.addEventListener("click", async () => {
+            if (!state.auth.authRequired) return;
+            if (state.auth.authenticated) {
+                await fetch("/api/auth/logout", { method: "POST" });
+                state.auth.authenticated = false;
+                updateAuthUi();
+                renderInspector();
+            } else {
+                openAuthModal();
+            }
+        });
+        document.getElementById("bannerSignInBtn")?.addEventListener("click", openAuthModal);
+        document.getElementById("closeAuthModalBtn")?.addEventListener("click", closeAuthModal);
+        document.getElementById("cancelAuthBtn")?.addEventListener("click", closeAuthModal);
+        document.getElementById("authLoginForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById("authErrorMsg");
+            const username = document.getElementById("authUsername")?.value || "";
+            const password = document.getElementById("authPassword")?.value || "";
+            const resp = await fetch("/api/auth/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username, password }),
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                if (errEl) {
+                    errEl.textContent = data.error || "Sign in failed.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            state.auth.authenticated = true;
+            state.auth.username = data.username;
+            closeAuthModal();
+            updateAuthUi();
+            renderAll();
+        });
+    }
+
+    init().catch((err) => console.error("Schematics editor init failed:", err));
+})();
