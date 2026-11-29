@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy — Simple Wiring</title>
+    <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
+    <link rel="stylesheet" href="/static/editor.css?v=15">
+    <style>
+        html, body { overflow: auto; }
+        .legal-wrap {
+            max-width: 760px;
+            margin: 2.5rem auto;
+            padding: 2rem;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+        }
+        .legal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+        .legal-wrap h1 { margin: 0 0 0.4rem; font-size: 1.5rem; }
+        .legal-wrap h2 { margin: 1.4rem 0 0.4rem; font-size: 1.05rem; }
+        .legal-wrap p, .legal-wrap li { color: var(--muted); line-height: 1.6; font-size: 0.94rem; }
+    </style>
+</head>
+<body>
+    <main class="legal-wrap">
+        <div class="legal-head">
+            <div class="cad-brand">
+                <img src="/static/logo.svg?v=15" alt="Simple Wiring logo" class="cad-brand-logo" width="26" height="26">
+                <span class="cad-brand-name">Simple Wiring</span>
+            </div>
+            <a href="/" class="cad-btn cad-btn-primary">Back to Editor</a>
+        </div>
+
+        <h1>Privacy Policy</h1>
+        <p><strong>Effective Date:</strong> November 29, 2026</p>
+
+        <h2>1. Information We Store</h2>
+        <ul>
+            <li><strong>Account Information:</strong> Your email address, optional display name, Terms acceptance timestamp, and a cryptographic <code>scrypt</code> password hash (plaintext passwords are never stored).</li>
+            <li><strong>Wiring Projects:</strong> Schematic JSON documents you explicitly save to your account.</li>
+        </ul>
+
+        <h2>2. Cookies &amp; Sessions</h2>
+        <p>Simple Wiring uses a single first-party <code>HttpOnly</code> session cookie strictly to keep you signed in to your account. There are no third-party advertising trackers or analytics scripts.</p>
+
+        <h2>3. Project Isolation &amp; Deletion</h2>
+        <p>Saved projects are scoped exclusively to the account that created them and are never shared publicly unless you export them yourself. You can delete individual saved projects from inside <strong>My Wiring Projects</strong> at any time.</p>
+    </main>
+</body>
+</html>

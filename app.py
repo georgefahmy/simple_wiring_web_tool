@@ -1,23 +1,25 @@
 """Standalone Flask backend for Simple Wiring — SVG Wiring Schematic Editor.
 
-Designed to run independently (e.g., via Docker Compose behind a reverse
-proxy on port 5005) with JSON project persistence, rolling backups, and
-optional password authentication for public deployments.
+Multi-user SaaS backend with SQLite persistence, scrypt password hashing,
+account registration/authentication, per-user saved schematic projects, and
+optional guest demo mode on port 5005 (local) / 5008 (container).
 """
 
 from __future__ import annotations
 
 import datetime as dt
-import hmac
-import json
 import os
+import re
 import secrets
 import threading
 import time
-from typing import Any, Dict, List
+import uuid
+from typing import Any, Dict, List, Optional, Tuple
 
 from flask import Flask, jsonify, render_template, request, session
+from werkzeug.security import check_password_hash, generate_password_hash
 
+import db
 from catalog import (
     BOX_HEADER_COLORS,
     CONNECTOR_CATALOG,
@@ -28,12 +30,83 @@ from starter_project import build_starter_project
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
-PROJECT_FILENAME = "wiring_project.json"
+DB_FILENAME = "simple_wiring.db"
+TERMS_VERSION = "2026-11-29"
+MAX_PROJECTS_PER_USER = 50
 
-MAX_AUTH_ATTEMPTS = 5
-AUTH_WINDOW_SECONDS = 300
-_AUTH_LOCK = threading.Lock()
-_AUTH_FAILURES: Dict[str, List[float]] = {}
+EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS: Dict[Tuple[str, str], List[float]] = {}
+
+
+def validate_email_address(email: Any) -> Tuple[bool, str]:
+    """Validate and normalize an email address."""
+    if not email or not isinstance(email, str):
+        return False, "Email address is required."
+    clean = email.strip()
+    if len(clean) > 254:
+        return False, "Email address is too long."
+    if not EMAIL_REGEX.match(clean):
+        return False, "Please enter a valid email address."
+    return True, clean.lower()
+
+
+def validate_password_strength(password: Any) -> Tuple[bool, Optional[str]]:
+    """Enforce strong password complexity matching standard requirements."""
+    if not password or not isinstance(password, str):
+        return False, "Password is required."
+    if len(password) < 8:
+        return False, "Password must be at least 8 characters long."
+    if not re.search(r"[A-Z]", password):
+        return False, "Password must contain at least one uppercase letter (A-Z)."
+    if not re.search(r"[a-z]", password):
+        return False, "Password must contain at least one lowercase letter (a-z)."
+    if not re.search(r"[0-9]", password):
+        return False, "Password must contain at least one number (0-9)."
+    if not re.search(r"[!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>\/?]", password):
+        return False, "Password must contain at least one special character (!@#$%^&* etc.)."
+    return True, None
+
+
+def _build_blank_project(name: str = "Untitled Wiring Project") -> Dict[str, Any]:
+    return {
+        "version": 1,
+        "name": name,
+        "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "pages": [
+            {
+                "id": f"page-{uuid.uuid4().hex[:8]}",
+                "name": "Sheet 1",
+                "mode": "detailed",
+                "showAllWireLabels": True,
+                "showAllPinLabels": True,
+                "defaultRouting": "orthogonal",
+                "boxes": [],
+                "terminations": [],
+                "wires": [],
+                "notes": [],
+            }
+        ],
+    }
+
+
+def _validate_project_data(payload: Any) -> Optional[str]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("pages"), list) or not payload["pages"]:
+        return "Invalid project payload: expected non-empty 'pages' array."
+    for page in payload["pages"]:
+        if not isinstance(page, dict) or not page.get("id") or not isinstance(page.get("boxes", []), list):
+            return "Invalid page structure inside 'pages'."
+    return None
+
+
+def _public_user(user: Dict[str, Any] | None) -> Optional[Dict[str, Any]]:
+    if not user:
+        return None
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "displayName": user.get("displayName") or "",
+    }
 
 
 def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
@@ -43,137 +116,178 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         static_folder=os.path.join(BASE_DIR, "static"),
     )
 
-    data_dir = os.environ.get("WIRING_DATA_DIR") or os.environ.get("SCHEMATICS_DATA_DIR", DEFAULT_DATA_DIR)
-    admin_user = os.environ.get("WIRING_ADMIN_USER") or os.environ.get("SCHEMATICS_ADMIN_USER", "admin")
-    admin_password = os.environ.get("WIRING_ADMIN_PASSWORD") or os.environ.get("SCHEMATICS_ADMIN_PASSWORD", "")
+    data_dir = os.environ.get("WIRING_DATA_DIR") or os.environ.get("SCHEMATICS_DATA_DIR") or DEFAULT_DATA_DIR
     secret_key = (
         os.environ.get("WIRING_SECRET_KEY")
         or os.environ.get("SCHEMATICS_SECRET_KEY")
         or secrets.token_hex(32)
     )
+    cookie_secure = (os.environ.get("WIRING_COOKIE_SECURE", "").lower() in {"1", "true", "yes"})
 
     app.config.update(
         SECRET_KEY=secret_key,
         DATA_DIR=data_dir,
-        ADMIN_USER=admin_user,
-        ADMIN_PASSWORD=admin_password,
+        PERMANENT_SESSION_LIFETIME=dt.timedelta(days=30),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=cookie_secure,
         MAX_CONTENT_LENGTH=16 * 1024 * 1024,
+        DISABLE_RATE_LIMIT=False,
     )
     if test_config:
         app.config.update(test_config)
 
     os.makedirs(app.config["DATA_DIR"], exist_ok=True)
-    os.makedirs(os.path.join(app.config["DATA_DIR"], "backups"), exist_ok=True)
+    db_path = os.path.join(app.config["DATA_DIR"], DB_FILENAME)
+    db.init_db(db_path)
 
-    def project_path() -> str:
-        return os.path.join(app.config["DATA_DIR"], PROJECT_FILENAME)
+    def get_client_ip() -> str:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+        return request.remote_addr or "unknown"
 
-    def auth_required() -> bool:
-        return bool(app.config.get("ADMIN_PASSWORD"))
+    def is_rate_limited(bucket: str, key: str, max_requests: int, window_seconds: int) -> bool:
+        if app.config.get("DISABLE_RATE_LIMIT"):
+            return False
+        now = time.time()
+        bucket_key = (bucket, key)
+        with _RATE_LOCK:
+            recent = [t for t in _RATE_BUCKETS.get(bucket_key, []) if now - t < window_seconds]
+            if len(recent) >= max_requests:
+                _RATE_BUCKETS[bucket_key] = recent
+                return True
+            recent.append(now)
+            _RATE_BUCKETS[bucket_key] = recent
+        return False
 
-    def is_authenticated() -> bool:
-        if not auth_required():
-            return True
-        return bool(session.get("schematics_authenticated"))
+    def current_user() -> Optional[Dict[str, Any]]:
+        uid = session.get("user_id")
+        if not uid:
+            return None
+        user = db.get_user_by_id(db_path, uid)
+        if not user:
+            session.pop("user_id", None)
+            return None
+        return user
 
-    def load_or_seed_project() -> Dict[str, Any]:
-        path = project_path()
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as fh:
-                return json.load(fh)
-
-        seed_path = os.path.join(DEFAULT_DATA_DIR, PROJECT_FILENAME)
-        if os.path.exists(seed_path) and os.path.abspath(seed_path) != os.path.abspath(path):
-            with open(seed_path, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
-            save_project_atomic(data, create_backup=False)
-            return data
-
-        data = build_starter_project()
-        save_project_atomic(data, create_backup=False)
-        return data
-
-    def save_project_atomic(data: Dict[str, Any], create_backup: bool = True) -> str:
-        path = project_path()
-        if create_backup and os.path.exists(path):
-            backups_dir = os.path.join(app.config["DATA_DIR"], "backups")
-            os.makedirs(backups_dir, exist_ok=True)
-            stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
-            backup_file = os.path.join(backups_dir, f"wiring_project_{stamp}.json")
-            with open(path, "rb") as src_fh, open(backup_file, "wb") as dst_fh:
-                dst_fh.write(src_fh.read())
-            existing = sorted(f for f in os.listdir(backups_dir) if f.endswith(".json"))
-            for old_name in existing[:-10]:
-                try:
-                    os.remove(os.path.join(backups_dir, old_name))
-                except OSError:
-                    pass
-
-        updated_at = dt.datetime.now(dt.timezone.utc).isoformat()
-        data["updatedAt"] = updated_at
-        tmp_path = f"{path}.tmp.{os.getpid()}"
-        with open(tmp_path, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=2, ensure_ascii=False)
-        os.replace(tmp_path, path)
-        return updated_at
+    @app.after_request
+    def add_security_headers(response):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        return response
 
     @app.route("/")
     def index():
         return render_template("index.html")
+
+    @app.route("/terms")
+    def terms_page():
+        return render_template("terms.html")
+
+    @app.route("/privacy")
+    def privacy_page():
+        return render_template("privacy.html")
 
     @app.route("/api/health")
     def health():
         return jsonify({"status": "ok", "service": "simple-wiring-web-tool"})
 
     @app.route("/api/auth/status")
+    @app.route("/api/auth/me")
     def auth_status():
+        user = current_user()
         return jsonify(
             {
-                "authRequired": auth_required(),
-                "authenticated": is_authenticated(),
-                "username": session.get("schematics_user") if is_authenticated() else None,
+                "authRequired": True,
+                "authenticated": user is not None,
+                "user": _public_user(user),
             }
+        )
+
+    @app.route("/api/auth/register", methods=["POST"])
+    def auth_register():
+        ip = get_client_ip()
+        if is_rate_limited("register", ip, max_requests=10, window_seconds=3600):
+            return jsonify({"error": "Too many registration attempts. Please try again later."}), 429
+
+        payload = request.get_json(silent=True) or {}
+        ok_email, email_or_err = validate_email_address(payload.get("email"))
+        if not ok_email:
+            return jsonify({"error": email_or_err}), 400
+
+        ok_pw, pw_err = validate_password_strength(payload.get("password"))
+        if not ok_pw:
+            return jsonify({"error": pw_err}), 400
+
+        if payload.get("termsAccepted") is not True:
+            return jsonify({"error": "You must accept the Terms of Service to create an account."}), 400
+
+        if db.get_user_by_email(db_path, email_or_err):
+            return jsonify({"error": "An account with this email already exists. Please sign in."}), 409
+
+        display_name = str(payload.get("displayName") or "").strip()[:80]
+        remember_me = bool(payload.get("rememberMe", True))
+        pw_hash = generate_password_hash(str(payload["password"]), method="scrypt")
+        user = db.create_user(
+            db_path,
+            email=email_or_err,
+            password_hash=pw_hash,
+            display_name=display_name,
+            terms_version=TERMS_VERSION,
+        )
+
+        initial = payload.get("initialProject")
+        if _validate_project_data(initial) is None:
+            proj_data = initial
+            proj_name = str(initial.get("name") or "My Wiring Project")
+        else:
+            proj_data = build_starter_project()
+            proj_name = str(proj_data.get("name") or "Sample Wiring Schematic")
+        created_proj = db.create_user_project(db_path, user["id"], proj_name, proj_data)
+
+        session.permanent = remember_me
+        session["user_id"] = user["id"]
+        return (
+            jsonify(
+                {
+                    "ok": True,
+                    "authenticated": True,
+                    "user": _public_user(user),
+                    "activeProjectId": created_proj["id"],
+                }
+            ),
+            201,
         )
 
     @app.route("/api/auth/login", methods=["POST"])
     def auth_login():
-        if not auth_required():
-            return jsonify({"ok": True, "authenticated": True, "authRequired": False})
-
-        ip = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
-        now = time.time()
-        with _AUTH_LOCK:
-            recent = [t for t in _AUTH_FAILURES.get(ip, []) if now - t < AUTH_WINDOW_SECONDS]
-            _AUTH_FAILURES[ip] = recent
-            if len(recent) >= MAX_AUTH_ATTEMPTS:
-                return jsonify({"error": "Too many failed login attempts. Try again later."}), 429
+        ip = get_client_ip()
+        if is_rate_limited("login", ip, max_requests=15, window_seconds=60):
+            return jsonify({"error": "Too many login attempts. Please wait a minute and try again."}), 429
 
         payload = request.get_json(silent=True) or {}
-        username = str(payload.get("username", ""))
-        password = str(payload.get("password", ""))
-        expected_user = str(app.config["ADMIN_USER"])
-        expected_pw = str(app.config["ADMIN_PASSWORD"])
+        email = str(payload.get("email") or "").strip().lower()
+        password = str(payload.get("password") or "")
+        remember_me = bool(payload.get("rememberMe", True))
 
-        user_ok = hmac.compare_digest(username.encode("utf-8"), expected_user.encode("utf-8"))
-        pw_ok = hmac.compare_digest(password.encode("utf-8"), expected_pw.encode("utf-8"))
-        if not (user_ok and pw_ok):
-            with _AUTH_LOCK:
-                _AUTH_FAILURES.setdefault(ip, []).append(now)
-            return jsonify({"error": "Invalid username or password."}), 401
+        if not email or not password:
+            return jsonify({"error": "Email and password are required."}), 400
 
-        with _AUTH_LOCK:
-            _AUTH_FAILURES.pop(ip, None)
-        session["schematics_authenticated"] = True
-        session["schematics_user"] = expected_user
-        return jsonify({"ok": True, "authenticated": True, "username": expected_user})
+        user = db.get_user_by_email(db_path, email)
+        if not user or not check_password_hash(user["passwordHash"], password):
+            return jsonify({"error": "Invalid email or password."}), 401
+
+        db.touch_user_login(db_path, user["id"])
+        session.permanent = remember_me
+        session["user_id"] = user["id"]
+        return jsonify({"ok": True, "authenticated": True, "user": _public_user(user)})
 
     @app.route("/api/auth/logout", methods=["POST"])
     def auth_logout():
-        session.pop("schematics_authenticated", None)
-        session.pop("schematics_user", None)
-        return jsonify({"ok": True, "authenticated": not auth_required()})
+        session.clear()
+        return jsonify({"ok": True, "authenticated": False})
 
     @app.route("/api/catalog")
     def get_catalog():
@@ -184,44 +298,139 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 "terminationKinds": TERMINATION_KINDS,
                 "boxColors": [
                     {"name": "Slate", "hex": "#1e293b"},
-                    {"name": "Avionics Blue", "hex": "#1d4ed8"},
-                    {"name": "SkyView Cyan", "hex": "#0284c7"},
-                    {"name": "Power Teal", "hex": "#0f766e"},
-                    {"name": "Engine Violet", "hex": "#7c3aed"},
-                    {"name": "COM Crimson", "hex": "#be123c"},
-                    {"name": "PPS Amber", "hex": "#b45309"},
-                    {"name": "XPDR Emerald", "hex": "#047857"},
+                    {"name": "Cobalt Blue", "hex": "#1d4ed8"},
+                    {"name": "Sky Cyan", "hex": "#0284c7"},
+                    {"name": "Teal", "hex": "#0f766e"},
+                    {"name": "Violet", "hex": "#7c3aed"},
+                    {"name": "Crimson", "hex": "#be123c"},
+                    {"name": "Amber", "hex": "#b45309"},
+                    {"name": "Emerald", "hex": "#047857"},
                 ],
                 "defaultBoxColors": BOX_HEADER_COLORS,
             }
         )
 
+    @app.route("/api/projects", methods=["GET", "POST"])
+    def handle_projects():
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        if request.method == "GET":
+            return jsonify({"projects": db.list_user_projects(db_path, user["id"])})
+
+        if db.count_user_projects(db_path, user["id"]) >= MAX_PROJECTS_PER_USER:
+            return jsonify({"error": f"Project limit ({MAX_PROJECTS_PER_USER}) reached."}), 400
+
+        payload = request.get_json(silent=True) or {}
+        name = str(payload.get("name") or "").strip()[:100]
+        template = str(payload.get("template") or "blank").strip().lower()
+        custom_data = payload.get("data")
+
+        if custom_data is not None:
+            err = _validate_project_data(custom_data)
+            if err:
+                return jsonify({"error": err}), 400
+            data = custom_data
+            if not name:
+                name = str(data.get("name") or "Imported Wiring Project")
+        elif template == "starter":
+            data = build_starter_project()
+            if not name:
+                name = "Sample Wiring Schematic"
+        else:
+            if not name:
+                name = "Untitled Wiring Project"
+            data = _build_blank_project(name)
+
+        created = db.create_user_project(db_path, user["id"], name, data)
+        return jsonify(created), 201
+
+    @app.route("/api/projects/<project_id>", methods=["GET", "PUT", "DELETE"])
+    def handle_single_project(project_id: str):
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        if request.method == "GET":
+            proj = db.get_user_project(db_path, user["id"], project_id)
+            if not proj:
+                return jsonify({"error": "Project not found."}), 404
+            return jsonify(proj)
+
+        if request.method == "DELETE":
+            if not db.delete_user_project(db_path, user["id"], project_id):
+                return jsonify({"error": "Project not found."}), 404
+            return jsonify({"ok": True})
+
+        if is_rate_limited("save_project", f"{user['id']}:{get_client_ip()}", max_requests=60, window_seconds=600):
+            return jsonify({"error": "Too many saves in a short period. Please wait a moment."}), 429
+
+        payload = request.get_json(silent=True) or {}
+        data = payload.get("data") if isinstance(payload, dict) and "data" in payload else payload
+        err = _validate_project_data(data)
+        if err:
+            return jsonify({"error": err}), 400
+
+        raw_name = payload.get("name") if isinstance(payload, dict) else None
+        name = str(raw_name).strip()[:100] if isinstance(raw_name, str) and raw_name.strip() else None
+        updated = db.update_user_project(db_path, user["id"], project_id, name, data)
+        if not updated:
+            return jsonify({"error": "Project not found."}), 404
+        return jsonify(
+            {
+                "ok": True,
+                "id": updated["id"],
+                "name": updated["name"],
+                "sheetCount": updated["sheetCount"],
+                "updatedAt": updated["updatedAt"],
+            }
+        )
+
     @app.route("/api/project", methods=["GET", "PUT"])
     def handle_project():
+        user = current_user()
         if request.method == "GET":
-            return jsonify(load_or_seed_project())
+            if not user:
+                demo = build_starter_project()
+                demo["projectId"] = None
+                return jsonify(demo)
+            latest = db.get_latest_user_project(db_path, user["id"])
+            if not latest:
+                starter = build_starter_project()
+                latest = db.create_user_project(
+                    db_path, user["id"], starter.get("name") or "Sample Wiring Schematic", starter
+                )
+            data = dict(latest["data"])
+            data["projectId"] = latest["id"]
+            data["name"] = latest["name"]
+            return jsonify(data)
 
-        if not is_authenticated():
-            return jsonify({"error": "Authentication required to save schematic edits."}), 401
+        if not user:
+            return jsonify({"error": "Sign in to save your schematics."}), 401
+
+        if is_rate_limited("save_project", f"{user['id']}:{get_client_ip()}", max_requests=60, window_seconds=600):
+            return jsonify({"error": "Too many saves in a short period. Please wait a moment."}), 429
 
         payload = request.get_json(silent=True)
-        if not isinstance(payload, dict) or not isinstance(payload.get("pages"), list) or not payload["pages"]:
-            return jsonify({"error": "Invalid project payload: expected non-empty 'pages' array."}), 400
+        err = _validate_project_data(payload)
+        if err:
+            return jsonify({"error": err}), 400
 
-        for page in payload["pages"]:
-            if not isinstance(page, dict) or not page.get("id") or not isinstance(page.get("boxes", []), list):
-                return jsonify({"error": "Invalid page structure inside 'pages'."}), 400
+        target_id = payload.get("projectId") if isinstance(payload, dict) else None
+        saved = None
+        if isinstance(target_id, str) and target_id:
+            saved = db.update_user_project(db_path, user["id"], target_id, payload.get("name"), payload)
+        if not saved:
+            latest = db.get_latest_user_project(db_path, user["id"])
+            if latest:
+                saved = db.update_user_project(db_path, user["id"], latest["id"], payload.get("name"), payload)
+            else:
+                saved = db.create_user_project(
+                    db_path, user["id"], str(payload.get("name") or "My Wiring Project"), payload
+                )
 
-        updated_at = save_project_atomic(payload, create_backup=True)
-        return jsonify({"ok": True, "updatedAt": updated_at})
-
-    @app.route("/api/project/reset", methods=["POST"])
-    def reset_project():
-        if not is_authenticated():
-            return jsonify({"error": "Authentication required to reset schematics."}), 401
-        data = build_starter_project()
-        updated_at = save_project_atomic(data, create_backup=True)
-        return jsonify({"ok": True, "updatedAt": updated_at, "project": data})
+        return jsonify({"ok": True, "projectId": saved["id"], "updatedAt": saved["updatedAt"]})
 
     return app
 

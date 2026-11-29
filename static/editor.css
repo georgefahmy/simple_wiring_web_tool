@@ -1141,3 +1141,133 @@ body.dark-mode .cad-wire-label-bg {
     gap: 1rem;
     padding-top: 0.15rem;
 }
+
+/* Account, Auth Tabs & Projects Manager */
+.cad-project-btn {
+    max-width: 220px;
+    gap: 0.35rem;
+}
+
+.cad-project-btn #activeProjectName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-caret {
+    font-size: 0.7rem;
+    color: var(--muted);
+}
+
+.cad-auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-alt);
+}
+
+.cad-auth-tab {
+    appearance: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 0.84rem;
+    font-weight: 700;
+    padding: 0.62rem 0.75rem;
+    cursor: pointer;
+}
+
+.cad-auth-tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: var(--surface);
+}
+
+.cad-pw-hint {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.cad-account-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+}
+
+.cad-account-email {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-project-create-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cad-project-create-row .cad-input {
+    flex: 1;
+}
+
+.cad-projects-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    max-height: 290px;
+    overflow-y: auto;
+}
+
+.cad-project-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+}
+
+.cad-project-row.active {
+    border-color: var(--accent);
+    background: rgba(2, 132, 199, 0.08);
+}
+
+.cad-project-meta {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cad-project-title {
+    font-size: 0.83rem;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cad-project-sub {
+    font-size: 0.71rem;
+    color: var(--muted);
+}
+
+.cad-project-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    flex-shrink: 0;
+}

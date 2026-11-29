@@ -9,7 +9,10 @@
     const state = {
         project: null,
         catalog: null,
-        auth: { authRequired: false, authenticated: true, username: null },
+        auth: { authRequired: true, authenticated: false, user: null },
+        activeProjectId: null,
+        projects: [],
+        pendingSaveAfterAuth: false,
         activePageId: null,
         tool: "select", // select | pan | wire | term
         pendingTermKind: "gnd",
@@ -94,7 +97,7 @@
     }
 
     function canEdit() {
-        return !state.auth.authRequired || state.auth.authenticated;
+        return true;
     }
 
     function activePage() {
@@ -182,9 +185,14 @@
         state.dirty = isDirty;
         const pill = document.getElementById("saveStatusPill");
         if (!pill) return;
-        if (!canEdit()) {
-            pill.className = "cad-pill cad-pill-warn";
-            pill.textContent = "Read-Only";
+        if (!state.auth.authenticated) {
+            if (isDirty) {
+                pill.className = "cad-pill cad-pill-warn";
+                pill.textContent = "Unsaved (Sign in to save)";
+            } else {
+                pill.className = "cad-pill cad-pill-ok";
+                pill.textContent = "Demo Mode";
+            }
         } else if (isDirty) {
             pill.className = "cad-pill cad-pill-warn";
             pill.textContent = "Unsaved changes";
@@ -2806,6 +2814,16 @@
 
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
+                const authModal = document.getElementById("authModal");
+                if (authModal && !authModal.hidden) {
+                    closeAuthModal();
+                    return;
+                }
+                const projectsModal = document.getElementById("projectsModal");
+                if (projectsModal && !projectsModal.hidden) {
+                    closeProjectsModal();
+                    return;
+                }
                 const newSheetModal = document.getElementById("newSheetModal");
                 if (newSheetModal && !newSheetModal.hidden) {
                     closeNewSheetModal();
@@ -3825,25 +3843,78 @@
         URL.revokeObjectURL(url);
     }
 
+    function syncActiveProjectLabel() {
+        const nameEl = document.getElementById("activeProjectName");
+        if (nameEl) {
+            nameEl.textContent = state.project?.name || "Sample Wiring Schematic";
+        }
+    }
+
+    async function loadCurrentProject() {
+        const resp = await fetch("/api/project");
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const proj = await resp.json();
+        state.project = proj;
+        state.activeProjectId = proj.projectId || null;
+        state.activePageId = proj.pages?.[0]?.id || null;
+        state.selection = null;
+        state.multiSelectedIds.clear();
+        state.undoStack = [];
+        state.redoStack = [];
+        markDirty(false);
+        syncActiveProjectLabel();
+        if (state.activePageId) recomputePagePinIndex(activePage());
+        fitViewToContent();
+        renderAll();
+    }
+
     async function saveProjectToServer() {
         if (!state.project) return;
-        if (!canEdit()) return openAuthModal();
+        if (!state.auth.authenticated) {
+            state.pendingSaveAfterAuth = true;
+            openAuthModal("register");
+            return;
+        }
         const saveBtn = document.getElementById("saveBtn");
         if (saveBtn) saveBtn.disabled = true;
         try {
-            const resp = await fetch("/api/project", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(state.project),
-            });
+            let resp;
+            if (state.activeProjectId) {
+                resp = await fetch(`/api/projects/${encodeURIComponent(state.activeProjectId)}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        name: state.project.name || "Untitled Wiring Project",
+                        data: state.project,
+                    }),
+                });
+            } else {
+                resp = await fetch("/api/project", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ...state.project, projectId: state.activeProjectId }),
+                });
+            }
             if (resp.status === 401) {
                 state.auth.authenticated = false;
+                state.auth.user = null;
+                state.pendingSaveAfterAuth = true;
                 updateAuthUi();
-                openAuthModal();
+                openAuthModal("login");
                 return;
             }
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const resData = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(resData.error || `HTTP ${resp.status}`);
+            if (resData.id || resData.projectId) {
+                state.activeProjectId = resData.id || resData.projectId;
+                state.project.projectId = state.activeProjectId;
+            }
             markDirty(false);
+            updateAuthUi();
+            const projModal = document.getElementById("projectsModal");
+            if (projModal && !projModal.hidden) {
+                refreshProjectsList().catch(() => {});
+            }
         } catch (err) {
             alert(`Save failed: ${err.message}`);
         } finally {
@@ -3853,36 +3924,245 @@
 
     function updateAuthUi() {
         const btn = document.getElementById("authBtn");
-        const banner = document.getElementById("readOnlyBanner");
         const saveBtn = document.getElementById("saveBtn");
-        if (!state.auth.authRequired) {
-            if (btn) btn.textContent = "🔓 Local";
-            if (banner) banner.hidden = true;
-            if (saveBtn) saveBtn.disabled = false;
-        } else if (state.auth.authenticated) {
-            if (btn) btn.textContent = `🔓 ${state.auth.username || "Sign Out"}`;
-            if (banner) banner.hidden = true;
-            if (saveBtn) saveBtn.disabled = false;
+        const accountEmailEl = document.getElementById("accountSummaryEmail");
+        if (state.auth.authenticated && state.auth.user) {
+            const label = state.auth.user.displayName || state.auth.user.email || "Account";
+            if (btn) {
+                btn.textContent = `👤 ${label}`;
+                btn.title = `Signed in as ${state.auth.user.email} — Manage Projects & Account`;
+            }
+            if (accountEmailEl) accountEmailEl.textContent = state.auth.user.email;
         } else {
-            if (btn) btn.textContent = "🔒 Sign In";
-            if (banner) banner.hidden = false;
-            if (saveBtn) saveBtn.disabled = true;
+            if (btn) {
+                btn.textContent = "Sign In";
+                btn.title = "Sign in or create an account to save your schematics";
+            }
+            if (accountEmailEl) accountEmailEl.textContent = "";
         }
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = state.auth.authenticated ? "💾 Save" : "💾 Save / Sign In";
+        }
+        syncActiveProjectLabel();
         markDirty(state.dirty);
         updateUndoButtons();
     }
 
-    function openAuthModal() {
+    function switchAuthTab(mode) {
+        const isReg = mode === "register";
+        const loginTab = document.getElementById("authTabLogin");
+        const regTab = document.getElementById("authTabRegister");
+        const loginForm = document.getElementById("authLoginForm");
+        const regForm = document.getElementById("authRegisterForm");
+        const loginErr = document.getElementById("authLoginError");
+        const regErr = document.getElementById("authRegError");
+        if (loginErr) loginErr.hidden = true;
+        if (regErr) regErr.hidden = true;
+        if (loginTab) {
+            loginTab.classList.toggle("active", !isReg);
+            loginTab.setAttribute("aria-selected", String(!isReg));
+        }
+        if (regTab) {
+            regTab.classList.toggle("active", isReg);
+            regTab.setAttribute("aria-selected", String(isReg));
+        }
+        if (loginForm) loginForm.hidden = isReg;
+        if (regForm) regForm.hidden = !isReg;
+        requestAnimationFrame(() => {
+            if (isReg) document.getElementById("authRegEmail")?.focus();
+            else document.getElementById("authLoginEmail")?.focus();
+        });
+    }
+
+    function openAuthModal(mode = "login") {
         const modal = document.getElementById("authModal");
-        const err = document.getElementById("authErrorMsg");
-        if (err) err.hidden = true;
-        if (modal) modal.hidden = false;
-        document.getElementById("authPassword")?.focus();
+        if (!modal) return;
+        modal.hidden = false;
+        switchAuthTab(mode);
     }
 
     function closeAuthModal() {
         const modal = document.getElementById("authModal");
         if (modal) modal.hidden = true;
+    }
+
+    function closeProjectsModal() {
+        const modal = document.getElementById("projectsModal");
+        if (modal) modal.hidden = true;
+    }
+
+    async function loadProjectById(projectId) {
+        const errEl = document.getElementById("projectsErrorMsg");
+        if (errEl) errEl.hidden = true;
+        const resp = await fetch(`/api/projects/${encodeURIComponent(projectId)}`);
+        const payload = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            if (errEl) {
+                errEl.textContent = payload.error || "Could not open project.";
+                errEl.hidden = false;
+            }
+            return;
+        }
+        state.project = payload.data;
+        state.project.name = payload.name;
+        state.project.projectId = payload.id;
+        state.activeProjectId = payload.id;
+        state.activePageId = state.project.pages?.[0]?.id || null;
+        state.selection = null;
+        state.multiSelectedIds.clear();
+        state.undoStack = [];
+        state.redoStack = [];
+        markDirty(false);
+        syncActiveProjectLabel();
+        if (state.activePageId) recomputePagePinIndex(activePage());
+        fitViewToContent();
+        renderAll();
+        closeProjectsModal();
+    }
+
+    async function createProjectOnServer(template) {
+        const nameInput = document.getElementById("newProjectNameInput");
+        const errEl = document.getElementById("projectsErrorMsg");
+        if (errEl) errEl.hidden = true;
+        const rawName = (nameInput?.value || "").trim();
+        const defaultName = template === "starter" ? "Sample Wiring Schematic" : "Untitled Wiring Project";
+        const resp = await fetch("/api/projects", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: rawName || defaultName, template }),
+        });
+        const created = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            if (errEl) {
+                errEl.textContent = created.error || "Could not create project.";
+                errEl.hidden = false;
+            }
+            return;
+        }
+        if (nameInput) nameInput.value = "";
+        state.project = created.data;
+        state.project.name = created.name;
+        state.project.projectId = created.id;
+        state.activeProjectId = created.id;
+        state.activePageId = state.project.pages?.[0]?.id || null;
+        state.selection = null;
+        state.multiSelectedIds.clear();
+        state.undoStack = [];
+        state.redoStack = [];
+        markDirty(false);
+        syncActiveProjectLabel();
+        if (state.activePageId) recomputePagePinIndex(activePage());
+        fitViewToContent();
+        renderAll();
+        await refreshProjectsList();
+    }
+
+    async function refreshProjectsList() {
+        const listEl = document.getElementById("projectsList");
+        const errEl = document.getElementById("projectsErrorMsg");
+        if (!listEl) return;
+        const resp = await fetch("/api/projects");
+        if (resp.status === 401) {
+            closeProjectsModal();
+            openAuthModal("login");
+            return;
+        }
+        const payload = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            if (errEl) {
+                errEl.textContent = payload.error || "Failed to load projects.";
+                errEl.hidden = false;
+            }
+            return;
+        }
+        state.projects = payload.projects || [];
+        if (state.projects.length === 0) {
+            listEl.replaceChildren(
+                domEl("div", { className: "cad-micro-note", textContent: "No saved projects yet. Create one above!" })
+            );
+            return;
+        }
+        listEl.replaceChildren(
+            ...state.projects.map((p) => {
+                const isActive = p.id === state.activeProjectId;
+                const dateStr = p.updatedAt ? new Date(p.updatedAt).toLocaleString() : "";
+                return domEl("div", { className: `cad-project-row${isActive ? " active" : ""}` }, [
+                    domEl("div", { className: "cad-project-meta" }, [
+                        domEl("span", { className: "cad-project-title", textContent: p.name }),
+                        domEl("span", {
+                            className: "cad-project-sub",
+                            textContent: `${p.sheetCount || 1} sheet(s) · Updated ${dateStr}`,
+                        }),
+                    ]),
+                    domEl("div", { className: "cad-project-actions" }, [
+                        domEl("button", {
+                            type: "button",
+                            className: `cad-btn cad-btn-sm${isActive ? "" : " cad-btn-primary"}`,
+                            textContent: isActive ? "Current" : "Open",
+                            disabled: isActive,
+                            onClick: () => loadProjectById(p.id),
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            textContent: "Rename",
+                            onClick: async () => {
+                                const nextName = prompt("Rename project:", p.name);
+                                if (!nextName || !nextName.trim()) return;
+                                const projResp = await fetch(`/api/projects/${encodeURIComponent(p.id)}`);
+                                if (!projResp.ok) return;
+                                const full = await projResp.json();
+                                const upd = await fetch(`/api/projects/${encodeURIComponent(p.id)}`, {
+                                    method: "PUT",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ name: nextName.trim(), data: full.data }),
+                                });
+                                if (upd.ok) {
+                                    if (isActive && state.project) {
+                                        state.project.name = nextName.trim();
+                                        syncActiveProjectLabel();
+                                    }
+                                    await refreshProjectsList();
+                                }
+                            },
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm cad-btn-danger",
+                            textContent: "✕",
+                            title: "Delete project",
+                            disabled: state.projects.length <= 1,
+                            onClick: async () => {
+                                if (!confirm(`Delete project "${p.name}"? This cannot be undone.`)) return;
+                                const delResp = await fetch(`/api/projects/${encodeURIComponent(p.id)}`, {
+                                    method: "DELETE",
+                                });
+                                if (delResp.ok) {
+                                    await refreshProjectsList();
+                                    if (isActive && state.projects[0]) {
+                                        await loadProjectById(state.projects[0].id);
+                                    }
+                                }
+                            },
+                        }),
+                    ]),
+                ]);
+            })
+        );
+    }
+
+    async function openProjectsModal() {
+        if (!state.auth.authenticated) {
+            openAuthModal("login");
+            return;
+        }
+        const modal = document.getElementById("projectsModal");
+        const errEl = document.getElementById("projectsErrorMsg");
+        if (errEl) errEl.hidden = true;
+        updateAuthUi();
+        if (modal) modal.hidden = false;
+        await refreshProjectsList();
     }
 
     function openNewSheetModal() {
@@ -3950,6 +4230,7 @@
         state.auth = await authResp.json();
         state.catalog = await catResp.json();
         state.project = await projResp.json();
+        state.activeProjectId = state.project.projectId || null;
         state.activePageId = state.project.pages[0]?.id || null;
 
         renderCatalogPalette();
@@ -4029,6 +4310,7 @@
                 state.activePageId = parsed.pages[0].id;
                 state.selection = null;
                 state.multiSelectedIds.clear();
+                syncActiveProjectLabel();
                 renderAll();
                 fitViewToContent();
             } catch (err) {
@@ -4133,31 +4415,49 @@
             fitViewToContent();
         });
 
-        document.getElementById("authBtn")?.addEventListener("click", async () => {
-            if (!state.auth.authRequired) return;
-            if (state.auth.authenticated) {
-                await fetch("/api/auth/logout", { method: "POST" });
-                state.auth.authenticated = false;
-                updateAuthUi();
-                renderInspector();
-            } else {
-                openAuthModal();
-            }
+        document.getElementById("projectsBtn")?.addEventListener("click", openProjectsModal);
+        document.getElementById("authBtn")?.addEventListener("click", () => {
+            if (state.auth.authenticated) openProjectsModal();
+            else openAuthModal("login");
         });
-        document.getElementById("bannerSignInBtn")?.addEventListener("click", openAuthModal);
         document.getElementById("closeAuthModalBtn")?.addEventListener("click", closeAuthModal);
-        document.getElementById("cancelAuthBtn")?.addEventListener("click", closeAuthModal);
+        document.querySelectorAll(".auth-cancel-btn").forEach((b) => b.addEventListener("click", closeAuthModal));
+        document.getElementById("authModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "authModal") closeAuthModal();
+        });
+        document.getElementById("authTabLogin")?.addEventListener("click", () => switchAuthTab("login"));
+        document.getElementById("authTabRegister")?.addEventListener("click", () => switchAuthTab("register"));
+
+        document.getElementById("closeProjectsModalBtn")?.addEventListener("click", closeProjectsModal);
+        document.getElementById("projectsModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "projectsModal") closeProjectsModal();
+        });
+        document.getElementById("createBlankProjectBtn")?.addEventListener("click", () => createProjectOnServer("blank"));
+        document.getElementById("createStarterProjectBtn")?.addEventListener("click", () => createProjectOnServer("starter"));
+        document.getElementById("projectsSignOutBtn")?.addEventListener("click", async () => {
+            await fetch("/api/auth/logout", { method: "POST" });
+            state.auth.authenticated = false;
+            state.auth.user = null;
+            state.activeProjectId = null;
+            state.projects = [];
+            closeProjectsModal();
+            await loadCurrentProject();
+            updateAuthUi();
+        });
+
         document.getElementById("authLoginForm")?.addEventListener("submit", async (e) => {
             e.preventDefault();
-            const errEl = document.getElementById("authErrorMsg");
-            const username = document.getElementById("authUsername")?.value || "";
-            const password = document.getElementById("authPassword")?.value || "";
+            const errEl = document.getElementById("authLoginError");
+            if (errEl) errEl.hidden = true;
+            const email = document.getElementById("authLoginEmail")?.value || "";
+            const password = document.getElementById("authLoginPassword")?.value || "";
+            const rememberMe = Boolean(document.getElementById("authLoginRemember")?.checked ?? true);
             const resp = await fetch("/api/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ username, password }),
+                body: JSON.stringify({ email, password, rememberMe }),
             });
-            const data = await resp.json();
+            const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
                 if (errEl) {
                     errEl.textContent = data.error || "Sign in failed.";
@@ -4166,8 +4466,75 @@
                 return;
             }
             state.auth.authenticated = true;
-            state.auth.username = data.username;
+            state.auth.user = data.user || null;
             closeAuthModal();
+            if (state.pendingSaveAfterAuth && state.dirty && state.project) {
+                state.pendingSaveAfterAuth = false;
+                const saveNew = await fetch("/api/projects", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name: state.project.name || "My Wiring Project", data: state.project }),
+                });
+                if (saveNew.ok) {
+                    const created = await saveNew.json();
+                    state.activeProjectId = created.id;
+                    state.project.projectId = created.id;
+                    markDirty(false);
+                }
+            } else {
+                state.pendingSaveAfterAuth = false;
+                await loadCurrentProject();
+            }
+            updateAuthUi();
+            renderAll();
+        });
+
+        document.getElementById("authRegisterForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById("authRegError");
+            const showErr = (msg) => {
+                if (errEl) {
+                    errEl.textContent = msg;
+                    errEl.hidden = false;
+                }
+            };
+            if (errEl) errEl.hidden = true;
+
+            const displayName = (document.getElementById("authRegName")?.value || "").trim();
+            const email = (document.getElementById("authRegEmail")?.value || "").trim();
+            const password = document.getElementById("authRegPassword")?.value || "";
+            const confirm = document.getElementById("authRegConfirm")?.value || "";
+            const termsAccepted = Boolean(document.getElementById("authRegTerms")?.checked);
+
+            if (password !== confirm) return showErr("Passwords do not match.");
+            if (!termsAccepted) return showErr("You must accept the Terms of Service and Privacy Policy.");
+
+            const resp = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    displayName,
+                    email,
+                    password,
+                    termsAccepted,
+                    rememberMe: true,
+                    initialProject: state.dirty ? state.project : null,
+                }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) return showErr(data.error || "Registration failed.");
+
+            state.auth.authenticated = true;
+            state.auth.user = data.user || null;
+            state.pendingSaveAfterAuth = false;
+            closeAuthModal();
+            if (state.dirty && data.activeProjectId) {
+                state.activeProjectId = data.activeProjectId;
+                state.project.projectId = data.activeProjectId;
+                markDirty(false);
+            } else {
+                await loadCurrentProject();
+            }
             updateAuthUi();
             renderAll();
         });

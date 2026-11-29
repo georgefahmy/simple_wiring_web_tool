@@ -3,6 +3,9 @@ __pycache__/
 .pytest_cache/
 .env
 data/backups/
+data/*.db
+data/*.db-wal
+data/*.db-shm
 .DS_Store
 venv/
 .venv/

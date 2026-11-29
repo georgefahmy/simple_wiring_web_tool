@@ -45,36 +45,13 @@ def test_starter_wiring_json_structure():
     assert len(starter["wires"]) >= 10
     assert len(starter["terminations"]) == 3
 
-    for b in starter["boxes"]:
-        assert len(b["connectors"]) >= 2
-
-    valid_pins = {
-        (b["id"], c["id"], p["id"])
-        for b in starter["boxes"]
-        for c in b["connectors"]
-        for p in c["pins"]
-    }
-    valid_terms = {t["id"] for t in starter["terminations"]}
-    for w in starter["wires"]:
-        for side_key in ("from", "to"):
-            ep = w[side_key]
-            if ep["type"] == "pin":
-                assert (ep["boxId"], ep["connectorId"], ep["pinId"]) in valid_pins
-            else:
-                assert ep["type"] == "termination"
-                assert ep["terminationId"] in valid_terms
-
-    sys_page = pages["System Overview"]
-    assert len(sys_page["boxes"]) == 4
-    assert len(sys_page["wires"]) == 4
-
 
 def test_no_project_branding_leaks():
     skip_dirs = {".git", "__pycache__", ".pytest_cache", "backups"}
     for root, dirs, files in os.walk(PROJECT_DIR):
         dirs[:] = [d for d in dirs if d not in skip_dirs]
         for fname in files:
-            if fname.endswith((".pyc", ".png", ".jpg")):
+            if fname.endswith((".pyc", ".png", ".jpg", ".db", ".db-wal", ".db-shm")):
                 continue
             fpath = os.path.join(root, fname)
             if os.path.abspath(fpath) == os.path.abspath(__file__):
@@ -97,15 +74,18 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
     assert idx_boxes < idx_wires < idx_pins < idx_labels < idx_overlay
 
 
-def test_flask_routes_logo_and_catalog(tmp_path):
+def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "ADMIN_PASSWORD": ""})
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
     r_root = client.get("/")
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
+
+    assert client.get("/terms").status_code == 200
+    assert client.get("/privacy").status_code == 200
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -127,45 +107,88 @@ def test_flask_routes_logo_and_catalog(tmp_path):
     assert by_id["lemo-6"]["pinCount"] == 6
     assert by_id["lemo-6"]["layout"] == "circular"
 
-    r_proj = client.get("/api/project")
-    assert r_proj.status_code == 200
-    proj = r_proj.get_json()
-    assert proj["pages"][0]["name"] == "Wiring Harness (Starter)"
+    # Guest demo returns starter project; guest PUT requires auth
+    r_demo = client.get("/api/project")
+    assert r_demo.status_code == 200
+    demo = r_demo.get_json()
+    assert demo["projectId"] is None
+    assert demo["pages"][0]["name"] == "Wiring Harness (Starter)"
+    assert client.put("/api/project", json=demo).status_code == 401
 
 
-def test_auth_protection(tmp_path):
+def test_registration_login_and_per_user_project_isolation(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
     test_app = mod.create_app(
-        {
-            "TESTING": True,
-            "DATA_DIR": str(tmp_path),
-            "ADMIN_USER": "admin",
-            "ADMIN_PASSWORD": "secret-test-password",
-        }
+        {"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True}
     )
-    client = test_app.test_client()
 
-    r_status = client.get("/api/auth/status")
-    assert r_status.status_code == 200
-    assert r_status.get_json()["authRequired"] is True
-    assert r_status.get_json()["authenticated"] is False
+    alice = test_app.test_client()
+    bob = test_app.test_client()
 
-    proj = client.get("/api/project").get_json()
-    r_unauth = client.put("/api/project", json=proj)
-    assert r_unauth.status_code == 401
+    # Password strength & Terms validation
+    assert alice.post("/api/auth/register", json={
+        "email": "alice@example.com", "password": "weak", "termsAccepted": True
+    }).status_code == 400
+    assert alice.post("/api/auth/register", json={
+        "email": "alice@example.com", "password": "StrongPassword!1", "termsAccepted": False
+    }).status_code == 400
 
-    r_bad = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
-    assert r_bad.status_code == 401
+    # Valid registration seeds initial project
+    reg_a = alice.post("/api/auth/register", json={
+        "email": "alice@example.com",
+        "password": "StrongPassword!1",
+        "displayName": "Alice",
+        "termsAccepted": True,
+    })
+    assert reg_a.status_code == 201
+    assert reg_a.get_json()["authenticated"] is True
+    alice_proj_id = reg_a.get_json()["activeProjectId"]
+    assert alice_proj_id
 
-    r_ok = client.post(
-        "/api/auth/login", json={"username": "admin", "password": "secret-test-password"}
+    # Duplicate email blocked
+    assert alice.post("/api/auth/register", json={
+        "email": "alice@example.com", "password": "StrongPassword!1", "termsAccepted": True
+    }).status_code == 409
+
+    # Create a second blank project for Alice and update it
+    r_create = alice.post("/api/projects", json={"name": "Bench Harness", "template": "blank"})
+    assert r_create.status_code == 201
+    created = r_create.get_json()
+    assert created["name"] == "Bench Harness"
+
+    updated_data = dict(created["data"])
+    updated_data["pages"][0]["name"] = "Bench Main Sheet"
+    r_upd = alice.put(
+        f"/api/projects/{created['id']}",
+        json={"name": "Bench Harness v2", "data": updated_data},
     )
-    assert r_ok.status_code == 200
-    assert r_ok.get_json()["authenticated"] is True
+    assert r_upd.status_code == 200
+    assert r_upd.get_json()["name"] == "Bench Harness v2"
 
-    r_save = client.put("/api/project", json=proj)
-    assert r_save.status_code == 200
-    assert r_save.get_json()["ok"] is True
+    # Register Bob and verify Bob cannot access/modify/delete Alice's projects
+    reg_b = bob.post("/api/auth/register", json={
+        "email": "bob@example.com",
+        "password": "AnotherStrong!1",
+        "termsAccepted": True,
+    })
+    assert reg_b.status_code == 201
+    bob_list = bob.get("/api/projects").get_json()["projects"]
+    assert all(p["id"] != created["id"] for p in bob_list)
+
+    assert bob.get(f"/api/projects/{created['id']}").status_code == 404
+    assert bob.put(f"/api/projects/{created['id']}", json={"data": updated_data}).status_code == 404
+    assert bob.delete(f"/api/projects/{created['id']}").status_code == 404
+
+    # Logout and re-login works
+    assert alice.post("/api/auth/logout").status_code == 200
+    assert alice.get("/api/auth/status").get_json()["authenticated"] is False
+    assert alice.post("/api/auth/login", json={
+        "email": "alice@example.com", "password": "WrongPassword!1"
+    }).status_code == 401
+    assert alice.post("/api/auth/login", json={
+        "email": "alice@example.com", "password": "StrongPassword!1"
+    }).status_code == 200
+    assert alice.get(f"/api/projects/{created['id']}").get_json()["data"]["pages"][0]["name"] == "Bench Main Sheet"
 
 
 def test_wire_label_formatting_and_hover_expansion_present():

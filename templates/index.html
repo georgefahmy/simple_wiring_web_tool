@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
-    <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=14">
-    <link rel="stylesheet" href="/static/editor.css?v=14">
+    <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
+    <link rel="stylesheet" href="/static/editor.css?v=15">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -13,9 +13,14 @@
         <header class="cad-topbar">
             <div class="cad-topbar-left">
                 <div class="cad-brand">
-                    <img src="/static/logo.svg?v=14" alt="Simple Wiring logo" class="cad-brand-logo" width="26" height="26">
+                    <img src="/static/logo.svg?v=15" alt="Simple Wiring logo" class="cad-brand-logo" width="26" height="26">
                     <span class="cad-brand-name">Simple Wiring</span>
                 </div>
+                <button type="button" id="projectsBtn" class="cad-btn cad-project-btn" title="Open or manage saved wiring projects">
+                    <span>📁</span>
+                    <span id="activeProjectName">Sample Wiring Schematic</span>
+                    <span class="cad-caret">▾</span>
+                </button>
                 <span id="saveStatusPill" class="cad-pill cad-pill-ok">Saved</span>
             </div>
 
@@ -149,10 +154,6 @@
                 <!-- Floating Pin / Wire HUD -->
                 <div id="hoverHud" class="cad-hover-hud" hidden></div>
                 <div id="connContextMenu" class="cad-context-menu" role="menu" hidden></div>
-                <div id="readOnlyBanner" class="cad-readonly-banner" hidden>
-                    <span>🔒 Read-Only View — Sign in to edit &amp; save changes</span>
-                    <button type="button" id="bannerSignInBtn" class="cad-btn cad-btn-sm cad-btn-primary">Sign In</button>
-                </div>
             </main>
 
             <!-- RIGHT INSPECTOR -->
@@ -173,26 +174,83 @@
         </footer>
     </div>
 
-    <!-- SIGN-IN MODAL -->
+    <!-- AUTH MODAL (SIGN IN / CREATE ACCOUNT) -->
     <div id="authModal" class="cad-modal-backdrop" hidden>
-        <div class="cad-modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
             <div class="cad-modal-header">
-                <h2 id="authModalTitle">Sign In to Edit Schematics</h2>
+                <h2 id="authModalTitle">Account Access</h2>
                 <button type="button" id="closeAuthModalBtn" class="cad-btn cad-btn-sm">✕</button>
             </div>
+            <div class="cad-auth-tabs" role="tablist">
+                <button type="button" id="authTabLogin" class="cad-auth-tab active" role="tab" aria-selected="true">Sign In</button>
+                <button type="button" id="authTabRegister" class="cad-auth-tab" role="tab" aria-selected="false">Create Account</button>
+            </div>
+
             <form id="authLoginForm" class="cad-modal-body">
-                <label class="cad-field-label">Username
-                    <input id="authUsername" type="text" class="cad-input" value="admin" required autocomplete="username">
+                <label class="cad-field-label">Email
+                    <input id="authLoginEmail" type="email" class="cad-input" placeholder="you@example.com" required autocomplete="email">
                 </label>
                 <label class="cad-field-label">Password
-                    <input id="authPassword" type="password" class="cad-input" required autocomplete="current-password">
+                    <input id="authLoginPassword" type="password" class="cad-input" required autocomplete="current-password">
                 </label>
-                <div id="authErrorMsg" class="cad-error-msg" hidden></div>
+                <label class="cad-check-label">
+                    <input type="checkbox" id="authLoginRemember" checked>
+                    <span>Keep me signed in for 30 days</span>
+                </label>
+                <div id="authLoginError" class="cad-error-msg" hidden></div>
                 <div class="cad-modal-actions">
-                    <button type="button" id="cancelAuthBtn" class="cad-btn">Cancel</button>
+                    <button type="button" class="cad-btn auth-cancel-btn">Cancel</button>
                     <button type="submit" class="cad-btn cad-btn-primary">Sign In</button>
                 </div>
             </form>
+
+            <form id="authRegisterForm" class="cad-modal-body" hidden>
+                <label class="cad-field-label">Display Name (Optional)
+                    <input id="authRegName" type="text" class="cad-input" placeholder="e.g., Alex Morgan" maxlength="80" autocomplete="name">
+                </label>
+                <label class="cad-field-label">Email
+                    <input id="authRegEmail" type="email" class="cad-input" placeholder="you@example.com" required autocomplete="email">
+                </label>
+                <label class="cad-field-label">Password
+                    <input id="authRegPassword" type="password" class="cad-input" required autocomplete="new-password">
+                    <span class="cad-pw-hint">Min 8 chars with uppercase, lowercase, number, and symbol (!@#$...).</span>
+                </label>
+                <label class="cad-field-label">Confirm Password
+                    <input id="authRegConfirm" type="password" class="cad-input" required autocomplete="new-password">
+                </label>
+                <label class="cad-check-label">
+                    <input type="checkbox" id="authRegTerms">
+                    <span>I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span>
+                </label>
+                <div id="authRegError" class="cad-error-msg" hidden></div>
+                <div class="cad-modal-actions">
+                    <button type="button" class="cad-btn auth-cancel-btn">Cancel</button>
+                    <button type="submit" class="cad-btn cad-btn-primary">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MY PROJECTS MODAL -->
+    <div id="projectsModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="projectsModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="projectsModalTitle">My Wiring Projects</h2>
+                <button type="button" id="closeProjectsModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <div class="cad-modal-body">
+                <div class="cad-account-bar">
+                    <span id="accountSummaryEmail" class="cad-account-email"></span>
+                    <button type="button" id="projectsSignOutBtn" class="cad-btn cad-btn-sm">Sign Out</button>
+                </div>
+                <div class="cad-project-create-row">
+                    <input id="newProjectNameInput" type="text" class="cad-input cad-input-sm" placeholder="New project name..." maxlength="100">
+                    <button type="button" id="createBlankProjectBtn" class="cad-btn cad-btn-sm cad-btn-primary">+ Blank</button>
+                    <button type="button" id="createStarterProjectBtn" class="cad-btn cad-btn-sm">+ Sample</button>
+                </div>
+                <div id="projectsErrorMsg" class="cad-error-msg" hidden></div>
+                <div id="projectsList" class="cad-projects-list"></div>
+            </div>
         </div>
     </div>
 
@@ -258,6 +316,6 @@
         </div>
     </div>
 
-    <script src="/static/editor.js?v=14"></script>
+    <script src="/static/editor.js?v=15"></script>
 </body>
 </html>
