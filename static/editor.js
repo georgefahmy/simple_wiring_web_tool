@@ -1205,7 +1205,7 @@
     // =========================================================================
     // RENDERING
     // =========================================================================
-    function renderAll() {
+    function renderAll(options = {}) {
         const page = activePage();
         if (!page) return;
         state.hoveredWireId = null;
@@ -1218,7 +1218,9 @@
         renderOverlayLayer(page);
         renderPageTabs();
         renderFooterStats(page);
-        renderInspector();
+        if (!options.skipInspector) {
+            renderInspector();
+        }
         updateToolbarButtons(page);
         updateConnectorTargetHint();
     }
@@ -2272,6 +2274,7 @@
         const list = document.getElementById("libConnPinsList");
         const countInput = document.getElementById("libConnPinCountInput");
         if (!list) return;
+        const prevScroll = list.scrollTop;
         const pins = state.libraryModalState.pins || [];
         if (countInput) countInput.value = String(pins.length);
 
@@ -2314,6 +2317,7 @@
                 ])
             )
         );
+        list.scrollTop = prevScroll;
     }
 
     function openConnectorLibraryModal({ editingPreset = null, fromConnector = null, fromBox = null } = {}) {
@@ -2511,6 +2515,27 @@
         const page = activePage();
         if (!body || !page) return;
         const disabled = !canEdit();
+        const selectionKey = state.selection
+            ? `${state.selection.type}:${state.selection.id}`
+            : `sheet:${page.id}`;
+        const sameSelection = body.dataset.selectionKey === selectionKey;
+        const inspectorAside = document.getElementById("rightInspector");
+        const prevAsideScroll = sameSelection && inspectorAside ? inspectorAside.scrollTop : 0;
+        const prevPinList = sameSelection ? body.querySelector(".cad-pin-editor-list") : null;
+        const prevPinListConnId = prevPinList ? prevPinList.dataset.pinListConnId : null;
+        const prevPinListScroll = prevPinList ? prevPinList.scrollTop : 0;
+        const restoreInspectorScroll = () => {
+            body.dataset.selectionKey = selectionKey;
+            if (sameSelection && inspectorAside) {
+                inspectorAside.scrollTop = prevAsideScroll;
+            }
+            if (sameSelection && prevPinListConnId) {
+                const nextPinList = body.querySelector(".cad-pin-editor-list");
+                if (nextPinList && nextPinList.dataset.pinListConnId === prevPinListConnId) {
+                    nextPinList.scrollTop = prevPinListScroll;
+                }
+            }
+        };
 
         if (!state.selection) {
             const svNetConns = [];
@@ -2596,6 +2621,7 @@
                 ]),
             ];
             body.replaceChildren(...sheetCards.filter(Boolean));
+            restoreInspectorScroll();
             return;
         }
 
@@ -2647,7 +2673,7 @@
                             onChange: (e) => {
                                 pushUndo();
                                 conn.label = e.target.value;
-                                renderAll();
+                                renderAll({ skipInspector: true });
                             },
                         }),
                         domEl("select", {
@@ -2800,7 +2826,7 @@
                         buildEdgeOrderButtons(box, conn, disabled, null, false),
                     ]),
                     isExp
-                        ? domEl("div", { className: "cad-pin-editor-list" }, [
+                        ? domEl("div", { className: "cad-pin-editor-list", "data-pin-list-conn-id": conn.id }, [
                               ...conn.pins.map((p) =>
                                   domEl("div", { className: "cad-pin-edit-row" }, [
                                       domEl("span", { className: "cad-pin-num-tag", textContent: p.number }),
@@ -2814,7 +2840,7 @@
                                           onChange: (e) => {
                                               pushUndo();
                                               p.label = e.target.value;
-                                              renderAll();
+                                              renderAll({ skipInspector: true });
                                           },
                                       }),
                                       domEl("input", {
@@ -2826,6 +2852,7 @@
                                           onChange: (e) => {
                                               pushUndo();
                                               p.awg = e.target.value;
+                                              renderAll({ skipInspector: true });
                                           },
                                       }),
                                   ])
@@ -2857,7 +2884,7 @@
                             onChange: (e) => {
                                 pushUndo();
                                 box.label = e.target.value;
-                                renderAll();
+                                renderAll({ skipInspector: true });
                             },
                         }),
                     ]),
@@ -2871,7 +2898,7 @@
                             onChange: (e) => {
                                 pushUndo();
                                 box.subtitle = e.target.value;
-                                renderAll();
+                                renderAll({ skipInspector: true });
                             },
                         }),
                     ]),
@@ -2886,7 +2913,8 @@
                                 onChange: (e) => {
                                     pushUndo();
                                     box.width = Math.max(90, parseInt(e.target.value, 10) || box.width);
-                                    renderAll();
+                                    e.target.value = String(box.width);
+                                    renderAll({ skipInspector: true });
                                 },
                             }),
                         ]),
@@ -2900,7 +2928,8 @@
                                 onChange: (e) => {
                                     pushUndo();
                                     box.height = Math.max(60, parseInt(e.target.value, 10) || box.height);
-                                    renderAll();
+                                    e.target.value = String(box.height);
+                                    renderAll({ skipInspector: true });
                                 },
                             }),
                         ]),
@@ -2955,6 +2984,7 @@
                 addConnSelect,
                 ...connCards
             );
+            restoreInspectorScroll();
             return;
         }
 
@@ -3107,7 +3137,7 @@
                             onChange: (e) => {
                                 pushUndo();
                                 wire.customLabel = e.target.value;
-                                renderAll();
+                                renderAll({ skipInspector: true });
                             },
                         }),
                     ]),
@@ -3120,6 +3150,7 @@
                     onClick: () => deleteSelection(),
                 })
             );
+            restoreInspectorScroll();
             return;
         }
 
@@ -3139,7 +3170,7 @@
                             onChange: (e) => {
                                 pushUndo();
                                 term.label = e.target.value;
-                                renderAll();
+                                renderAll({ skipInspector: true });
                             },
                         }),
                     ]),
@@ -3166,6 +3197,7 @@
                     }),
                 ])
             );
+            restoreInspectorScroll();
         } else if (state.selection.type === "note") {
             const note = (page.notes || []).find((n) => n.id === state.selection.id);
             if (!note) return;
