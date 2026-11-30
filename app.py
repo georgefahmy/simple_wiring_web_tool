@@ -31,12 +31,13 @@ from starter_project import build_starter_project
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
-APP_VERSION = "1.0"
+APP_VERSION = "1.1.0"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
 VALID_CONNECTOR_LAYOUTS = {"single", "dual-dsub", "circular"}
 VALID_CONNECTOR_GENDERS = {"", "male", "female"}
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _RATE_LOCK = threading.Lock()
@@ -84,6 +85,7 @@ def _build_blank_project(name: str = "Untitled Wiring Project") -> Dict[str, Any
                 "mode": "detailed",
                 "showAllWireLabels": True,
                 "showAllPinLabels": True,
+                "autoDeconflictWires": True,
                 "defaultRouting": "orthogonal",
                 "boxes": [],
                 "terminations": [],
@@ -136,6 +138,14 @@ def _validate_connector_preset_payload(payload: Any) -> Tuple[Optional[Dict[str,
         if not isinstance(p, dict):
             return None, "Each pin entry must be an object."
         num = str(p.get("number") or idx).strip()[:12] or str(idx)
+        raw_color = str(p.get("color") or "").strip()
+        if raw_color and not _HEX_COLOR_RE.match(raw_color):
+            return None, "Invalid pin color. Expected '#RRGGBB' hex color."
+        raw_stripe = str(p.get("stripeColor") or "").strip()
+        if raw_stripe and not _HEX_COLOR_RE.match(raw_stripe):
+            return None, "Invalid pin stripe color. Expected '#RRGGBB' hex color."
+        color = raw_color.lower()
+        stripe_color = raw_stripe.lower() if color else ""
         pins.append(
             {
                 "number": num,
@@ -143,6 +153,8 @@ def _validate_connector_preset_payload(payload: Any) -> Tuple[Optional[Dict[str,
                 "awg": str(p.get("awg") or "").strip()[:16],
                 "breaker": str(p.get("breaker") or "").strip()[:24],
                 "notes": str(p.get("notes") or "").strip()[:400],
+                "color": color,
+                "stripeColor": stripe_color,
             }
         )
 

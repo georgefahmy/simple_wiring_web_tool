@@ -902,6 +902,16 @@ body.dark-mode .cad-wire-label-bg {
     background: var(--surface-alt);
 }
 
+.cad-ctx-item.primary {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.cad-ctx-item.primary:hover:not(:disabled) {
+    background: rgba(2, 132, 199, 0.12);
+    color: var(--accent);
+}
+
 .cad-ctx-item.danger {
     color: #dc2626;
 }
@@ -958,9 +968,66 @@ body.dark-mode .cad-wire-label-bg {
 
 .cad-pin-edit-row {
     display: grid;
-    grid-template-columns: 32px 1fr 56px;
+    grid-template-columns: 28px 24px 1fr 48px;
     gap: 0.28rem;
     align-items: center;
+}
+
+.cad-pin-color-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border);
+    padding: 0;
+    cursor: pointer;
+    justify-self: center;
+    flex-shrink: 0;
+    transition: border-color 0.12s, transform 0.1s;
+}
+
+.cad-pin-color-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    transform: scale(1.06);
+}
+
+.cad-pin-color-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.cad-pin-color-btn.cad-pin-color-default {
+    background: linear-gradient(135deg, transparent 43%, #94a3b8 45%, #94a3b8 55%, transparent 57%), var(--surface);
+}
+
+.cad-pin-color-popover {
+    position: fixed;
+    z-index: 300;
+    width: 236px;
+    padding: 0.55rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32);
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.cad-pin-color-popover[hidden] {
+    display: none !important;
+}
+
+.cad-pin-color-pop-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.cad-pin-color-ring {
+    pointer-events: none;
 }
 
 .cad-pin-num-tag {
@@ -1372,7 +1439,7 @@ body.dark-mode .cad-wire-label-bg {
 .cad-lib-pin-header,
 .cad-lib-pin-row {
     display: grid;
-    grid-template-columns: 28px 1.5fr 56px 64px 1.2fr;
+    grid-template-columns: 28px 36px 1.45fr 54px 62px 1.15fr;
     gap: 0.3rem;
     align-items: center;
 }

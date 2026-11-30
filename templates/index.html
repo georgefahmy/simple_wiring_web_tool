@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=20">
+    <link rel="stylesheet" href="/static/editor.css?v=22">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -37,6 +37,7 @@
                 <button type="button" id="togglePinLabelsBtn" class="cad-btn active" title="Toggle inline pin labels">📍 Pin Labels</button>
                 <button type="button" id="toggleGridSnapBtn" class="cad-btn active" title="Toggle 10px grid snapping">⊞ Snap</button>
                 <button type="button" id="toggleRouteModeBtn" class="cad-btn" title="Default wire routing style">🧭 Orthogonal</button>
+                <button type="button" id="deconflictNowBtn" class="cad-btn" title="Auto-deconflict all overlapping wires on this sheet">✨ Deconflict</button>
             </div>
 
             <div class="cad-search-wrap">
@@ -376,6 +377,7 @@
 
                 <div class="cad-lib-pin-header">
                     <span>#</span>
+                    <span>Color</span>
                     <span>Pin Label</span>
                     <span>AWG</span>
                     <span>Breaker</span>
@@ -417,6 +419,8 @@
         </div>
     </div>
 
-    <script src="/static/editor.js?v=22"></script>
+    <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
+
+    <script src="/static/editor.js?v=28"></script>
 </body>
 </html>

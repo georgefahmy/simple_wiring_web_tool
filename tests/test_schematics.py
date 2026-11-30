@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "1.0"
+    assert mod.APP_VERSION == "1.1.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -84,7 +84,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v1.0" in r_root.data
+    assert b"v1.1.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -92,11 +92,11 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v1.0" in r_terms.data
+    assert b"v1.1.0" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v1.0" in r_privacy.data
+    assert b"v1.1.0" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -106,7 +106,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "1.0"
+    assert r_health.get_json()["version"] == "1.1.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -222,10 +222,14 @@ def test_wire_label_formatting_and_hover_expansion_present():
     assert " ↔ " in js
     assert "computeCompactWireLabel" in js
     assert "resolveEffectiveSide" in js
-    assert "cad-wire-label-expanded" in js
+    assert "expandedWireLabel" not in js
+    assert "cad-wire-label-expanded" not in js
+    assert "hoverHud" in js
+    assert "setHoveredWire" in js
     assert "cad-seg-handle" in js
     assert "midCoord" in js
-    assert ".cad-wire-label-expanded" in css
+    assert ".cad-hover-hud" in css
+    assert ".cad-pin-color-popover" in css
     assert ".cad-seg-handle" in css
     for symbol in (
         "copyConnectorPins",
@@ -242,6 +246,16 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "buildConnectorGenderButtons",
         "formatConnectorDisplayLabel",
         "cad-conn-female",
+        "isConnectorHorizontal",
+        "buildConnectorOrientationButtons",
+        "openPinColorPopover",
+        "resolveWireStyleFromStartEp",
+        "wireAutoLaneCoord",
+        "deconflictAllWiresOnPage",
+        "resolveGeometricWireOverlaps",
+        "autoConnectConnectors",
+        "computeMatchingPinPairs",
+        "startAutoConnectMode",
     ):
         assert symbol in js
     assert "cad-conn-female" in css
@@ -344,17 +358,19 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     assert alice.post("/api/connectors", json={"name": "", "layout": "single", "pins": [{"number": "1"}]}).status_code == 400
     assert alice.post("/api/connectors", json={"name": "Bad Layout", "layout": "hex", "pins": [{"number": "1"}]}).status_code == 400
     assert alice.post("/api/connectors", json={"name": "Bad Gender", "layout": "single", "gender": "invalid", "pins": [{"number": "1"}]}).status_code == 400
+    assert alice.post("/api/connectors", json={"name": "Bad Color", "layout": "single", "pins": [{"number": "1", "color": "red"}]}).status_code == 400
+    assert alice.post("/api/connectors", json={"name": "Bad Stripe", "layout": "single", "pins": [{"number": "1", "color": "#2563eb", "stripeColor": "#12345"}]}).status_code == 400
     assert alice.post("/api/connectors", json={"name": "No Pins", "layout": "single", "pins": []}).status_code == 400
     assert alice.post("/api/connectors", json={
         "name": "Too Many", "layout": "single", "pins": [{"number": str(i)} for i in range(1, 82)]
     }).status_code == 400
 
-    # Alice saves a custom connector with pin definitions
+    # Alice saves a custom connector with pin definitions & colors
     svnet_pins = [
-        {"number": "1", "label": "Data 1A", "awg": "22", "breaker": "", "notes": "Green"},
-        {"number": "2", "label": "Data 1B", "awg": "22", "breaker": "", "notes": "Blue"},
-        {"number": "3", "label": "GND", "awg": "20", "breaker": "", "notes": "Black"},
-        {"number": "4", "label": "+12V", "awg": "20", "breaker": "5A", "notes": "Red"},
+        {"number": "1", "label": "Data 1A", "awg": "22", "breaker": "", "notes": "Green", "color": "#16A34A", "stripeColor": ""},
+        {"number": "2", "label": "Data 1B", "awg": "22", "breaker": "", "notes": "Blue", "color": "#2563EB", "stripeColor": "#EAB308"},
+        {"number": "3", "label": "GND", "awg": "20", "breaker": "", "notes": "Black", "color": "", "stripeColor": "#EF4444"},
+        {"number": "4", "label": "+12V", "awg": "20", "breaker": "5A", "notes": "Red", "color": "#EF4444"},
     ]
     r_create = alice.post("/api/connectors", json={
         "name": "SV-NET Bus 4p",
@@ -373,6 +389,14 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     assert created["pinCount"] == 4
     assert created["isCustom"] is True
     assert created["pins"][0]["label"] == "Data 1A"
+    assert created["pins"][0]["color"] == "#16a34a"
+    assert created["pins"][0]["stripeColor"] == ""
+    assert created["pins"][1]["color"] == "#2563eb"
+    assert created["pins"][1]["stripeColor"] == "#eab308"
+    assert created["pins"][2]["color"] == ""
+    assert created["pins"][2]["stripeColor"] == ""
+    assert created["pins"][3]["color"] == "#ef4444"
+    assert created["pins"][3]["stripeColor"] == ""
     assert created["pins"][3]["breaker"] == "5A"
 
     # Appears in Alice's /api/connectors and /api/catalog
@@ -384,7 +408,7 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     assert alice_cat["userConnectors"][0]["id"] == preset_id
 
     # Alice updates the saved connector
-    updated_pins = list(svnet_pins) + [{"number": "5", "label": "Shield", "awg": "22", "breaker": "", "notes": "Drain"}]
+    updated_pins = list(svnet_pins) + [{"number": "5", "label": "Shield", "awg": "22", "breaker": "", "notes": "Drain", "color": "#94A3B8"}]
     r_upd = alice.put(f"/api/connectors/{preset_id}", json={
         "name": "SV-NET Bus 5p",
         "shortName": "SV-Net5",
@@ -400,6 +424,7 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     assert upd["layout"] == "dual-dsub"
     assert upd["gender"] == "female"
     assert upd["pins"][4]["label"] == "Shield"
+    assert upd["pins"][4]["color"] == "#94a3b8"
 
     # Bob cannot see or mutate Alice's saved connector
     assert bob.get("/api/connectors").get_json()["connectors"] == []

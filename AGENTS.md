@@ -1,10 +1,17 @@
 # Project Workflow Rules (`simple_wiring_web_tool`)
 
-Any code, template, or static asset change in this repository must follow this four-stage workflow in order.
+Any code, template, or static asset change in this repository must follow this four-stage workflow and semantic versioning convention in order.
+
+## Semantic Versioning (`MAJOR.MINOR.PATCH`)
+
+- **Patch (`x.x.+1`)**: bug fixes, visual polish, or non-breaking tweaks.
+- **Minor (`x.+1.0`)**: new backwards-compatible features or enhancements.
+- **Major (`+1.0.0`)**: breaking changes or major architectural/milestone releases.
+- Bump `APP_VERSION` in `app.py` and the matching version assertions in `tests/test_schematics.py` before deploying each release (keep the project file JSON schema integer `"version": 1` unchanged unless the JSON schema itself changes).
 
 ## Stage 1 — Test & Local Laptop Server First (Mandatory Gate)
 
-1. Run the automated checks locally before serving or deploying:
+1. Bump `APP_VERSION` per the Semantic Versioning rules above when preparing a release, and run the automated checks locally before serving or deploying:
    - `/Library/Frameworks/Python.framework/Versions/3.12/bin/uv run --offline --with flask --with pytest pytest`
    - `node --check static/editor.js`
 2. Whenever `static/editor.js` or `static/editor.css` is modified, bump its `?v=...` cache-buster query string in `templates/index.html`, `templates/terms.html`, and `templates/privacy.html`.
