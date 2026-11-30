@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=22">
+    <link rel="stylesheet" href="/static/editor.css?v=24">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -372,6 +372,7 @@
                         <button type="button" id="libConnApplyPinCountBtn" class="cad-btn cad-btn-sm">Set Pins</button>
                         <button type="button" id="libConnAddPinBtn" class="cad-btn cad-btn-sm">+ Pin</button>
                         <button type="button" id="libConnRemovePinBtn" class="cad-btn cad-btn-sm">− Pin</button>
+                        <button type="button" id="libConnPasteCsvBtn" class="cad-btn cad-btn-sm" title="Paste a CSV list or Google Sheets column/range">📋 Paste CSV</button>
                     </div>
                 </div>
 
@@ -419,8 +420,47 @@
         </div>
     </div>
 
+    <!-- BULK PASTE PINS (CSV / GOOGLE SHEETS) MODAL -->
+    <div id="bulkPinPasteModal" class="cad-modal-backdrop cad-modal-top" hidden>
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="bulkPinPasteModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="bulkPinPasteModalTitle">Paste Pins from CSV / Sheet</h2>
+                <button type="button" id="closeBulkPinPasteModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <form id="bulkPinPasteForm" class="cad-modal-body">
+                <div id="bulkPinTargetSummary" class="cad-micro-note"></div>
+                <label class="cad-field-label">
+                    <span>Paste comma-separated values or a copied column/range from Google Sheets or Excel</span>
+                    <textarea id="bulkPinTextarea" rows="7" class="cad-textarea cad-bulk-textarea" placeholder="Examples:
+Power +12V, Ground, Data 1A, Data 1B
+
+Or paste directly from Google Sheets (one per row or columns):
++12V Main	20	Red
+Ground	20	Black
+TX1	22	White/Blue"></textarea>
+                </label>
+                <div class="cad-bulk-options-row">
+                    <label class="cad-row-inline" style="font-size:0.75rem; font-weight:600; color:var(--muted);">
+                        <span>Start at Pin #</span>
+                        <input id="bulkPinStartIndex" type="number" min="1" max="80" value="1" class="cad-input cad-input-sm" style="width:60px;">
+                    </label>
+                    <label class="cad-check-label">
+                        <input id="bulkPinExpandCheck" type="checkbox" checked>
+                        <span>Add extra pins if pasted list is longer</span>
+                    </label>
+                </div>
+                <div id="bulkPinPreview" class="cad-bulk-preview"></div>
+                <div id="bulkPinErrorMsg" class="cad-error-msg" hidden></div>
+                <div class="cad-modal-actions">
+                    <button type="button" id="cancelBulkPinBtn" class="cad-btn">Cancel</button>
+                    <button type="submit" id="applyBulkPinBtn" class="cad-btn cad-btn-primary">Apply Pins</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
 
-    <script src="/static/editor.js?v=28"></script>
+    <script src="/static/editor.js?v=32"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@
         copiedPinout: null,
         libraryModalState: { editingId: null, pins: [] },
         applyPinsSource: null,
+        bulkPinTarget: null,
         auth: { authRequired: true, authenticated: false, user: null },
         activeProjectId: null,
         projects: [],
@@ -43,6 +44,7 @@
         pinWireCounts: new Map(), // pinKey -> count
         wireStubSlots: new Map(), // wireId -> { slotA, slotB }
         wireAutoLaneCoord: new Map(), // wireId -> exact grid-aligned lane coordinate (px)
+        wireAutoRoutePts: new Map(), // wireId -> Array<{x,y}> optional auto-detour polyline
         wireDomMap: new Map(), // wireId -> { group, hit, base, stripe, halo, braid, labelGroup }
         boxDomMap: new Map(), // boxId -> SVGGElement
         pinBoxDomMap: new Map(), // boxId -> SVGGElement in pinsLayer
@@ -678,6 +680,106 @@
         return pinX < midX ? "left" : "right";
     }
 
+    function pairCrossingsIfFirstCloser(u, v, isSameSide) {
+        const eps = 0.5;
+        if (isSameSide) {
+            return (u.pMin + eps < v.pMin && v.pMin < u.pMax - eps ? 1 : 0) +
+                (u.pMin + eps < v.pMax && v.pMax < u.pMax - eps ? 1 : 0);
+        }
+        return (u.lo + eps < v.c1 && v.c1 < u.hi - eps ? 1 : 0) +
+            (v.lo + eps < u.c2 && u.c2 < v.hi - eps ? 1 : 0);
+    }
+
+    function sortBucketForMinCrossings(items, isSameSide) {
+        if (items.length <= 1) return;
+        if (isSameSide) {
+            items.sort(
+                (u, v) =>
+                    u.span - v.span ||
+                    v.pMin - u.pMin ||
+                    String(u.wire.id).localeCompare(String(v.wire.id))
+            );
+        } else {
+            const avgSlope = items.reduce((s, it) => s + it.slope, 0) / items.length;
+            items.sort((u, v) => {
+                const diff = avgSlope >= 0 ? (v.sortSum - u.sortSum) : (u.sortSum - v.sortSum);
+                return diff || String(u.wire.id).localeCompare(String(v.wire.id));
+            });
+        }
+        if (items.length > 80) return;
+
+        // Adjacent-swap pass (strict improvement only, preserving monotonic ties)
+        let improved = true;
+        for (let pass = 0; pass < items.length && improved; pass++) {
+            improved = false;
+            for (let i = 0; i < items.length - 1; i++) {
+                const keep = pairCrossingsIfFirstCloser(items[i], items[i + 1], isSameSide);
+                const flipped = pairCrossingsIfFirstCloser(items[i + 1], items[i], isSameSide);
+                if (flipped < keep) {
+                    const tmp = items[i];
+                    items[i] = items[i + 1];
+                    items[i + 1] = tmp;
+                    improved = true;
+                }
+            }
+        }
+
+        // Single-wire reinsertion refinement to escape swap local minima
+        const countAllCrossings = (arr) => {
+            let total = 0;
+            for (let i = 0; i < arr.length - 1; i++) {
+                for (let j = i + 1; j < arr.length; j++) {
+                    total += pairCrossingsIfFirstCloser(arr[i], arr[j], isSameSide);
+                }
+            }
+            return total;
+        };
+        let curTotal = countAllCrossings(items);
+        let moved = true;
+        for (let pass = 0; pass < 6 && moved && curTotal > 0; pass++) {
+            moved = false;
+            for (let i = 0; i < items.length; i++) {
+                const candItem = items[i];
+                let bestJ = i;
+                let bestScore = curTotal;
+                for (let j = 0; j < items.length; j++) {
+                    if (j === i) continue;
+                    const trial = items.slice();
+                    trial.splice(i, 1);
+                    trial.splice(j, 0, candItem);
+                    const score = countAllCrossings(trial);
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestJ = j;
+                    }
+                }
+                if (bestJ !== i) {
+                    items.splice(i, 1);
+                    items.splice(bestJ, 0, candItem);
+                    curTotal = bestScore;
+                    moved = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    function clusterLinearEntries(entries, keyFn, gapThreshold = 48) {
+        if (!entries || entries.length === 0) return [];
+        const sorted = entries.slice().sort((u, v) => keyFn(u) - keyFn(v));
+        const clusters = [[sorted[0]]];
+        for (let i = 1; i < sorted.length; i++) {
+            const prev = sorted[i - 1];
+            const cur = sorted[i];
+            if (keyFn(cur) - keyFn(prev) > gapThreshold) {
+                clusters.push([cur]);
+            } else {
+                clusters[clusters.length - 1].push(cur);
+            }
+        }
+        return clusters;
+    }
+
     function recomputePagePinIndex(page) {
         state.pinPositions.clear();
         state.pinWireCounts.clear();
@@ -700,12 +802,45 @@
             state.wireStubSlots.set(w.id, { slotA, slotB });
         }
 
+        const connObstacles = [];
+        const CONN_PAD = 8;
+        const LABEL_PAD = 14;
         for (const box of page.boxes || []) {
             ensureBoxFitsConnectors(box);
             const connLayouts = computeBoxConnectorsLayout(box);
             for (const conn of box.connectors || []) {
                 const layout = connLayouts.get(conn.id);
                 if (!layout) continue;
+                const connKey = `${box.id}::${conn.id}`;
+                const connSide = conn.side || "bottom";
+                const connRect = {
+                    key: connKey,
+                    x1: layout.cx,
+                    y1: layout.cy,
+                    x2: layout.cx + layout.cw,
+                    y2: layout.cy + layout.ch,
+                    side: connSide,
+                    boxId: box.id,
+                    connId: conn.id,
+                };
+                connObstacles.push({
+                    key: connKey,
+                    boxId: box.id,
+                    connId: conn.id,
+                    side: connSide,
+                    rawX1: layout.cx,
+                    rawY1: layout.cy,
+                    rawX2: layout.cx + layout.cw,
+                    rawY2: layout.cy + layout.ch,
+                    x1: layout.cx - CONN_PAD,
+                    y1: layout.cy - (connSide === "top" ? CONN_PAD : LABEL_PAD),
+                    x2: layout.cx + layout.cw + CONN_PAD,
+                    y2: layout.cy + layout.ch + (connSide === "top" ? LABEL_PAD : CONN_PAD),
+                    boxX1: box.x - 8,
+                    boxY1: box.y - 8,
+                    boxX2: box.x + box.width + 8,
+                    boxY2: box.y + box.height + 8,
+                });
                 for (const item of layout.pinCoords) {
                     state.pinPositions.set(pinKey(box.id, conn.id, item.pin.id), {
                         x: item.x,
@@ -713,6 +848,7 @@
                         side: resolvePinExitSide(box, conn, layout, item.x, item.y),
                         box,
                         conn,
+                        connRect,
                         pin: item.pin,
                     });
                 }
@@ -720,17 +856,19 @@
         }
 
         // Group parallel orthogonal wires into stable, crossing-minimizing, grid-aligned lanes.
-        // Manually routed wires stay counted in their corridor buckets so dragging one wire never shifts others.
+        // Manually routed wires stay counted in clusters so dragging one wire never shifts others.
         state.wireAutoLaneCoord.clear();
+        state.wireAutoRoutePts.clear();
         if (page.autoDeconflictWires !== false) {
-            const buckets = new Map();
+            const sameSideGroups = { top: [], bottom: [], left: [], right: [] };
+            const facingGroups = { H: [], V: [] };
             for (const w of page.wires || []) {
                 if ((w.routing || page.defaultRouting) === "bezier") continue;
                 const a = resolveEndpointGeom(page, w.from);
                 const b = resolveEndpointGeom(page, w.to);
                 if (!a || !b) continue;
-                const sA = resolveEffectiveSide(a, b);
-                const sB = resolveEffectiveSide(b, a);
+                const sA = resolveEffectiveSide(a, b, false);
+                const sB = resolveEffectiveSide(b, a, false);
                 const horizA = sA === "left" || sA === "right";
                 const horizB = sB === "left" || sB === "right";
                 if (horizA !== horizB) continue;
@@ -739,60 +877,77 @@
                     (typeof w.midCoord === "number" && Number.isFinite(w.midCoord))
                 );
                 const sameSide = sA === sB;
-                if (sameSide) {
-                    const anchorCoord = horizA
-                        ? (sA === "right" ? Math.max(a.x, b.x) : Math.min(a.x, b.x))
-                        : (sA === "bottom" ? Math.max(a.y, b.y) : Math.min(a.y, b.y));
-                    const bKey = `U:${sA}:${Math.round(anchorCoord / 80)}`;
-                    const span = horizA ? Math.abs(a.y - b.y) : Math.abs(a.x - b.x);
-                    if (!buckets.has(bKey)) buckets.set(bKey, []);
-                    buckets.get(bKey).push({ wire: w, isManual, a, b, sA, sB, horizA, sameSide: true, span, anchorCoord });
-                } else {
+                if (sameSide && sameSideGroups[sA]) {
+                    let anchorCoord;
+                    if (sA === "right") {
+                        anchorCoord = Math.max(a.connRect ? a.connRect.x2 : a.x, b.connRect ? b.connRect.x2 : b.x);
+                    } else if (sA === "left") {
+                        anchorCoord = Math.min(a.connRect ? a.connRect.x1 : a.x, b.connRect ? b.connRect.x1 : b.x);
+                    } else if (sA === "bottom") {
+                        anchorCoord = Math.max(a.connRect ? a.connRect.y2 : a.y, b.connRect ? b.connRect.y2 : b.y);
+                    } else {
+                        anchorCoord = Math.min(a.connRect ? a.connRect.y1 : a.y, b.connRect ? b.connRect.y1 : b.y);
+                    }
+                    const posA = horizA ? a.y : a.x;
+                    const posB = horizA ? b.y : b.x;
+                    const pMin = Math.min(posA, posB);
+                    const pMax = Math.max(posA, posB);
+                    const span = pMax - pMin;
+                    sameSideGroups[sA].push({
+                        wire: w, isManual, a, b, sA, sB, horizA, sameSide: true,
+                        span, anchorCoord, pMin, pMax,
+                    });
+                } else if (!sameSide) {
                     const corridor = horizA ? (a.x + b.x) / 2 : (a.y + b.y) / 2;
-                    const bKey = `${horizA ? "H" : "V"}:${Math.round(corridor / 60)}`;
                     const swap = horizA ? (a.x > b.x) : (a.y > b.y);
                     const first = swap ? b : a;
                     const second = swap ? a : b;
-                    const slope = horizA ? (second.y - first.y) : (second.x - first.x);
-                    const sortSum = horizA ? (first.y + second.y) : (first.x + second.x);
-                    if (!buckets.has(bKey)) buckets.set(bKey, []);
-                    buckets.get(bKey).push({ wire: w, isManual, a, b, sA, sB, horizA, sameSide: false, corridor, slope, sortSum });
+                    const c1 = horizA ? first.y : first.x;
+                    const c2 = horizA ? second.y : second.x;
+                    const slope = c2 - c1;
+                    const sortSum = c1 + c2;
+                    facingGroups[horizA ? "H" : "V"].push({
+                        wire: w, isManual, a, b, sA, sB, horizA, sameSide: false,
+                        corridor, slope, sortSum, c1, c2, lo: Math.min(c1, c2), hi: Math.max(c1, c2),
+                    });
                 }
             }
-            for (const items of buckets.values()) {
-                if (items.length <= 1) {
-                    const only = items[0];
-                    if (only && only.sameSide && !only.isManual) {
-                        const out = (only.sA === "bottom" || only.sA === "right")
-                            ? Math.ceil((only.anchorCoord + 20) / GRID_SIZE) * GRID_SIZE
-                            : Math.floor((only.anchorCoord - 20) / GRID_SIZE) * GRID_SIZE;
-                        state.wireAutoLaneCoord.set(only.wire.id, out);
+
+            for (const entries of Object.values(sameSideGroups)) {
+                for (const items of clusterLinearEntries(entries, (it) => it.anchorCoord, 48)) {
+                    if (items.length <= 1) {
+                        const only = items[0];
+                        if (only && !only.isManual) {
+                            const out = (only.sA === "bottom" || only.sA === "right")
+                                ? Math.ceil((only.anchorCoord + 14) / GRID_SIZE) * GRID_SIZE
+                                : Math.floor((only.anchorCoord - 14) / GRID_SIZE) * GRID_SIZE;
+                            state.wireAutoLaneCoord.set(only.wire.id, out);
+                        }
+                        continue;
                     }
-                    continue;
-                }
-                if (items[0].sameSide) {
-                    items.sort((u, v) => u.span - v.span || String(u.wire.id).localeCompare(String(v.wire.id)));
+                    sortBucketForMinCrossings(items, true);
                     const sA = items[0].sA;
                     const outwardPos = sA === "bottom" || sA === "right";
                     const extremeAnchor = outwardPos
                         ? Math.max(...items.map((it) => it.anchorCoord))
                         : Math.min(...items.map((it) => it.anchorCoord));
                     const outBase = outwardPos
-                        ? Math.ceil((extremeAnchor + 20) / GRID_SIZE) * GRID_SIZE
-                        : Math.floor((extremeAnchor - 20) / GRID_SIZE) * GRID_SIZE;
+                        ? Math.ceil((extremeAnchor + 14) / GRID_SIZE) * GRID_SIZE
+                        : Math.floor((extremeAnchor - 14) / GRID_SIZE) * GRID_SIZE;
                     const dir = outwardPos ? 1 : -1;
                     items.forEach((entry, idx) => {
                         if (!entry.isManual) {
                             state.wireAutoLaneCoord.set(entry.wire.id, outBase + dir * idx * GRID_SIZE);
                         }
                     });
-                } else {
-                    const avgSlope = items.reduce((s, it) => s + it.slope, 0) / items.length;
+                }
+            }
+
+            for (const entries of Object.values(facingGroups)) {
+                for (const items of clusterLinearEntries(entries, (it) => it.corridor, 48)) {
+                    if (items.length <= 1) continue;
+                    sortBucketForMinCrossings(items, false);
                     const avgMid = items.reduce((s, it) => s + it.corridor, 0) / items.length;
-                    items.sort((u, v) => {
-                        const diff = avgSlope >= 0 ? (v.sortSum - u.sortSum) : (u.sortSum - v.sortSum);
-                        return diff || String(u.wire.id).localeCompare(String(v.wire.id));
-                    });
                     const baseCoord = Math.round(avgMid / GRID_SIZE) * GRID_SIZE;
                     const centerIdx = Math.floor((items.length - 1) / 2);
                     items.forEach((entry, idx) => {
@@ -802,7 +957,7 @@
                     });
                 }
             }
-            resolveGeometricWireOverlaps(page);
+            resolveGeometricWireOverlaps(page, connObstacles);
         }
     }
 
@@ -841,7 +996,321 @@
         );
     }
 
-    function resolveGeometricWireOverlaps(page) {
+    function findHitConnectorObstacles(axis, coord, minSpan, maxSpan, connObstacles, excludeKeys = null) {
+        const hits = [];
+        if (!connObstacles || connObstacles.length === 0) return hits;
+        for (const ob of connObstacles) {
+            if (excludeKeys && excludeKeys.has(ob.key)) continue;
+            if (axis === "H") {
+                if (coord > ob.y1 && coord < ob.y2 && maxSpan > ob.x1 && minSpan < ob.x2) {
+                    hits.push(ob);
+                }
+            } else {
+                if (coord > ob.x1 && coord < ob.x2 && maxSpan > ob.y1 && minSpan < ob.y2) {
+                    hits.push(ob);
+                }
+            }
+        }
+        return hits;
+    }
+
+    function segmentHitsConnectorObstacle(axis, coord, minSpan, maxSpan, connObstacles, excludeKeys = null) {
+        return findHitConnectorObstacles(axis, coord, minSpan, maxSpan, connObstacles, excludeKeys).length > 0;
+    }
+
+    function isSegmentOutwardFromEp(pFrom, pTo, ep) {
+        if (!ep || !ep.side || !pFrom || !pTo) return false;
+        const dx = pTo.x - pFrom.x;
+        const dy = pTo.y - pFrom.y;
+        if (ep.side === "bottom") return Math.abs(dx) <= 1 && dy >= -0.5;
+        if (ep.side === "top") return Math.abs(dx) <= 1 && dy <= 0.5;
+        if (ep.side === "right") return Math.abs(dy) <= 1 && dx >= -0.5;
+        if (ep.side === "left") return Math.abs(dy) <= 1 && dx <= 0.5;
+        return false;
+    }
+
+    function pickBestDetourCoord(axis, coord, minSpan, maxSpan, obsMin, obsMax, boxMin, boxMax, connObstacles, occPerp, excludeKeys) {
+        const startHi = Math.ceil((obsMax + 4) / GRID_SIZE) * GRID_SIZE;
+        const startLo = Math.floor((obsMin - 4) / GRID_SIZE) * GRID_SIZE;
+        let bestCand = null;
+        let bestScore = Infinity;
+        for (let step = 0; step < 40; step++) {
+            for (const cand of [startHi + step * GRID_SIZE, startLo - step * GRID_SIZE]) {
+                if (segmentHitsConnectorObstacle(axis, cand, minSpan, maxSpan, connObstacles, excludeKeys)) continue;
+                if (hasSegmentOverlap(occPerp, cand, minSpan, maxSpan)) continue;
+                const inBox = cand > boxMin && cand < boxMax ? 80 : 0;
+                const score = Math.abs(cand - coord) + inBox;
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestCand = cand;
+                }
+            }
+            if (bestCand !== null && step >= 6) break;
+        }
+        return bestCand;
+    }
+
+    function nudgeEdgeOutsideObstacles(axis, startEdge, stepDir, perpMin, perpMax, limitAlong, occAlong, connObstacles, excludeKeys, allowLimitEndpoint) {
+        let edge = startEdge;
+        const checkMin = Math.min(perpMin, perpMax);
+        const checkMax = Math.max(perpMin, perpMax);
+        for (let s = 0; s < 12; s++) {
+            const nextVal = edge + s * stepDir * GRID_SIZE;
+            if (stepDir < 0) {
+                if (allowLimitEndpoint ? nextVal < limitAlong - 0.5 : nextVal <= limitAlong + 2) break;
+            } else {
+                if (allowLimitEndpoint ? nextVal > limitAlong + 0.5 : nextVal >= limitAlong - 2) break;
+            }
+            if (
+                !hasSegmentOverlap(occAlong, nextVal, checkMin, checkMax) &&
+                !segmentHitsConnectorObstacle(axis === "H" ? "V" : "H", nextVal, checkMin, checkMax, connObstacles, excludeKeys)
+            ) {
+                return nextVal;
+            }
+        }
+        return startEdge;
+    }
+
+    function detourPolylineAroundConnectors(pts, a, b, connObstacles, occVert, occHoriz) {
+        if (!pts || pts.length < 2) return null;
+        let cur = pts.map((p) => ({ x: p.x, y: p.y }));
+        let modified = false;
+
+        for (let pass = 0; pass < 4; pass++) {
+            let changed = false;
+            for (let i = 0; i < cur.length - 1; i++) {
+                const p0 = cur[i];
+                const p1 = cur[i + 1];
+                const dx = Math.abs(p1.x - p0.x);
+                const dy = Math.abs(p1.y - p0.y);
+                if ((dx <= 1 && dy <= 1) || (dx > 1 && dy > 1)) continue;
+
+                const axis = dy <= 1 ? "H" : "V";
+                const coord = axis === "H" ? (p0.y + p1.y) / 2 : (p0.x + p1.x) / 2;
+                const minSpan = axis === "H" ? Math.min(p0.x, p1.x) : Math.min(p0.y, p1.y);
+                const maxSpan = axis === "H" ? Math.max(p0.x, p1.x) : Math.max(p0.y, p1.y);
+
+                const excludeKeys = new Set();
+                if (i === 0 && a && a.connRect && isSegmentOutwardFromEp(p0, p1, a)) {
+                    excludeKeys.add(a.connRect.key);
+                }
+                if (i === cur.length - 2 && b && b.connRect && isSegmentOutwardFromEp(p1, p0, b)) {
+                    excludeKeys.add(b.connRect.key);
+                }
+
+                const hits = findHitConnectorObstacles(axis, coord, minSpan, maxSpan, connObstacles, excludeKeys);
+                if (hits.length === 0) continue;
+
+                const obsPerpMin = Math.min(...hits.map((h) => (axis === "H" ? h.y1 : h.x1)));
+                const obsPerpMax = Math.max(...hits.map((h) => (axis === "H" ? h.y2 : h.x2)));
+                const obsAlongMin = Math.min(...hits.map((h) => (axis === "H" ? h.x1 : h.y1)));
+                const obsAlongMax = Math.max(...hits.map((h) => (axis === "H" ? h.x2 : h.y2)));
+                const boxPerpMin = Math.min(...hits.map((h) => (axis === "H" ? h.boxY1 : h.boxX1)));
+                const boxPerpMax = Math.max(...hits.map((h) => (axis === "H" ? h.boxY2 : h.boxX2)));
+                const boxAlongMin = Math.min(...hits.map((h) => (axis === "H" ? h.boxX1 : h.boxY1)));
+                const boxAlongMax = Math.max(...hits.map((h) => (axis === "H" ? h.boxX2 : h.boxY2)));
+
+                const occPerp = axis === "H" ? occHoriz : occVert;
+                const occAlong = axis === "H" ? occVert : occHoriz;
+                const checkMin = Math.min(minSpan, obsAlongMin);
+                const checkMax = Math.max(maxSpan, obsAlongMax);
+
+                const bestCand = pickBestDetourCoord(
+                    axis, coord, checkMin, checkMax,
+                    obsPerpMin, obsPerpMax, boxPerpMin, boxPerpMax,
+                    connObstacles, occPerp, excludeKeys
+                );
+                if (bestCand === null) continue;
+
+                // Try clean in-place shift first for interior orthogonal segments
+                let canShift = i > 0 && i < cur.length - 2;
+                if (canShift) {
+                    const prevPt = cur[i - 1];
+                    const nextPt = cur[i + 2];
+                    const perpPrev = axis === "H" ? Math.abs(prevPt.x - p0.x) <= 1 : Math.abs(prevPt.y - p0.y) <= 1;
+                    const perpNext = axis === "H" ? Math.abs(nextPt.x - p1.x) <= 1 : Math.abs(nextPt.y - p1.y) <= 1;
+                    if (!perpPrev || !perpNext) canShift = false;
+                }
+                if (canShift && i === 1 && a && a.connRect) {
+                    const candPtA = axis === "H" ? { x: p0.x, y: bestCand } : { x: bestCand, y: p0.y };
+                    if (!isSegmentOutwardFromEp(a, candPtA, a)) canShift = false;
+                    const clearCheck = minStubFor(a, a.side, 0) - 4;
+                    const distA = axis === "H" ? Math.abs(bestCand - a.y) : Math.abs(bestCand - a.x);
+                    if (distA < clearCheck) canShift = false;
+                }
+                if (canShift && i + 1 === cur.length - 2 && b && b.connRect) {
+                    const candPtB = axis === "H" ? { x: p1.x, y: bestCand } : { x: bestCand, y: p1.y };
+                    if (!isSegmentOutwardFromEp(b, candPtB, b)) canShift = false;
+                    const clearCheck = minStubFor(b, b.side, 0) - 4;
+                    const distB = axis === "H" ? Math.abs(bestCand - b.y) : Math.abs(bestCand - b.x);
+                    if (distB < clearCheck) canShift = false;
+                }
+                if (canShift) {
+                    const prevCoord = axis === "H" ? cur[i - 1].y : cur[i - 1].x;
+                    const nextCoord = axis === "H" ? cur[i + 2].y : cur[i + 2].x;
+                    const perpAxis = axis === "H" ? "V" : "H";
+                    const p0Along = axis === "H" ? p0.x : p0.y;
+                    const p1Along = axis === "H" ? p1.x : p1.y;
+                    const exPrev = new Set(i - 1 === 0 && a && a.connRect ? [a.connRect.key] : []);
+                    const exNext = new Set(i + 1 === cur.length - 2 && b && b.connRect ? [b.connRect.key] : []);
+                    if (
+                        segmentHitsConnectorObstacle(perpAxis, p0Along, Math.min(prevCoord, bestCand), Math.max(prevCoord, bestCand), connObstacles, exPrev) ||
+                        segmentHitsConnectorObstacle(perpAxis, p1Along, Math.min(nextCoord, bestCand), Math.max(nextCoord, bestCand), connObstacles, exNext)
+                    ) {
+                        canShift = false;
+                    }
+                }
+
+                if (canShift) {
+                    if (axis === "H") {
+                        cur[i] = { x: p0.x, y: bestCand };
+                        cur[i + 1] = { x: p1.x, y: bestCand };
+                    } else {
+                        cur[i] = { x: bestCand, y: p0.y };
+                        cur[i + 1] = { x: bestCand, y: p1.y };
+                    }
+                    cur = buildRoundedOrthogonalPath(cur).cleanPts || cur;
+                    modified = true;
+                    changed = true;
+                    break;
+                }
+
+                // Insert an orthogonal jog around the obstacle(s)
+                const forward = axis === "H" ? p1.x >= p0.x : p1.y >= p0.y;
+                const spansBothSides = minSpan < obsAlongMin - 2 && maxSpan > obsAlongMax + 2;
+                const pStartIsPin = i === 0;
+                const pEndIsPin = i + 1 === cur.length - 1;
+                const allowMinEndpoint = forward ? !pStartIsPin : !pEndIsPin;
+                const allowMaxEndpoint = forward ? !pEndIsPin : !pStartIsPin;
+                let edgeMin = null;
+                let edgeMax = null;
+                if (spansBothSides) {
+                    const rawMin = Math.floor((minSpan < boxAlongMin ? boxAlongMin : obsAlongMin) / GRID_SIZE) * GRID_SIZE;
+                    const rawMax = Math.ceil((maxSpan > boxAlongMax ? boxAlongMax : obsAlongMax) / GRID_SIZE) * GRID_SIZE;
+                    edgeMin = nudgeEdgeOutsideObstacles(axis, rawMin, -1, coord, bestCand, minSpan, occAlong, connObstacles, excludeKeys, allowMinEndpoint);
+                    edgeMax = nudgeEdgeOutsideObstacles(axis, rawMax, 1, coord, bestCand, maxSpan, occAlong, connObstacles, excludeKeys, allowMaxEndpoint);
+                    const minBound = allowMinEndpoint && edgeMin <= minSpan + 2 ? minSpan : minSpan + 2;
+                    const maxBound = allowMaxEndpoint && edgeMax >= maxSpan - 2 ? maxSpan : maxSpan - 2;
+                    edgeMin = Math.max(minBound, Math.min(maxBound - 2, edgeMin));
+                    edgeMax = Math.min(maxBound, Math.max(edgeMin + 2, edgeMax));
+                } else if (minSpan < obsAlongMin - 2 && maxSpan >= obsAlongMin - 2) {
+                    const rawMin = Math.floor((minSpan < boxAlongMin ? boxAlongMin : obsAlongMin) / GRID_SIZE) * GRID_SIZE;
+                    edgeMin = nudgeEdgeOutsideObstacles(axis, rawMin, -1, coord, bestCand, minSpan, occAlong, connObstacles, excludeKeys, allowMinEndpoint);
+                    const minBound = allowMinEndpoint && edgeMin <= minSpan + 2 ? minSpan : minSpan + 2;
+                    edgeMin = Math.max(minBound, edgeMin);
+                    edgeMax = maxSpan;
+                } else if (maxSpan > obsAlongMax + 2 && minSpan <= obsAlongMax + 2) {
+                    const rawMax = Math.ceil((maxSpan > boxAlongMax ? boxAlongMax : obsAlongMax) / GRID_SIZE) * GRID_SIZE;
+                    edgeMin = minSpan;
+                    edgeMax = nudgeEdgeOutsideObstacles(axis, rawMax, 1, coord, bestCand, maxSpan, occAlong, connObstacles, excludeKeys, allowMaxEndpoint);
+                    const maxBound = allowMaxEndpoint && edgeMax >= maxSpan - 2 ? maxSpan : maxSpan - 2;
+                    edgeMax = Math.min(maxBound, edgeMax);
+                }
+
+                if (edgeMin === null || edgeMax === null || edgeMax - edgeMin < 2) continue;
+
+                const firstEdge = forward ? edgeMin : edgeMax;
+                const secondEdge = forward ? edgeMax : edgeMin;
+                const jog = axis === "H"
+                    ? [
+                        { x: firstEdge, y: coord },
+                        { x: firstEdge, y: bestCand },
+                        { x: secondEdge, y: bestCand },
+                        { x: secondEdge, y: coord },
+                    ]
+                    : [
+                        { x: coord, y: firstEdge },
+                        { x: bestCand, y: firstEdge },
+                        { x: bestCand, y: secondEdge },
+                        { x: coord, y: secondEdge },
+                    ];
+                cur.splice(i + 1, 0, ...jog);
+                cur = buildRoundedOrthogonalPath(cur).cleanPts || cur;
+                modified = true;
+                changed = true;
+                break;
+            }
+            if (!changed) break;
+        }
+        return modified ? cur : null;
+    }
+
+    function nudgeInteriorSegmentsFromWires(pts, a, b, connObstacles, occVert, occHoriz) {
+        if (!pts || pts.length < 4) return null;
+        let cur = pts.map((p) => ({ x: p.x, y: p.y }));
+        let modified = false;
+        for (let i = 1; i < cur.length - 2; i++) {
+            const p0 = cur[i];
+            const p1 = cur[i + 1];
+            const dx = Math.abs(p1.x - p0.x);
+            const dy = Math.abs(p1.y - p0.y);
+            if ((dx <= 1 && dy <= 1) || (dx > 1 && dy > 1)) continue;
+            const axis = dy <= 1 ? "H" : "V";
+            const coord = axis === "H" ? (p0.y + p1.y) / 2 : (p0.x + p1.x) / 2;
+            const minSpan = axis === "H" ? Math.min(p0.x, p1.x) : Math.min(p0.y, p1.y);
+            const maxSpan = axis === "H" ? Math.max(p0.x, p1.x) : Math.max(p0.y, p1.y);
+            if (maxSpan - minSpan <= 4) continue;
+            const occPerp = axis === "H" ? occHoriz : occVert;
+            if (!hasSegmentOverlap(occPerp, coord, minSpan, maxSpan)) continue;
+
+            const prevPt = cur[i - 1];
+            const nextPt = cur[i + 2];
+            const perpPrev = axis === "H" ? Math.abs(prevPt.x - p0.x) <= 1 : Math.abs(prevPt.y - p0.y) <= 1;
+            const perpNext = axis === "H" ? Math.abs(nextPt.x - p1.x) <= 1 : Math.abs(nextPt.y - p1.y) <= 1;
+            if (!perpPrev || !perpNext) continue;
+
+            const baseSnap = Math.round(coord / GRID_SIZE) * GRID_SIZE;
+            let bestPicked = null;
+            let bestScore = Infinity;
+            for (let step = 1; step <= 25; step++) {
+                for (const cand of [baseSnap + step * GRID_SIZE, baseSnap - step * GRID_SIZE]) {
+                    if (hasSegmentOverlap(occPerp, cand, minSpan, maxSpan)) continue;
+                    if (segmentHitsConnectorObstacle(axis, cand, minSpan, maxSpan, connObstacles)) continue;
+                    if (i === 1 && a && a.connRect) {
+                        const candPtA = axis === "H" ? { x: p0.x, y: cand } : { x: cand, y: p0.y };
+                        if (!isSegmentOutwardFromEp(a, candPtA, a)) continue;
+                        if ((axis === "H" ? Math.abs(cand - a.y) : Math.abs(cand - a.x)) < minStubFor(a, a.side, 0) - 4) continue;
+                    }
+                    if (i + 1 === cur.length - 2 && b && b.connRect) {
+                        const candPtB = axis === "H" ? { x: p1.x, y: cand } : { x: cand, y: p1.y };
+                        if (!isSegmentOutwardFromEp(b, candPtB, b)) continue;
+                        if ((axis === "H" ? Math.abs(cand - b.y) : Math.abs(cand - b.x)) < minStubFor(b, b.side, 0) - 4) continue;
+                    }
+                    let inBox = 0;
+                    for (const ob of connObstacles || []) {
+                        if (axis === "V" && cand > ob.boxX1 && cand < ob.boxX2 && maxSpan > ob.boxY1 && minSpan < ob.boxY2) {
+                            inBox = 80;
+                            break;
+                        }
+                        if (axis === "H" && cand > ob.boxY1 && cand < ob.boxY2 && maxSpan > ob.boxX1 && minSpan < ob.boxX2) {
+                            inBox = 80;
+                            break;
+                        }
+                    }
+                    const score = Math.abs(cand - coord) + inBox;
+                    if (score < bestScore) {
+                        bestScore = score;
+                        bestPicked = cand;
+                    }
+                }
+                if (bestPicked !== null && step >= 4) break;
+            }
+            if (bestPicked !== null) {
+                if (axis === "H") {
+                    cur[i] = { x: p0.x, y: bestPicked };
+                    cur[i + 1] = { x: p1.x, y: bestPicked };
+                } else {
+                    cur[i] = { x: bestPicked, y: p0.y };
+                    cur[i + 1] = { x: bestPicked, y: p1.y };
+                }
+                cur = buildRoundedOrthogonalPath(cur).cleanPts || cur;
+                modified = true;
+            }
+        }
+        return modified ? cur : null;
+    }
+
+    function resolveGeometricWireOverlaps(page, connObstacles = []) {
         const occVert = [];
         const occHoriz = [];
         const registerWire = (wire) => {
@@ -853,28 +1322,42 @@
             }
         };
 
-        const movable = [];
+        const parallelAuto = [];
+        const cornerAuto = [];
         for (const w of page.wires || []) {
             if ((w.routing || page.defaultRouting) === "bezier") continue;
             const a = resolveEndpointGeom(page, w.from);
             const b = resolveEndpointGeom(page, w.to);
             if (!a || !b) continue;
-            const sA = resolveEffectiveSide(a, b);
-            const sB = resolveEffectiveSide(b, a);
+            const sA = resolveEffectiveSide(a, b, false);
+            const sB = resolveEffectiveSide(b, a, false);
             const horizA = sA === "left" || sA === "right";
             const horizB = sB === "left" || sB === "right";
             const isManual = Boolean(
                 (w.waypoints && w.waypoints.length > 0) ||
                 (typeof w.midCoord === "number" && Number.isFinite(w.midCoord))
             );
-            if (isManual || horizA !== horizB) {
+            if (isManual) {
                 registerWire(w);
+            } else if (horizA === horizB) {
+                parallelAuto.push({ wire: w, a, b, sA, sB, horizA, sameSide: sA === sB });
             } else {
-                movable.push({ wire: w, a, b, sA, sB, horizA, sameSide: sA === sB });
+                cornerAuto.push({ wire: w, a, b, sA, sB, horizA });
             }
         }
 
-        for (const item of movable) {
+        const candidateBoxPenalty = (midAxis, cand, spanMin, spanMax, hitObsList) => {
+            for (const ob of hitObsList) {
+                if (midAxis === "V") {
+                    if (cand > ob.boxX1 && cand < ob.boxX2 && spanMax > ob.boxY1 && spanMin < ob.boxY2) return 80;
+                } else {
+                    if (cand > ob.boxY1 && cand < ob.boxY2 && spanMax > ob.boxX1 && spanMin < ob.boxX2) return 80;
+                }
+            }
+            return 0;
+        };
+
+        for (const item of parallelAuto) {
             const { wire, a, b, sA, horizA, sameSide } = item;
             const spanMin = horizA ? Math.min(a.y, b.y) : Math.min(a.x, b.x);
             const spanMax = horizA ? Math.max(a.y, b.y) : Math.max(a.x, b.x);
@@ -884,37 +1367,74 @@
                 ? state.wireAutoLaneCoord.get(wire.id)
                 : Math.round(((endMin + endMax) / 2) / GRID_SIZE) * GRID_SIZE;
             const occList = horizA ? occVert : occHoriz;
+            const midAxis = horizA ? "V" : "H";
+            const initObsHits = findHitConnectorObstacles(midAxis, curCoord, spanMin, spanMax, connObstacles);
 
-            if (spanMax - spanMin > 4 && hasSegmentOverlap(occList, curCoord, spanMin, spanMax)) {
-                let chosen = null;
+            if (
+                spanMax - spanMin > 4 &&
+                (hasSegmentOverlap(occList, curCoord, spanMin, spanMax) || initObsHits.length > 0)
+            ) {
+                const hasConflict = (cand) =>
+                    hasSegmentOverlap(occList, cand, spanMin, spanMax) ||
+                    segmentHitsConnectorObstacle(midAxis, cand, spanMin, spanMax, connObstacles);
+
+                let bestCand = null;
+                let bestScore = Infinity;
                 if (sameSide) {
                     const dir = (sA === "bottom" || sA === "right") ? 1 : -1;
-                    for (let step = 1; step <= 30; step++) {
+                    for (let step = 1; step <= 50; step++) {
                         const cand = curCoord + dir * step * GRID_SIZE;
-                        if (!hasSegmentOverlap(occList, cand, spanMin, spanMax)) {
-                            chosen = cand;
-                            break;
+                        if (!hasConflict(cand)) {
+                            const score = step * GRID_SIZE + candidateBoxPenalty(midAxis, cand, spanMin, spanMax, initObsHits);
+                            if (score < bestScore) {
+                                bestScore = score;
+                                bestCand = cand;
+                            }
                         }
                     }
                 } else {
-                    const insideCands = [];
-                    const outsideCands = [];
-                    for (let step = 1; step <= 30; step++) {
+                    for (let step = 1; step <= 50; step++) {
                         for (const cand of [curCoord - step * GRID_SIZE, curCoord + step * GRID_SIZE]) {
-                            if (cand >= endMin + 8 && cand <= endMax - 8) insideCands.push(cand);
-                            else outsideCands.push(cand);
-                        }
-                    }
-                    for (const cand of [...insideCands, ...outsideCands]) {
-                        if (!hasSegmentOverlap(occList, cand, spanMin, spanMax)) {
-                            chosen = cand;
-                            break;
+                            if (hasConflict(cand)) continue;
+                            const isInside = cand >= endMin + 8 && cand <= endMax - 8;
+                            const score =
+                                (isInside ? 0 : 120) +
+                                step * GRID_SIZE +
+                                candidateBoxPenalty(midAxis, cand, spanMin, spanMax, initObsHits);
+                            if (score < bestScore) {
+                                bestScore = score;
+                                bestCand = cand;
+                            }
                         }
                     }
                 }
-                if (chosen !== null) {
-                    state.wireAutoLaneCoord.set(wire.id, chosen);
+                if (bestCand !== null) {
+                    state.wireAutoLaneCoord.set(wire.id, bestCand);
                 }
+            }
+
+            const geom = computeWireGeometry(page, wire);
+            if (geom && geom.cleanPts) {
+                let pts = geom.cleanPts;
+                const detoured = detourPolylineAroundConnectors(pts, a, b, connObstacles, occVert, occHoriz);
+                if (detoured) pts = detoured;
+                const nudged = nudgeInteriorSegmentsFromWires(pts, a, b, connObstacles, occVert, occHoriz);
+                if (nudged) pts = nudged;
+                if (detoured || nudged) state.wireAutoRoutePts.set(wire.id, pts);
+            }
+            registerWire(wire);
+        }
+
+        for (const item of cornerAuto) {
+            const { wire, a, b } = item;
+            const geom = computeWireGeometry(page, wire);
+            if (geom && geom.cleanPts) {
+                let pts = geom.cleanPts;
+                const detoured = detourPolylineAroundConnectors(pts, a, b, connObstacles, occVert, occHoriz);
+                if (detoured) pts = detoured;
+                const nudged = nudgeInteriorSegmentsFromWires(pts, a, b, connObstacles, occVert, occHoriz);
+                if (nudged) pts = nudged;
+                if (detoured || nudged) state.wireAutoRoutePts.set(wire.id, pts);
             }
             registerWire(wire);
         }
@@ -1134,13 +1654,38 @@
         return { d, mid, cleanPts: clean, totalLen: mid.totalLen };
     }
 
-    function resolveEffectiveSide(pt, otherPt) {
+    function resolveEffectiveSide(pt, otherPt, allowFlip = false) {
         if (!pt || !pt.side || !otherPt) return pt ? pt.side : null;
+        if (!allowFlip && pt.connRect) return pt.side;
         if (pt.side === "left" && otherPt.x > pt.x + 16) return "right";
         if (pt.side === "right" && otherPt.x < pt.x - 16) return "left";
         if (pt.side === "top" && otherPt.y > pt.y + 16) return "bottom";
         if (pt.side === "bottom" && otherPt.y < pt.y - 16) return "top";
         return pt.side;
+    }
+
+    function isOutwardCoord(side, coord, clearCoord) {
+        if (!side) return true;
+        if (side === "right" || side === "bottom") return coord >= clearCoord - 0.5;
+        if (side === "left" || side === "top") return coord <= clearCoord + 0.5;
+        return true;
+    }
+
+    function snapOutwardGrid(side, val) {
+        if (side === "right" || side === "bottom") return Math.ceil(val / GRID_SIZE) * GRID_SIZE;
+        if (side === "left" || side === "top") return Math.floor(val / GRID_SIZE) * GRID_SIZE;
+        return Math.round(val / GRID_SIZE) * GRID_SIZE;
+    }
+
+    function minStubFor(ep, side, slot) {
+        const base = 20 + slot * 10;
+        if (!ep || !ep.connRect || !side) return base;
+        const pad = 12 + slot * 10;
+        if (side === "right") return Math.max(base, (ep.connRect.x2 - ep.x) + pad);
+        if (side === "left") return Math.max(base, (ep.x - ep.connRect.x1) + pad);
+        if (side === "bottom") return Math.max(base, (ep.connRect.y2 - ep.y) + pad);
+        if (side === "top") return Math.max(base, (ep.y - ep.connRect.y1) + pad);
+        return base;
     }
 
     function nextHorizFirst(pts, fallback) {
@@ -1155,12 +1700,14 @@
     }
 
     function computeRouteFromEndpoints(a, b, routing, wps, wireId, midCoord) {
-        const targetForA = (wps && wps.length > 0) ? wps[0] : b;
-        const targetForB = (wps && wps.length > 0) ? wps[wps.length - 1] : a;
-        const effSideA = resolveEffectiveSide(a, targetForA);
-        const effSideB = resolveEffectiveSide(b, targetForB);
+        const hasManualWps = Boolean(wps && wps.length > 0);
+        const hasManualMid = typeof midCoord === "number" && Number.isFinite(midCoord);
+        const targetForA = hasManualWps ? wps[0] : b;
+        const targetForB = hasManualWps ? wps[wps.length - 1] : a;
+        const effSideA = resolveEffectiveSide(a, targetForA, hasManualWps);
+        const effSideB = resolveEffectiveSide(b, targetForB, hasManualWps);
 
-        if (routing === "bezier" && (!wps || wps.length === 0)) {
+        if (routing === "bezier" && !hasManualWps) {
             const dist = Math.max(35, Math.min(140, Math.hypot(b.x - a.x, b.y - a.y) * 0.4));
             const c1 = stubPoint(a, effSideA || "right", dist);
             const c2 = stubPoint(b, effSideB || "left", dist);
@@ -1176,11 +1723,18 @@
             return { d, mid, pts: [a, b], cleanPts: null, totalLen };
         }
 
+        if (!hasManualWps && !hasManualMid && wireId && state.wireAutoRoutePts.has(wireId)) {
+            const autoPts = state.wireAutoRoutePts.get(wireId);
+            if (autoPts && autoPts.length >= 2) {
+                return { ...buildRoundedOrthogonalPath(autoPts), pts: autoPts };
+            }
+        }
+
         const slots = wireId ? (state.wireStubSlots.get(wireId) || { slotA: 0, slotB: 0 }) : { slotA: 0, slotB: 0 };
         const autoLaneCoord = wireId ? state.wireAutoLaneCoord.get(wireId) : undefined;
 
-        const stubA = 20 + slots.slotA * 10;
-        const stubB = 20 + slots.slotB * 10;
+        const stubA = minStubFor(a, effSideA, slots.slotA);
+        const stubB = minStubFor(b, effSideB, slots.slotB);
         const sA = effSideA ? stubPoint(a, effSideA, stubA) : { x: a.x, y: a.y };
         const sB = effSideB ? stubPoint(b, effSideB, stubB) : { x: b.x, y: b.y };
 
@@ -1188,7 +1742,7 @@
         const horizB = effSideB === "left" || effSideB === "right";
 
         let pts;
-        if (wps && wps.length > 0) {
+        if (hasManualWps) {
             const useStubA = !(Math.abs(wps[0].x - a.x) < 0.5 || Math.abs(wps[0].y - a.y) < 0.5);
             const lastWp = wps[wps.length - 1];
             const useStubB = !(Math.abs(lastWp.x - b.x) < 0.5 || Math.abs(lastWp.y - b.y) < 0.5);
@@ -1207,20 +1761,31 @@
             appendOrthoBridge(pts, prev, endPt, nextHorizFirst(pts, initHorizFirst));
             if (useStubB) pts.push(b);
         } else if (horizA === horizB) {
-            const hasManualMid = typeof midCoord === "number" && Number.isFinite(midCoord);
             const targetMid = hasManualMid ? midCoord : autoLaneCoord;
             if (typeof targetMid === "number" && Number.isFinite(targetMid)) {
                 if (horizA) {
-                    const cleanBetween = effSideA !== effSideB && targetMid >= Math.min(a.x, b.x) + 8 && targetMid <= Math.max(a.x, b.x) - 8;
-                    const cleanOutward = effSideA === effSideB && ((effSideA === "right" && targetMid >= Math.max(a.x, b.x) + 8) || (effSideA === "left" && targetMid <= Math.min(a.x, b.x) - 8));
+                    const cleanBetween =
+                        effSideA !== effSideB &&
+                        ((effSideA === "right" && effSideB === "left" && a.x < b.x && targetMid >= sA.x - 4 && targetMid <= sB.x + 4) ||
+                         (effSideA === "left" && effSideB === "right" && b.x < a.x && targetMid >= sB.x - 4 && targetMid <= sA.x + 4));
+                    const cleanOutward =
+                        effSideA === effSideB &&
+                        ((effSideA === "right" && targetMid >= Math.max(sA.x, sB.x) - 4) ||
+                         (effSideA === "left" && targetMid <= Math.min(sA.x, sB.x) + 4));
                     if (cleanBetween || cleanOutward) {
                         pts = [a, { x: targetMid, y: a.y }, { x: targetMid, y: b.y }, b];
                     } else {
                         pts = [a, sA, { x: targetMid, y: sA.y }, { x: targetMid, y: sB.y }, sB, b];
                     }
                 } else {
-                    const cleanBetween = effSideA !== effSideB && targetMid >= Math.min(a.y, b.y) + 8 && targetMid <= Math.max(a.y, b.y) - 8;
-                    const cleanOutward = effSideA === effSideB && ((effSideA === "bottom" && targetMid >= Math.max(a.y, b.y) + 8) || (effSideA === "top" && targetMid <= Math.min(a.y, b.y) - 8));
+                    const cleanBetween =
+                        effSideA !== effSideB &&
+                        ((effSideA === "bottom" && effSideB === "top" && a.y < b.y && targetMid >= sA.y - 4 && targetMid <= sB.y + 4) ||
+                         (effSideA === "top" && effSideB === "bottom" && b.y < a.y && targetMid >= sB.y - 4 && targetMid <= sA.y + 4));
+                    const cleanOutward =
+                        effSideA === effSideB &&
+                        ((effSideA === "bottom" && targetMid >= Math.max(sA.y, sB.y) - 4) ||
+                         (effSideA === "top" && targetMid <= Math.min(sA.y, sB.y) + 4));
                     if (cleanBetween || cleanOutward) {
                         pts = [a, { x: a.x, y: targetMid }, { x: b.x, y: targetMid }, b];
                     } else {
@@ -1235,9 +1800,33 @@
                 pts = [a, sA, { x: sA.x, y: my }, { x: sB.x, y: my }, sB, b];
             }
         } else if (horizA) {
-            pts = [a, sA, { x: sB.x, y: sA.y }, sB, b];
+            if (isOutwardCoord(effSideA, b.x, sA.x) && isOutwardCoord(effSideB, a.y, sB.y)) {
+                pts = [a, { x: b.x, y: a.y }, b];
+            } else {
+                const outAX = snapOutwardGrid(effSideA, sA.x);
+                const outSA = { x: outAX, y: a.y };
+                let turnY = effSideB ? snapOutwardGrid(effSideB, sB.y) : b.y;
+                if (b.connRect && turnY > b.connRect.y1 - 8 && turnY < b.connRect.y2 + 8) {
+                    turnY = Math.abs(turnY - b.connRect.y1) <= Math.abs(turnY - b.connRect.y2)
+                        ? Math.floor((b.connRect.y1 - 12) / GRID_SIZE) * GRID_SIZE
+                        : Math.ceil((b.connRect.y2 + 12) / GRID_SIZE) * GRID_SIZE;
+                }
+                pts = [a, outSA, { x: outSA.x, y: turnY }, { x: b.x, y: turnY }, b];
+            }
         } else {
-            pts = [a, sA, { x: sA.x, y: sB.y }, sB, b];
+            if (isOutwardCoord(effSideA, b.y, sA.y) && isOutwardCoord(effSideB, a.x, sB.x)) {
+                pts = [a, { x: a.x, y: b.y }, b];
+            } else {
+                const outAY = snapOutwardGrid(effSideA, sA.y);
+                const outSA = { x: a.x, y: outAY };
+                let turnX = effSideB ? snapOutwardGrid(effSideB, sB.x) : b.x;
+                if (a.connRect && turnX > a.connRect.x1 - 8 && turnX < a.connRect.x2 + 8) {
+                    turnX = Math.abs(turnX - a.connRect.x1) <= Math.abs(turnX - a.connRect.x2)
+                        ? Math.floor((a.connRect.x1 - 12) / GRID_SIZE) * GRID_SIZE
+                        : Math.ceil((a.connRect.x2 + 12) / GRID_SIZE) * GRID_SIZE;
+                }
+                pts = [a, outSA, { x: turnX, y: outSA.y }, { x: turnX, y: b.y }, b];
+            }
         }
         return { ...buildRoundedOrthogonalPath(pts), pts };
     }
@@ -2715,9 +3304,373 @@
 
     function closeConnectorLibraryModal() {
         closePinColorPopover();
+        closeBulkPinPasteModal();
         const modal = document.getElementById("connectorLibraryModal");
         if (modal) modal.hidden = true;
         state.libraryModalState = { editingId: null, pins: [] };
+    }
+
+    // =========================================================================
+    // BULK PIN PASTE (CSV / GOOGLE SHEETS)
+    // =========================================================================
+    const WIRE_COLOR_NAME_MAP = {
+        red: "#ef4444",
+        blk: "#1e293b",
+        black: "#1e293b",
+        wht: "#94a3b8",
+        white: "#94a3b8",
+        blu: "#2563eb",
+        blue: "#2563eb",
+        sky: "#0284c7",
+        "light blue": "#0284c7",
+        "lt blue": "#0284c7",
+        grn: "#16a34a",
+        green: "#16a34a",
+        yel: "#eab308",
+        yellow: "#eab308",
+        org: "#f97316",
+        orn: "#f97316",
+        orange: "#f97316",
+        pur: "#9333ea",
+        purp: "#9333ea",
+        purple: "#9333ea",
+        violet: "#9333ea",
+        vio: "#9333ea",
+        brn: "#92400e",
+        brown: "#92400e",
+        pnk: "#ec4899",
+        pink: "#ec4899",
+        cyn: "#06b6d4",
+        cyan: "#06b6d4",
+        gray: "#334155",
+        grey: "#334155",
+        slate: "#334155",
+    };
+
+    function splitDelimitedLine(line, delim) {
+        if (delim === "\t") return line.split("\t");
+        const out = [];
+        let cur = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inQuotes) {
+                if (ch === '"' && line[i + 1] === '"') {
+                    cur += '"';
+                    i += 1;
+                } else if (ch === '"') {
+                    inQuotes = false;
+                } else {
+                    cur += ch;
+                }
+            } else if (ch === '"') {
+                inQuotes = true;
+            } else if (ch === delim) {
+                out.push(cur);
+                cur = "";
+            } else {
+                cur += ch;
+            }
+        }
+        out.push(cur);
+        return out;
+    }
+
+    function resolveSingleColorToken(token) {
+        const clean = String(token || "").trim().toLowerCase();
+        if (!clean) return "";
+        const hex = normalizeHexColor(clean);
+        if (hex) return hex;
+        if (WIRE_COLOR_NAME_MAP[clean]) return WIRE_COLOR_NAME_MAP[clean];
+        for (const c of state.catalog?.wireColors || []) {
+            if (String(c.name || "").trim().toLowerCase() === clean) {
+                return normalizeHexColor(c.hex);
+            }
+        }
+        return "";
+    }
+
+    function parseColorSpec(raw) {
+        const s = String(raw || "").trim();
+        if (!s) return null;
+        const direct = resolveSingleColorToken(s);
+        if (direct) return { color: direct, stripeColor: "" };
+        const sepMatch = s.match(/^\s*([^/-]+?)\s*[/\-]\s*([^/-]+?)\s*$/);
+        if (sepMatch) {
+            const c1 = resolveSingleColorToken(sepMatch[1]);
+            const c2 = resolveSingleColorToken(sepMatch[2]);
+            if (c1 && c2) {
+                return { color: c1, stripeColor: c2 === c1 ? "" : c2 };
+            }
+        }
+        return null;
+    }
+
+    function looksLikePinNumberToken(val) {
+        const s = String(val || "").trim();
+        if (!s) return false;
+        if (/^(?:pin\s*)?\d{1,3}$/i.test(s)) return true;
+        if (/^[A-Za-z]$/.test(s)) return true;
+        return false;
+    }
+
+    function looksLikeAwgToken(val) {
+        const s = String(val || "").trim();
+        return /^(?:#?\d{1,2}\s*awg|awg\s*#?\d{1,2}|(?:1[0-9]|2[0-8]|30|[2468]))$/i.test(s);
+    }
+
+    function extractAwgValue(val) {
+        const m = String(val || "").match(/\b(\d{1,2})\b/);
+        return m ? m[1] : String(val || "").trim().slice(0, 16);
+    }
+
+    function looksLikeBreakerToken(val) {
+        const s = String(val || "").trim();
+        return /^(?:\d+(?:\.\d+)?\s*A|cb\s*[:#-]?\s*\S+)$/i.test(s);
+    }
+
+    function parseBulkPinsText(rawText) {
+        const normalized = String(rawText || "").replace(/\r\n?/g, "\n");
+        const lines = normalized.split("\n");
+        while (lines.length > 0 && !lines[0].trim()) lines.shift();
+        while (lines.length > 0 && !lines[lines.length - 1].trim()) lines.pop();
+        if (lines.length === 0) return { pins: [], detectedFields: [] };
+
+        let rows;
+        if (lines.length === 1) {
+            const single = lines[0];
+            if (single.includes("\t")) {
+                rows = splitDelimitedLine(single, "\t").map((cell) => [cell.trim()]);
+            } else if (single.includes(",")) {
+                rows = splitDelimitedLine(single, ",").map((cell) => [cell.trim()]);
+            } else {
+                rows = [[single.trim()]];
+            }
+        } else {
+            const hasTabs = lines.some((l) => l.includes("\t"));
+            if (hasTabs) {
+                rows = lines.map((l) => splitDelimitedLine(l, "\t").map((c) => c.trim()));
+            } else {
+                const commaRows = lines.map((l) => splitDelimitedLine(l, ","));
+                const multiCommaLines = commaRows.filter((r) => r.length >= 2 && r.some((c) => c.trim())).length;
+                if (multiCommaLines >= 2) {
+                    rows = commaRows.map((r) => r.map((c) => c.trim()));
+                } else {
+                    rows = lines.map((l) => [l.trim()]);
+                }
+            }
+        }
+
+        // Check for header row
+        const headerRoles = {
+            pin: ["pin", "pin #", "pin#", "#", "num", "number", "no"],
+            label: ["label", "pin label", "name", "signal", "function", "description", "wire", "circuit"],
+            awg: ["awg", "gauge", "wire gauge", "size"],
+            color: ["color", "wire color", "colour"],
+            stripe: ["stripe", "stripe color", "tracer"],
+            breaker: ["breaker", "cb", "fuse"],
+            notes: ["notes", "note", "comment", "comments"],
+        };
+        const colRoleMap = new Map();
+        const firstRow = rows[0] || [];
+        let headerHits = 0;
+        if (rows.length >= 2) {
+            firstRow.forEach((cell, idx) => {
+                const lc = cell.trim().toLowerCase();
+                for (const [role, aliases] of Object.entries(headerRoles)) {
+                    if (aliases.includes(lc) && !Array.from(colRoleMap.values()).includes(role)) {
+                        colRoleMap.set(idx, role);
+                        headerHits += 1;
+                        break;
+                    }
+                }
+            });
+        }
+        const hasHeader = headerHits >= 2 || (firstRow.length === 1 && colRoleMap.get(0) === "label");
+        const dataRows = hasHeader ? rows.slice(1) : rows;
+        const maxCols = Math.max(1, ...dataRows.map((r) => r.length));
+
+        const fieldsSet = new Set(["labels"]);
+        const parsed = [];
+
+        if (hasHeader) {
+            for (const row of dataRows) {
+                if (parsed.length >= 80) break;
+                const entry = { label: "", awg: "", color: "", stripeColor: "", breaker: "", notes: "" };
+                row.forEach((cell, cIdx) => {
+                    const role = colRoleMap.get(cIdx);
+                    if (!cell) return;
+                    if (role === "label") entry.label = cell.slice(0, 120);
+                    else if (role === "awg") {
+                        entry.awg = extractAwgValue(cell);
+                        if (entry.awg) fieldsSet.add("AWG");
+                    } else if (role === "color") {
+                        const cSpec = parseColorSpec(cell);
+                        if (cSpec) {
+                            entry.color = cSpec.color;
+                            if (cSpec.stripeColor) entry.stripeColor = cSpec.stripeColor;
+                            fieldsSet.add("colors");
+                        }
+                    } else if (role === "stripe") {
+                        const cSpec = parseColorSpec(cell);
+                        if (cSpec && cSpec.color) {
+                            entry.stripeColor = cSpec.color;
+                            fieldsSet.add("colors");
+                        }
+                    } else if (role === "breaker") {
+                        entry.breaker = cell.slice(0, 24);
+                        if (entry.breaker) fieldsSet.add("breaker");
+                    } else if (role === "notes") {
+                        entry.notes = cell.slice(0, 400);
+                        if (entry.notes) fieldsSet.add("notes");
+                    }
+                });
+                parsed.push(entry);
+            }
+        } else {
+            const nonEmptyRows = dataRows.filter((r) => r.some((c) => c));
+            const leadPinCol = maxCols >= 2 && nonEmptyRows.length > 0 &&
+                nonEmptyRows.filter((r) => looksLikePinNumberToken(r[0])).length >= Math.ceil(nonEmptyRows.length * 0.7);
+            const labelCol = leadPinCol ? 1 : 0;
+
+            for (const row of dataRows) {
+                if (parsed.length >= 80) break;
+                const entry = {
+                    label: String(row[labelCol] || "").slice(0, 120),
+                    awg: "",
+                    color: "",
+                    stripeColor: "",
+                    breaker: "",
+                    notes: "",
+                };
+                for (let cIdx = labelCol + 1; cIdx < row.length; cIdx++) {
+                    const cell = String(row[cIdx] || "").trim();
+                    if (!cell) continue;
+                    const cSpec = !entry.color ? parseColorSpec(cell) : null;
+                    if (cSpec) {
+                        entry.color = cSpec.color;
+                        entry.stripeColor = cSpec.stripeColor;
+                        fieldsSet.add("colors");
+                    } else if (!entry.awg && looksLikeAwgToken(cell)) {
+                        entry.awg = extractAwgValue(cell);
+                        fieldsSet.add("AWG");
+                    } else if (!entry.breaker && looksLikeBreakerToken(cell)) {
+                        entry.breaker = cell.slice(0, 24);
+                        fieldsSet.add("breaker");
+                    } else if (!entry.notes) {
+                        entry.notes = cell.slice(0, 400);
+                        fieldsSet.add("notes");
+                    } else {
+                        entry.notes = `${entry.notes} · ${cell}`.slice(0, 400);
+                    }
+                }
+                parsed.push(entry);
+            }
+        }
+
+        return { pins: parsed, detectedFields: Array.from(fieldsSet) };
+    }
+
+    function applyParsedPinsToPinArray(targetPins, parsedPins, startIdx, expand, makeNewPin) {
+        if (!Array.isArray(targetPins) || !Array.isArray(parsedPins) || parsedPins.length === 0) return 0;
+        let updated = 0;
+        for (let i = 0; i < parsedPins.length; i++) {
+            const idx = startIdx + i;
+            if (idx >= 80) break;
+            if (idx >= targetPins.length) {
+                if (!expand) break;
+                while (targetPins.length <= idx && targetPins.length < 80) {
+                    targetPins.push(makeNewPin(String(targetPins.length + 1)));
+                }
+            }
+            const dst = targetPins[idx];
+            const src = parsedPins[i];
+            if (!dst || !src) continue;
+            if (src.label !== undefined) dst.label = src.label;
+            if (src.awg) dst.awg = src.awg;
+            if (src.color) {
+                dst.color = src.color;
+                dst.stripeColor = src.stripeColor || "";
+            }
+            if (src.breaker) dst.breaker = src.breaker;
+            if (src.notes) dst.notes = src.notes;
+            updated += 1;
+        }
+        return updated;
+    }
+
+    function closeBulkPinPasteModal() {
+        const modal = document.getElementById("bulkPinPasteModal");
+        if (modal) modal.hidden = true;
+        state.bulkPinTarget = null;
+    }
+
+    function updateBulkPinPreview() {
+        const textarea = document.getElementById("bulkPinTextarea");
+        const preview = document.getElementById("bulkPinPreview");
+        const startEl = document.getElementById("bulkPinStartIndex");
+        if (!textarea || !preview) return;
+        const startNum = Math.max(1, Math.min(80, parseInt(startEl?.value || "1", 10) || 1));
+        const { pins, detectedFields } = parseBulkPinsText(textarea.value);
+        if (pins.length === 0) {
+            preview.replaceChildren(
+                domEl("span", { textContent: "Paste pin names above to preview what will be applied." })
+            );
+            return;
+        }
+        const summary = `Detected ${pins.length} pin${pins.length === 1 ? "" : "s"} (${detectedFields.join(", ")}) starting at Pin #${startNum}:`;
+        const chips = pins.slice(0, 10).map((p, idx) =>
+            domEl("span", { className: "cad-bulk-chip", title: p.label || "(blank)" }, [
+                p.color
+                    ? domEl("span", {
+                          className: "cad-bulk-chip-dot",
+                          style: {
+                              background: p.stripeColor
+                                  ? `repeating-linear-gradient(135deg, ${p.color} 0 3px, ${p.stripeColor} 3px 5px)`
+                                  : p.color,
+                          },
+                      })
+                    : null,
+                domEl("span", { textContent: `${startNum + idx}: ${p.label || "(blank)"}` }),
+            ])
+        );
+        if (pins.length > 10) {
+            chips.push(domEl("span", { className: "cad-bulk-chip", textContent: `+${pins.length - 10} more…` }));
+        }
+        preview.replaceChildren(
+            domEl("div", { textContent: summary }),
+            domEl("div", { className: "cad-bulk-preview-chips" }, chips)
+        );
+    }
+
+    function openBulkPinPasteModal(target) {
+        if (!target) return;
+        if (target.mode === "connector" && !canEdit()) return openAuthModal();
+        const modal = document.getElementById("bulkPinPasteModal");
+        const summary = document.getElementById("bulkPinTargetSummary");
+        const textarea = document.getElementById("bulkPinTextarea");
+        const startEl = document.getElementById("bulkPinStartIndex");
+        const expandEl = document.getElementById("bulkPinExpandCheck");
+        const errEl = document.getElementById("bulkPinErrorMsg");
+        if (!modal || !textarea) return;
+
+        state.bulkPinTarget = target;
+        if (summary) {
+            if (target.mode === "library") {
+                const count = (state.libraryModalState.pins || []).length;
+                summary.textContent = `Target: Library Connector (${count} pins currently defined)`;
+            } else {
+                const count = (target.conn?.pins || []).length;
+                summary.textContent = `Target: ${target.box.label} · ${target.conn.label || "Connector"} (${count} pins)`;
+            }
+        }
+        textarea.value = "";
+        if (startEl) startEl.value = "1";
+        if (expandEl) expandEl.checked = true;
+        if (errEl) errEl.hidden = true;
+        updateBulkPinPreview();
+        modal.hidden = false;
+        requestAnimationFrame(() => textarea.focus());
     }
 
     function renderLibConnPinsList() {
@@ -2743,6 +3696,21 @@
                         value: p.label || "",
                         maxlength: "120",
                         onInput: (e) => { p.label = e.target.value; },
+                        onPaste: (e) => {
+                            const txt = e.clipboardData?.getData("text/plain") || "";
+                            if (!txt.includes("\n") && !txt.includes("\t")) return;
+                            const { pins: parsedPins } = parseBulkPinsText(txt);
+                            if (parsedPins.length <= 1 && !txt.includes("\t")) return;
+                            e.preventDefault();
+                            applyParsedPinsToPinArray(
+                                state.libraryModalState.pins,
+                                parsedPins,
+                                idx,
+                                true,
+                                (num) => ({ number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+                            );
+                            renderLibConnPinsList();
+                        },
                     }),
                     domEl("input", {
                         type: "text",
@@ -3318,6 +4286,14 @@
                         }),
                         domEl("button", {
                             type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            disabled,
+                            textContent: "📋 Paste CSV",
+                            title: "Paste pin names from CSV or a Google Sheets column",
+                            onClick: () => openBulkPinPasteModal({ mode: "connector", box, conn }),
+                        }),
+                        domEl("button", {
+                            type: "button",
                             className: "cad-btn cad-btn-sm cad-btn-primary",
                             textContent: "💾 Save to Library",
                             title: "Save this connector & its pin definitions to your library",
@@ -3355,7 +4331,7 @@
                     ]),
                     isExp
                         ? domEl("div", { className: "cad-pin-editor-list", "data-pin-list-conn-id": conn.id }, [
-                              ...conn.pins.map((p) =>
+                              ...conn.pins.map((p, pIdx) =>
                                   domEl("div", { className: "cad-pin-edit-row" }, [
                                       domEl("span", { className: "cad-pin-num-tag", textContent: p.number }),
                                       makePinColorButton(p, disabled, (color, stripeColor) => {
@@ -3375,6 +4351,24 @@
                                               pushUndo();
                                               p.label = e.target.value;
                                               renderAll({ skipInspector: true });
+                                          },
+                                          onPaste: (e) => {
+                                              if (disabled) return;
+                                              const txt = e.clipboardData?.getData("text/plain") || "";
+                                              if (!txt.includes("\n") && !txt.includes("\t")) return;
+                                              const { pins: parsedPins } = parseBulkPinsText(txt);
+                                              if (parsedPins.length <= 1 && !txt.includes("\t")) return;
+                                              e.preventDefault();
+                                              pushUndo();
+                                              applyParsedPinsToPinArray(
+                                                  conn.pins,
+                                                  parsedPins,
+                                                  pIdx,
+                                                  true,
+                                                  (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+                                              );
+                                              ensureBoxFitsConnectors(box);
+                                              renderAll();
                                           },
                                       }),
                                       domEl("input", {
@@ -4198,6 +5192,16 @@
             domEl("button", {
                 type: "button",
                 className: "cad-ctx-item",
+                disabled,
+                textContent: "📋 Paste CSV / Sheet Pins…",
+                onClick: () => {
+                    closeConnectorMenu();
+                    openBulkPinPasteModal({ mode: "connector", box, conn });
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
                 textContent: "Save to My Library…",
                 onClick: () => {
                     closeConnectorMenu();
@@ -4315,6 +5319,11 @@
                 const pinPop = document.getElementById("pinColorPopover");
                 if (pinPop && !pinPop.hidden) {
                     closePinColorPopover();
+                    return;
+                }
+                const bulkModal = document.getElementById("bulkPinPasteModal");
+                if (bulkModal && !bulkModal.hidden) {
+                    closeBulkPinPasteModal();
                     return;
                 }
                 const authModal = document.getElementById("authModal");
@@ -4931,11 +5940,12 @@
                     const a = resolveEndpointGeom(page, wire.from);
                     const b = resolveEndpointGeom(page, wire.to);
                     const cleanPts = geom && geom.cleanPts ? geom.cleanPts : [];
-                    const effA = resolveEffectiveSide(a, b);
-                    const effB = resolveEffectiveSide(b, a);
+                    const effA = resolveEffectiveSide(a, b, false);
+                    const effB = resolveEffectiveSide(b, a, false);
                     const horizA = effA === "left" || effA === "right";
                     const horizB = effB === "left" || effB === "right";
                     const isMidTrunk =
+                        !state.wireAutoRoutePts.has(wire.id) &&
                         (!wire.waypoints || wire.waypoints.length === 0) &&
                         a && b &&
                         horizA === horizB &&
@@ -5323,10 +6333,8 @@
                 ".cad-box-title{fill:#ffffff;font-family:sans-serif;font-size:12px;font-weight:700;}" +
                 ".cad-box-subtitle{fill:rgba(255,255,255,0.8);font-family:sans-serif;font-size:9.5px;}" +
                 ".cad-conn-body{fill:#e2e8f0;stroke:#64748b;stroke-width:1.2;}" +
-                ".cad-conn-body.cad-conn-female{stroke-dasharray:3.5 2;}" +
                 ".cad-conn-label{fill:#0f172a;font-family:sans-serif;font-size:9.5px;font-weight:700;}" +
                 ".cad-pin-circle{fill:#ffffff;stroke:#334155;stroke-width:1.5;}" +
-                ".cad-pin-circle.cad-pin-female{stroke-dasharray:2.5 1.5;}" +
                 ".cad-pin-circle.has-wire{fill:#bae6fd;stroke:#0284c7;}" +
                 ".cad-pin-num{fill:#0f172a;font-family:monospace;font-size:7.5px;font-weight:700;}" +
                 ".cad-pin-inline-lbl{fill:#475569;font-family:sans-serif;font-size:8px;font-weight:500;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round;}" +
@@ -5997,6 +7005,71 @@
                 pins.length = targetCount;
             }
             renderLibConnPinsList();
+        });
+        document.getElementById("libConnPasteCsvBtn")?.addEventListener("click", () => {
+            openBulkPinPasteModal({ mode: "library" });
+        });
+        document.getElementById("closeBulkPinPasteModalBtn")?.addEventListener("click", closeBulkPinPasteModal);
+        document.getElementById("cancelBulkPinBtn")?.addEventListener("click", closeBulkPinPasteModal);
+        document.getElementById("bulkPinPasteModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "bulkPinPasteModal") closeBulkPinPasteModal();
+        });
+        document.getElementById("bulkPinTextarea")?.addEventListener("input", updateBulkPinPreview);
+        document.getElementById("bulkPinStartIndex")?.addEventListener("input", updateBulkPinPreview);
+        document.getElementById("bulkPinPasteForm")?.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById("bulkPinErrorMsg");
+            if (errEl) errEl.hidden = true;
+            const rawText = document.getElementById("bulkPinTextarea")?.value || "";
+            const startNum = Math.max(1, Math.min(80, parseInt(document.getElementById("bulkPinStartIndex")?.value || "1", 10) || 1));
+            const expand = Boolean(document.getElementById("bulkPinExpandCheck")?.checked ?? true);
+            const { pins: parsedPins } = parseBulkPinsText(rawText);
+            if (parsedPins.length === 0) {
+                if (errEl) {
+                    errEl.textContent = "Paste at least one pin name or CSV value.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            const target = state.bulkPinTarget;
+            if (!target) {
+                closeBulkPinPasteModal();
+                return;
+            }
+            if (target.mode === "library") {
+                applyParsedPinsToPinArray(
+                    state.libraryModalState.pins,
+                    parsedPins,
+                    startNum - 1,
+                    expand,
+                    (num) => ({ number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+                );
+                renderLibConnPinsList();
+                closeBulkPinPasteModal();
+                return;
+            }
+            const { box, conn } = target;
+            if (!box || !conn || !canEdit()) {
+                closeBulkPinPasteModal();
+                return;
+            }
+            pushUndo();
+            const applied = applyParsedPinsToPinArray(
+                conn.pins,
+                parsedPins,
+                startNum - 1,
+                expand,
+                (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+            );
+            ensureBoxFitsConnectors(box);
+            state.expandedConnectorId = conn.id;
+            closeBulkPinPasteModal();
+            renderAll();
+            const hud = document.getElementById("hoverHud");
+            if (hud) {
+                hud.textContent = `📋 Updated ${applied} pin${applied === 1 ? "" : "s"} on ${box.label} · ${conn.label || "Connector"}`;
+                hud.hidden = false;
+            }
         });
         document.getElementById("connectorLibraryForm")?.addEventListener("submit", async (e) => {
             e.preventDefault();

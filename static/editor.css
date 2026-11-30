@@ -509,10 +509,6 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
     stroke-width: 2;
 }
 
-.cad-conn-body.cad-conn-female {
-    stroke-dasharray: 3.5 2;
-}
-
 .cad-conn-label {
     fill: var(--text);
     font-size: 9.5px;
@@ -525,10 +521,6 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
     stroke: #334155;
     stroke-width: 1.5;
     pointer-events: none;
-}
-
-.cad-pin-circle.cad-pin-female {
-    stroke-dasharray: 2.5 1.5;
 }
 
 .cad-pin-hit {
@@ -1519,4 +1511,67 @@ body.dark-mode .cad-wire-label-bg {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.cad-modal-backdrop.cad-modal-top {
+    z-index: 200;
+}
+
+.cad-bulk-textarea {
+    font-family: var(--mono);
+    font-size: 0.77rem;
+    line-height: 1.4;
+    resize: vertical;
+    min-height: 120px;
+}
+
+.cad-bulk-options-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+
+.cad-bulk-preview {
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--surface-alt);
+    font-size: 0.74rem;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.cad-bulk-preview-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+}
+
+.cad-bulk-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.14rem 0.42rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.7rem;
+    font-weight: 600;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-bulk-chip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 1px solid rgba(15, 23, 42, 0.25);
 }
