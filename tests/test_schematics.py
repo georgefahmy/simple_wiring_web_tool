@@ -76,6 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
+    assert mod.APP_VERSION == "1.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -83,9 +84,19 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
+    assert b"v1.0" in r_root.data
+    assert b"authRegLoadSample" in r_root.data
+    assert b"userConnectorList" in r_root.data
+    assert b"connectorLibraryModal" in r_root.data
+    assert b"applyPinsModal" in r_root.data
 
-    assert client.get("/terms").status_code == 200
-    assert client.get("/privacy").status_code == 200
+    r_terms = client.get("/terms")
+    assert r_terms.status_code == 200
+    assert b"v1.0" in r_terms.data
+
+    r_privacy = client.get("/privacy")
+    assert r_privacy.status_code == 200
+    assert b"v1.0" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -95,6 +106,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
+    assert r_health.get_json()["version"] == "1.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -106,13 +118,22 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert "lemo-6" in by_id
     assert by_id["lemo-6"]["pinCount"] == 6
     assert by_id["lemo-6"]["layout"] == "circular"
+    assert cat["userConnectors"] == []
 
-    # Guest demo returns starter project; guest PUT requires auth
+    # Unauthenticated /api/connectors requires auth
+    assert client.get("/api/connectors").status_code == 401
+    assert client.post("/api/connectors", json={}).status_code == 401
+
+    # Guest demo returns blank project; guest PUT requires auth
     r_demo = client.get("/api/project")
     assert r_demo.status_code == 200
     demo = r_demo.get_json()
     assert demo["projectId"] is None
-    assert demo["pages"][0]["name"] == "Wiring Harness (Starter)"
+    assert demo["name"] == "Untitled Wiring Project"
+    assert len(demo["pages"]) == 1
+    assert demo["pages"][0]["boxes"] == []
+    assert demo["pages"][0]["wires"] == []
+    assert demo["pages"][0]["terminations"] == []
     assert client.put("/api/project", json=demo).status_code == 401
 
 
@@ -206,3 +227,190 @@ def test_wire_label_formatting_and_hover_expansion_present():
     assert "midCoord" in js
     assert ".cad-wire-label-expanded" in css
     assert ".cad-seg-handle" in css
+    for symbol in (
+        "copyConnectorPins",
+        "pasteConnectorPins",
+        "openApplyPinsModal",
+        "openConnectorLibraryModal",
+        "renderUserConnectorLibrary",
+        "getBoxEdgeAlign",
+        "setBoxEdgeAlign",
+        "reorderConnectorOnSide",
+        "buildEdgeAlignButtons",
+        "pin-mask-",
+        "findNonOverlappingBoxPosition",
+        "buildConnectorGenderButtons",
+        "formatConnectorDisplayLabel",
+        "cad-conn-female",
+    ):
+        assert symbol in js
+    assert "cad-conn-female" in css
+    assert "cad-ctx-slider" not in js
+
+
+def test_registration_blank_vs_sample_project_option(tmp_path):
+    mod = _load_module("simple_wiring_app", "app.py")
+    test_app = mod.create_app(
+        {"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True}
+    )
+
+    # 1. Default sign-up (loadSampleProject omitted/False, no initialProject) -> blank project
+    c1 = test_app.test_client()
+    r1 = c1.post("/api/auth/register", json={
+        "email": "blank_default@example.com",
+        "password": "StrongPassword!1",
+        "termsAccepted": True,
+    })
+    assert r1.status_code == 201
+    p1 = c1.get("/api/project").get_json()
+    assert p1["projectId"] == r1.get_json()["activeProjectId"]
+    assert p1["name"] == "Untitled Wiring Project"
+    assert p1["pages"][0]["boxes"] == []
+    assert p1["pages"][0]["wires"] == []
+
+    # 2. Sign-up with loadSampleProject=True (no initialProject) -> sample project
+    c2 = test_app.test_client()
+    r2 = c2.post("/api/auth/register", json={
+        "email": "sample_opt@example.com",
+        "password": "StrongPassword!1",
+        "termsAccepted": True,
+        "loadSampleProject": True,
+    })
+    assert r2.status_code == 201
+    p2 = c2.get("/api/project").get_json()
+    assert p2["projectId"] == r2.get_json()["activeProjectId"]
+    assert p2["name"] == "Sample Wiring Schematic"
+    assert p2["pages"][0]["name"] == "Wiring Harness (Starter)"
+    assert len(p2["pages"][0]["boxes"]) == 4
+    assert len(p2["pages"][0]["wires"]) >= 10
+
+    # 3. Sign-up with both initialProject and loadSampleProject=True -> keeps both, activates sample
+    c3 = test_app.test_client()
+    custom_proj = {
+        "version": 1,
+        "name": "My Unsaved Draft",
+        "pages": [{"id": "page-1", "name": "Draft Sheet", "boxes": [], "wires": [], "terminations": [], "notes": []}],
+    }
+    r3 = c3.post("/api/auth/register", json={
+        "email": "both@example.com",
+        "password": "StrongPassword!1",
+        "termsAccepted": True,
+        "loadSampleProject": True,
+        "initialProject": custom_proj,
+    })
+    assert r3.status_code == 201
+    p3_list = c3.get("/api/projects").get_json()["projects"]
+    assert len(p3_list) == 2
+    assert {p["name"] for p in p3_list} == {"My Unsaved Draft", "Sample Wiring Schematic"}
+    p3_active = c3.get("/api/project").get_json()
+    assert p3_active["projectId"] == r3.get_json()["activeProjectId"]
+    assert p3_active["name"] == "Sample Wiring Schematic"
+
+    # 4. Sign-up with initialProject and loadSampleProject=False -> saves and activates initialProject only
+    c4 = test_app.test_client()
+    r4 = c4.post("/api/auth/register", json={
+        "email": "draft_only@example.com",
+        "password": "StrongPassword!1",
+        "termsAccepted": True,
+        "loadSampleProject": False,
+        "initialProject": custom_proj,
+    })
+    assert r4.status_code == 201
+    p4_list = c4.get("/api/projects").get_json()["projects"]
+    assert len(p4_list) == 1
+    assert p4_list[0]["name"] == "My Unsaved Draft"
+    p4_active = c4.get("/api/project").get_json()
+    assert p4_active["projectId"] == r4.get_json()["activeProjectId"]
+    assert p4_active["name"] == "My Unsaved Draft"
+
+
+def test_per_user_connector_library_crud_and_isolation(tmp_path):
+    mod = _load_module("simple_wiring_app", "app.py")
+    test_app = mod.create_app(
+        {"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True}
+    )
+
+    alice = test_app.test_client()
+    bob = test_app.test_client()
+
+    assert alice.post("/api/auth/register", json={
+        "email": "alice_lib@example.com", "password": "StrongPassword!1", "termsAccepted": True
+    }).status_code == 201
+    assert bob.post("/api/auth/register", json={
+        "email": "bob_lib@example.com", "password": "AnotherStrong!1", "termsAccepted": True
+    }).status_code == 201
+
+    # Validation checks
+    assert alice.post("/api/connectors", json={"name": "", "layout": "single", "pins": [{"number": "1"}]}).status_code == 400
+    assert alice.post("/api/connectors", json={"name": "Bad Layout", "layout": "hex", "pins": [{"number": "1"}]}).status_code == 400
+    assert alice.post("/api/connectors", json={"name": "Bad Gender", "layout": "single", "gender": "invalid", "pins": [{"number": "1"}]}).status_code == 400
+    assert alice.post("/api/connectors", json={"name": "No Pins", "layout": "single", "pins": []}).status_code == 400
+    assert alice.post("/api/connectors", json={
+        "name": "Too Many", "layout": "single", "pins": [{"number": str(i)} for i in range(1, 82)]
+    }).status_code == 400
+
+    # Alice saves a custom connector with pin definitions
+    svnet_pins = [
+        {"number": "1", "label": "Data 1A", "awg": "22", "breaker": "", "notes": "Green"},
+        {"number": "2", "label": "Data 1B", "awg": "22", "breaker": "", "notes": "Blue"},
+        {"number": "3", "label": "GND", "awg": "20", "breaker": "", "notes": "Black"},
+        {"number": "4", "label": "+12V", "awg": "20", "breaker": "5A", "notes": "Red"},
+    ]
+    r_create = alice.post("/api/connectors", json={
+        "name": "SV-NET Bus 4p",
+        "shortName": "SV-Net",
+        "layout": "single",
+        "gender": "male",
+        "description": "Custom SkyView bus plug",
+        "pins": svnet_pins,
+    })
+    assert r_create.status_code == 201
+    created = r_create.get_json()
+    preset_id = created["id"]
+    assert created["name"] == "SV-NET Bus 4p"
+    assert created["shortName"] == "SV-Net"
+    assert created["gender"] == "male"
+    assert created["pinCount"] == 4
+    assert created["isCustom"] is True
+    assert created["pins"][0]["label"] == "Data 1A"
+    assert created["pins"][3]["breaker"] == "5A"
+
+    # Appears in Alice's /api/connectors and /api/catalog
+    alice_list = alice.get("/api/connectors").get_json()["connectors"]
+    assert len(alice_list) == 1
+    assert alice_list[0]["id"] == preset_id
+    alice_cat = alice.get("/api/catalog").get_json()
+    assert len(alice_cat["userConnectors"]) == 1
+    assert alice_cat["userConnectors"][0]["id"] == preset_id
+
+    # Alice updates the saved connector
+    updated_pins = list(svnet_pins) + [{"number": "5", "label": "Shield", "awg": "22", "breaker": "", "notes": "Drain"}]
+    r_upd = alice.put(f"/api/connectors/{preset_id}", json={
+        "name": "SV-NET Bus 5p",
+        "shortName": "SV-Net5",
+        "layout": "dual-dsub",
+        "gender": "female",
+        "description": "Updated with shield",
+        "pins": updated_pins,
+    })
+    assert r_upd.status_code == 200
+    upd = r_upd.get_json()
+    assert upd["name"] == "SV-NET Bus 5p"
+    assert upd["pinCount"] == 5
+    assert upd["layout"] == "dual-dsub"
+    assert upd["gender"] == "female"
+    assert upd["pins"][4]["label"] == "Shield"
+
+    # Bob cannot see or mutate Alice's saved connector
+    assert bob.get("/api/connectors").get_json()["connectors"] == []
+    assert bob.get("/api/catalog").get_json()["userConnectors"] == []
+    assert bob.get(f"/api/connectors/{preset_id}").status_code == 404
+    assert bob.put(f"/api/connectors/{preset_id}", json={
+        "name": "Hijacked", "layout": "single", "pins": svnet_pins
+    }).status_code == 404
+    assert bob.delete(f"/api/connectors/{preset_id}").status_code == 404
+
+    # Alice deletes her saved connector
+    assert alice.delete(f"/api/connectors/{preset_id}").status_code == 200
+    assert alice.get("/api/connectors").get_json()["connectors"] == []
+    assert alice.get(f"/api/connectors/{preset_id}").status_code == 404

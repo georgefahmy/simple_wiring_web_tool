@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=15">
+    <link rel="stylesheet" href="/static/editor.css?v=20">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -15,10 +15,11 @@
                 <div class="cad-brand">
                     <img src="/static/logo.svg?v=15" alt="Simple Wiring logo" class="cad-brand-logo" width="26" height="26">
                     <span class="cad-brand-name">Simple Wiring</span>
+                    <span class="cad-version-badge" title="Simple Wiring version {{ app_version }}">v{{ app_version }}</span>
                 </div>
                 <button type="button" id="projectsBtn" class="cad-btn cad-project-btn" title="Open or manage saved wiring projects">
                     <span>📁</span>
-                    <span id="activeProjectName">Sample Wiring Schematic</span>
+                    <span id="activeProjectName">Untitled Wiring Project</span>
                     <span class="cad-caret">▾</span>
                 </button>
                 <span id="saveStatusPill" class="cad-pill cad-pill-ok">Saved</span>
@@ -80,6 +81,15 @@
                             <span>📝</span><span>+ Text Note</span>
                         </button>
                     </div>
+                </div>
+
+                <div class="cad-panel-section">
+                    <div class="cad-section-title">
+                        <span>My Connector Library</span>
+                        <button type="button" id="newLibraryConnectorBtn" class="cad-btn cad-btn-sm" title="Define a reusable connector with pinout">+ Define</button>
+                    </div>
+                    <p id="userConnectorEmptyHint" class="cad-micro-note">Sign in to save reusable connectors with pre-defined pinouts.</p>
+                    <div id="userConnectorList" class="cad-catalog-list"></div>
                 </div>
 
                 <div class="cad-panel-section">
@@ -219,6 +229,10 @@
                     <input id="authRegConfirm" type="password" class="cad-input" required autocomplete="new-password">
                 </label>
                 <label class="cad-check-label">
+                    <input type="checkbox" id="authRegLoadSample">
+                    <span>Load the sample wiring project (leave unchecked to start blank)</span>
+                </label>
+                <label class="cad-check-label">
                     <input type="checkbox" id="authRegTerms">
                     <span>I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span>
                 </label>
@@ -316,6 +330,93 @@
         </div>
     </div>
 
-    <script src="/static/editor.js?v=15"></script>
+    <!-- CONNECTOR LIBRARY MODAL (DEFINE / EDIT / SAVE CONNECTOR) -->
+    <div id="connectorLibraryModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-lg" role="dialog" aria-modal="true" aria-labelledby="connectorLibraryModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="connectorLibraryModalTitle">Define Saved Connector</h2>
+                <button type="button" id="closeLibConnModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <form id="connectorLibraryForm" class="cad-modal-body">
+                <div class="cad-lib-meta-grid">
+                    <label class="cad-field-label">Connector Name
+                        <input id="libConnName" type="text" class="cad-input" placeholder="e.g., SV-NET D9" required maxlength="80">
+                    </label>
+                    <label class="cad-field-label">Short Label
+                        <input id="libConnShortName" type="text" class="cad-input" placeholder="e.g., SV-Net" maxlength="32">
+                    </label>
+                    <label class="cad-field-label">Layout
+                        <select id="libConnLayout" class="cad-select">
+                            <option value="single">Single Row</option>
+                            <option value="dual-dsub" selected>2-Row D-Sub</option>
+                            <option value="circular">Circular (LEMO)</option>
+                        </select>
+                    </label>
+                    <label class="cad-field-label">Gender
+                        <select id="libConnGender" class="cad-select">
+                            <option value="">Standard</option>
+                            <option value="male">Male (M)</option>
+                            <option value="female">Female (F)</option>
+                        </select>
+                    </label>
+                </div>
+                <label class="cad-field-label">Description (Optional)
+                    <input id="libConnDesc" type="text" class="cad-input" placeholder="e.g., Standard SkyView Network bus pinout" maxlength="200">
+                </label>
+
+                <div class="cad-lib-pin-toolbar">
+                    <span class="cad-section-title" style="margin:0;">Pin Definitions</span>
+                    <div class="cad-row-inline">
+                        <input id="libConnPinCountInput" type="number" min="1" max="80" value="9" class="cad-input cad-input-sm" style="width:62px;" title="Pin count">
+                        <button type="button" id="libConnApplyPinCountBtn" class="cad-btn cad-btn-sm">Set Pins</button>
+                        <button type="button" id="libConnAddPinBtn" class="cad-btn cad-btn-sm">+ Pin</button>
+                        <button type="button" id="libConnRemovePinBtn" class="cad-btn cad-btn-sm">− Pin</button>
+                    </div>
+                </div>
+
+                <div class="cad-lib-pin-header">
+                    <span>#</span>
+                    <span>Pin Label</span>
+                    <span>AWG</span>
+                    <span>Breaker</span>
+                    <span>Notes</span>
+                </div>
+                <div id="libConnPinsList" class="cad-lib-pins-list"></div>
+
+                <div id="libConnErrorMsg" class="cad-error-msg" hidden></div>
+                <div class="cad-modal-actions">
+                    <button type="button" id="cancelLibConnBtn" class="cad-btn">Cancel</button>
+                    <button type="submit" id="libConnSubmitBtn" class="cad-btn cad-btn-primary">Save to Library</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- APPLY PIN DEFINITIONS TO MULTIPLE CONNECTORS MODAL -->
+    <div id="applyPinsModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="applyPinsModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="applyPinsModalTitle">Apply Pin Definitions</h2>
+                <button type="button" id="closeApplyPinsModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <form id="applyPinsForm" class="cad-modal-body">
+                <div id="applyPinsSourceSummary" class="cad-micro-note"></div>
+                <div class="cad-row-inline">
+                    <button type="button" id="applyPinsSelectMatchingBtn" class="cad-btn cad-btn-sm">Select matching pin count</button>
+                    <button type="button" id="applyPinsSelectAllBtn" class="cad-btn cad-btn-sm">Select All</button>
+                    <button type="button" id="applyPinsClearAllBtn" class="cad-btn cad-btn-sm">Clear</button>
+                </div>
+                <div id="applyPinsTargetList" class="cad-apply-targets-list"></div>
+                <p class="cad-micro-note" style="margin:0;">Existing pin IDs and attached wires on target connectors are preserved. Extra pins are appended if the source has more pins.</p>
+                <div id="applyPinsErrorMsg" class="cad-error-msg" hidden></div>
+                <div class="cad-modal-actions">
+                    <button type="button" id="cancelApplyPinsBtn" class="cad-btn">Cancel</button>
+                    <button type="submit" id="applyPinsConfirmBtn" class="cad-btn cad-btn-primary">Apply to Selected</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/editor.js?v=21"></script>
 </body>
 </html>

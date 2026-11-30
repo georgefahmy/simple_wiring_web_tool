@@ -50,8 +50,28 @@ def init_db(db_path: str) -> None:
 
             CREATE INDEX IF NOT EXISTS idx_projects_user_updated
                 ON projects(user_id, updated_at DESC);
+
+            CREATE TABLE IF NOT EXISTS connector_presets (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                short_name TEXT NOT NULL DEFAULT '',
+                layout TEXT NOT NULL DEFAULT 'single',
+                gender TEXT NOT NULL DEFAULT '',
+                pin_count INTEGER NOT NULL DEFAULT 1,
+                description TEXT NOT NULL DEFAULT '',
+                pins_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_connector_presets_user_updated
+                ON connector_presets(user_id, updated_at DESC);
             """
         )
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(connector_presets)").fetchall()}
+        if "gender" not in cols:
+            conn.execute("ALTER TABLE connector_presets ADD COLUMN gender TEXT NOT NULL DEFAULT ''")
 
 
 def _row_to_user(row: sqlite3.Row | None) -> Optional[Dict[str, Any]]:
@@ -144,7 +164,7 @@ def list_user_projects(db_path: str, user_id: str) -> List[Dict[str, Any]]:
             SELECT id, user_id, name, sheet_count, created_at, updated_at
             FROM projects
             WHERE user_id = ?
-            ORDER BY updated_at DESC
+            ORDER BY updated_at DESC, rowid DESC
             """,
             (user_id,),
         ).fetchall()
@@ -174,7 +194,7 @@ def get_latest_user_project(db_path: str, user_id: str) -> Optional[Dict[str, An
             """
             SELECT * FROM projects
             WHERE user_id = ?
-            ORDER BY updated_at DESC
+            ORDER BY updated_at DESC, rowid DESC
             LIMIT 1
             """,
             (user_id,),
@@ -239,5 +259,140 @@ def delete_user_project(db_path: str, user_id: str, project_id: str) -> bool:
         cur = conn.execute(
             "DELETE FROM projects WHERE id = ? AND user_id = ?",
             (project_id, user_id),
+        )
+    return cur.rowcount > 0
+
+
+def _row_to_connector_preset(row: sqlite3.Row | None) -> Optional[Dict[str, Any]]:
+    if row is None:
+        return None
+    try:
+        pins = json.loads(row["pins_json"])
+        if not isinstance(pins, list):
+            pins = []
+    except Exception:
+        pins = []
+    return {
+        "id": row["id"],
+        "userId": row["user_id"],
+        "name": row["name"],
+        "shortName": row["short_name"] or row["name"],
+        "layout": row["layout"] or "single",
+        "gender": row["gender"] or "",
+        "pinCount": int(row["pin_count"] or len(pins) or 1),
+        "description": row["description"] or "",
+        "pins": pins,
+        "isCustom": True,
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+    }
+
+
+def list_user_connector_presets(db_path: str, user_id: str) -> List[Dict[str, Any]]:
+    with _connect(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM connector_presets
+            WHERE user_id = ?
+            ORDER BY updated_at DESC, rowid DESC
+            """,
+            (user_id,),
+        ).fetchall()
+    return [p for r in rows if (p := _row_to_connector_preset(r)) is not None]
+
+
+def count_user_connector_presets(db_path: str, user_id: str) -> int:
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM connector_presets WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+    return int(row["cnt"]) if row else 0
+
+
+def get_user_connector_preset(db_path: str, user_id: str, preset_id: str) -> Optional[Dict[str, Any]]:
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM connector_presets WHERE id = ? AND user_id = ?",
+            (preset_id, user_id),
+        ).fetchone()
+    return _row_to_connector_preset(row)
+
+
+def create_user_connector_preset(
+    db_path: str,
+    user_id: str,
+    name: str,
+    short_name: str,
+    layout: str,
+    pins: List[Dict[str, Any]],
+    description: str = "",
+    gender: str = "",
+) -> Dict[str, Any]:
+    now = _utc_now()
+    preset_id = f"uconn-{uuid.uuid4().hex[:12]}"
+    clean_name = name.strip()[:80]
+    clean_short = (short_name or clean_name).strip()[:32]
+    clean_desc = (description or "").strip()[:200]
+    clean_gender = gender if gender in ("male", "female") else ""
+    pin_count = len(pins)
+    serialized = json.dumps(pins, ensure_ascii=False)
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO connector_presets (
+                id, user_id, name, short_name, layout, gender, pin_count,
+                description, pins_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (preset_id, user_id, clean_name, clean_short, layout, clean_gender, pin_count, clean_desc, serialized, now, now),
+        )
+        row = conn.execute("SELECT * FROM connector_presets WHERE id = ?", (preset_id,)).fetchone()
+    return _row_to_connector_preset(row) or {}
+
+
+def update_user_connector_preset(
+    db_path: str,
+    user_id: str,
+    preset_id: str,
+    name: str,
+    short_name: str,
+    layout: str,
+    pins: List[Dict[str, Any]],
+    description: str = "",
+    gender: str = "",
+) -> Optional[Dict[str, Any]]:
+    existing = get_user_connector_preset(db_path, user_id, preset_id)
+    if existing is None:
+        return None
+    now = _utc_now()
+    clean_name = name.strip()[:80]
+    clean_short = (short_name or clean_name).strip()[:32]
+    clean_desc = (description or "").strip()[:200]
+    clean_gender = gender if gender in ("male", "female") else ""
+    pin_count = len(pins)
+    serialized = json.dumps(pins, ensure_ascii=False)
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE connector_presets
+            SET name = ?, short_name = ?, layout = ?, gender = ?, pin_count = ?,
+                description = ?, pins_json = ?, updated_at = ?
+            WHERE id = ? AND user_id = ?
+            """,
+            (clean_name, clean_short, layout, clean_gender, pin_count, clean_desc, serialized, now, preset_id, user_id),
+        )
+        row = conn.execute(
+            "SELECT * FROM connector_presets WHERE id = ? AND user_id = ?",
+            (preset_id, user_id),
+        ).fetchone()
+    return _row_to_connector_preset(row)
+
+
+def delete_user_connector_preset(db_path: str, user_id: str, preset_id: str) -> bool:
+    with _connect(db_path) as conn:
+        cur = conn.execute(
+            "DELETE FROM connector_presets WHERE id = ? AND user_id = ?",
+            (preset_id, user_id),
         )
     return cur.rowcount > 0

@@ -9,6 +9,10 @@
     const state = {
         project: null,
         catalog: null,
+        userConnectors: [],
+        copiedPinout: null,
+        libraryModalState: { editingId: null, pins: [] },
+        applyPinsSource: null,
         auth: { authRequired: true, authenticated: false, user: null },
         activeProjectId: null,
         projects: [],
@@ -300,6 +304,163 @@
         box.height = Math.max(box.height || 90, Math.ceil(reqH));
     }
 
+    const VALID_CONNECTOR_GENDERS = new Set(["", "male", "female"]);
+
+    function normalizeConnGender(g) {
+        const val = String(g || "").trim().toLowerCase();
+        return VALID_CONNECTOR_GENDERS.has(val) ? val : "";
+    }
+
+    function formatConnectorDisplayLabel(conn) {
+        const base = (conn?.label || "").trim();
+        const gender = normalizeConnGender(conn?.gender);
+        if (!base) return gender === "male" ? "(M)" : gender === "female" ? "(F)" : "";
+        if (gender === "male" && !/\(M\)$/i.test(base)) return `${base} (M)`;
+        if (gender === "female" && !/\(F\)$/i.test(base)) return `${base} (F)`;
+        return base;
+    }
+
+    function buildConnectorGenderButtons(box, conn, disabled, onChanged) {
+        const current = normalizeConnGender(conn.gender);
+        const options = [
+            { value: "", label: "Standard" },
+            { value: "male", label: "Male (M)" },
+            { value: "female", label: "Female (F)" },
+        ];
+        return domEl(
+            "div",
+            { className: "cad-ctx-gender-grid" },
+            options.map((opt) =>
+                domEl("button", {
+                    type: "button",
+                    className: `cad-ctx-side-btn${current === opt.value ? " active" : ""}`,
+                    textContent: opt.label,
+                    disabled,
+                    onClick: () => {
+                        if (!canEdit() || normalizeConnGender(conn.gender) === opt.value) return;
+                        pushUndo();
+                        conn.gender = opt.value;
+                        const page = activePage();
+                        if (page) recomputePagePinIndex(page);
+                        renderAll();
+                        onChanged?.();
+                    },
+                })
+            )
+        );
+    }
+
+    const VALID_EDGE_ALIGNS = new Set(["start", "center", "spread", "end"]);
+
+    function getBoxEdgeAlign(box, side) {
+        const val = box?.edgeAlign?.[side];
+        return VALID_EDGE_ALIGNS.has(val) ? val : "center";
+    }
+
+    function setBoxEdgeAlign(box, side, align) {
+        if (!VALID_EDGE_ALIGNS.has(align)) return;
+        if (!box.edgeAlign || typeof box.edgeAlign !== "object") {
+            box.edgeAlign = {};
+        }
+        box.edgeAlign[side] = align;
+    }
+
+    function getOrderedConnectorsOnSide(box, side) {
+        return (box.connectors || [])
+            .filter((c) => (c.side || "bottom") === side)
+            .sort((a, b) => (a.offset ?? 0.5) - (b.offset ?? 0.5));
+    }
+
+    function reorderConnectorOnSide(box, conn, delta) {
+        const side = conn.side || "bottom";
+        const ordered = getOrderedConnectorsOnSide(box, side);
+        const idx = ordered.findIndex((c) => c.id === conn.id);
+        const targetIdx = idx + delta;
+        if (idx < 0 || targetIdx < 0 || targetIdx >= ordered.length) return false;
+        [ordered[idx], ordered[targetIdx]] = [ordered[targetIdx], ordered[idx]];
+        ordered.forEach((c, i) => {
+            c.offset = Number(((i + 1) / (ordered.length + 1)).toFixed(3));
+        });
+        return true;
+    }
+
+    function buildEdgeAlignButtons(box, side, disabled, onChanged) {
+        const isHoriz = side === "top" || side === "bottom";
+        const current = getBoxEdgeAlign(box, side);
+        const options = isHoriz
+            ? [
+                  { value: "start", label: "Left" },
+                  { value: "center", label: "Center" },
+                  { value: "spread", label: "Spread" },
+                  { value: "end", label: "Right" },
+              ]
+            : [
+                  { value: "start", label: "Top" },
+                  { value: "center", label: "Center" },
+                  { value: "spread", label: "Spread" },
+                  { value: "end", label: "Bottom" },
+              ];
+        return domEl(
+            "div",
+            { className: "cad-ctx-side-grid" },
+            options.map((opt) =>
+                domEl("button", {
+                    type: "button",
+                    className: `cad-ctx-side-btn${current === opt.value ? " active" : ""}`,
+                    textContent: opt.label,
+                    disabled,
+                    onClick: () => {
+                        if (!canEdit() || getBoxEdgeAlign(box, side) === opt.value) return;
+                        pushUndo();
+                        setBoxEdgeAlign(box, side, opt.value);
+                        renderAll();
+                        onChanged?.();
+                    },
+                })
+            )
+        );
+    }
+
+    function buildEdgeOrderButtons(box, conn, disabled, onChanged, compactLabels = false) {
+        const side = conn.side || "bottom";
+        const ordered = getOrderedConnectorsOnSide(box, side);
+        if (ordered.length <= 1) return null;
+        const idx = ordered.findIndex((c) => c.id === conn.id);
+        const isHoriz = side === "top" || side === "bottom";
+        const prevLabel = isHoriz ? (compactLabels ? "◀ Left" : "◀ Move Left") : (compactLabels ? "▲ Up" : "▲ Move Up");
+        const nextLabel = isHoriz ? (compactLabels ? "Right ▶" : "Move Right ▶") : (compactLabels ? "Down ▼" : "Move Down ▼");
+        return domEl("div", { className: "cad-ctx-order-grid" }, [
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-side-btn",
+                textContent: prevLabel,
+                disabled: disabled || idx <= 0,
+                onClick: () => {
+                    if (!canEdit()) return;
+                    pushUndo();
+                    if (reorderConnectorOnSide(box, conn, -1)) {
+                        renderAll();
+                        onChanged?.();
+                    }
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-side-btn",
+                textContent: nextLabel,
+                disabled: disabled || idx < 0 || idx >= ordered.length - 1,
+                onClick: () => {
+                    if (!canEdit()) return;
+                    pushUndo();
+                    if (reorderConnectorOnSide(box, conn, 1)) {
+                        renderAll();
+                        onChanged?.();
+                    }
+                },
+            }),
+        ]);
+    }
+
     function computeBoxConnectorsLayout(box) {
         const bySide = { top: [], bottom: [], left: [], right: [] };
         for (const conn of box.connectors || []) {
@@ -318,49 +479,77 @@
         const results = new Map();
         for (const [side, items] of Object.entries(bySide)) {
             if (items.length === 0) continue;
-            items.sort((a, b) => (a.conn.offset || 0.5) - (b.conn.offset || 0.5));
+            items.sort((a, b) => (a.conn.offset ?? 0.5) - (b.conn.offset ?? 0.5));
+            const align = getBoxEdgeAlign(box, side);
 
             if (side === "top" || side === "bottom") {
-                const gap = 8;
+                const gap = 12;
                 const minX = box.x + leftReserve;
                 const maxX = box.x + box.width - rightReserve;
-                let cursor = minX;
-                const placements = items.map((it) => {
-                    const desired = box.x + (it.conn.offset ?? 0.5) * box.width - it.dims.cw / 2;
-                    const cx = Math.max(cursor, Math.min(maxX - it.dims.cw, desired));
-                    cursor = cx + it.dims.cw + gap;
-                    const cy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - it.dims.ch - 5;
-                    return { ...it, cx, cy };
-                });
-                let endBound = maxX;
-                for (let i = placements.length - 1; i >= 0; i--) {
-                    if (placements[i].cx + placements[i].dims.cw > endBound) {
-                        placements[i].cx = Math.max(minX, endBound - placements[i].dims.cw);
+                const availW = Math.max(0, maxX - minX);
+                const sumW = items.reduce((s, it) => s + it.dims.cw, 0);
+                const totalW = sumW + Math.max(0, items.length - 1) * gap;
+                const cy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - items[0].dims.ch - 5;
+
+                if (align === "spread" && items.length > 1 && availW > sumW) {
+                    const spreadGap = (availW - sumW) / (items.length + 1);
+                    let cursor = minX + spreadGap;
+                    items.forEach((it) => {
+                        const itemCy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - it.dims.ch - 5;
+                        results.set(it.conn.id, buildPinCoords(it.conn, cursor, itemCy, it.dims));
+                        cursor += it.dims.cw + spreadGap;
+                    });
+                } else {
+                    let startX;
+                    if (align === "start") {
+                        startX = minX;
+                    } else if (align === "end") {
+                        startX = Math.max(minX, maxX - totalW);
+                    } else {
+                        startX = Math.max(minX, Math.min(maxX - totalW, box.x + box.width / 2 - totalW / 2));
                     }
-                    endBound = placements[i].cx - gap;
+                    let cursor = startX;
+                    items.forEach((it) => {
+                        const itemCy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - it.dims.ch - 5;
+                        results.set(it.conn.id, buildPinCoords(it.conn, cursor, itemCy, it.dims));
+                        cursor += it.dims.cw + gap;
+                    });
                 }
-                placements.forEach((p) => results.set(p.conn.id, buildPinCoords(p.conn, p.cx, p.cy, p.dims)));
             } else {
                 const gap = 10 + SIDE_LABEL_HEADROOM;
                 const minY = box.y + HEADER_H + Math.max(SIDE_LABEL_HEADROOM + 4, topH);
                 const maxY = box.y + box.height - 6;
-                let cursor = minY;
-                const spanH = Math.max(40, maxY - minY);
-                const placements = items.map((it) => {
-                    const desired = minY + (it.conn.offset ?? 0.5) * spanH - it.dims.ch / 2;
-                    const cy = Math.max(cursor, Math.min(maxY - it.dims.ch, desired));
-                    cursor = cy + it.dims.ch + gap;
-                    const cx = side === "left" ? box.x + 5 : box.x + box.width - it.dims.cw - 5;
-                    return { ...it, cx, cy };
-                });
-                let endBound = maxY;
-                for (let i = placements.length - 1; i >= 0; i--) {
-                    if (placements[i].cy + placements[i].dims.ch > endBound) {
-                        placements[i].cy = Math.max(minY, endBound - placements[i].dims.ch);
+                const availH = Math.max(0, maxY - minY);
+                const sumH = items.reduce((s, it) => s + it.dims.ch, 0);
+                const totalH = sumH + Math.max(0, items.length - 1) * gap;
+
+                if (align === "spread" && items.length > 1 && availH > sumH) {
+                    const spreadGap = (availH - sumH) / (items.length + 1);
+                    let cursor = minY + spreadGap;
+                    items.forEach((it) => {
+                        const itemCx = side === "left" ? box.x + 5 : box.x + box.width - it.dims.cw - 5;
+                        results.set(it.conn.id, buildPinCoords(it.conn, itemCx, cursor, it.dims));
+                        cursor += it.dims.ch + spreadGap;
+                    });
+                } else {
+                    let startY;
+                    if (align === "start") {
+                        startY = minY;
+                    } else if (align === "end") {
+                        startY = Math.max(minY, maxY - totalH);
+                    } else {
+                        startY = Math.max(
+                            minY,
+                            Math.min(maxY - totalH, box.y + HEADER_H + (box.height - HEADER_H) / 2 - totalH / 2)
+                        );
                     }
-                    endBound = placements[i].cy - gap;
+                    let cursor = startY;
+                    items.forEach((it) => {
+                        const itemCx = side === "left" ? box.x + 5 : box.x + box.width - it.dims.cw - 5;
+                        results.set(it.conn.id, buildPinCoords(it.conn, itemCx, cursor, it.dims));
+                        cursor += it.dims.ch + gap;
+                    });
                 }
-                placements.forEach((p) => results.set(p.conn.id, buildPinCoords(p.conn, p.cx, p.cy, p.dims)));
             }
         }
         return results;
@@ -370,6 +559,7 @@
         const pins = conn.pins || [];
         const n = pins.length;
         const { cw, ch, horizontal, isDual, isCircular, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5 } = dims;
+        const isFemale = normalizeConnGender(conn.gender) === "female";
 
         const pinCoords = pins.map((pin, idx) => {
             let px, py;
@@ -380,7 +570,9 @@
                     px = centerX;
                     py = centerY;
                 } else {
-                    const angle = -Math.PI / 2 + Math.PI / n + (2 * Math.PI * idx) / n;
+                    const angle = isFemale
+                        ? -Math.PI / 2 - Math.PI / n - (2 * Math.PI * idx) / n
+                        : -Math.PI / 2 + Math.PI / n + (2 * Math.PI * idx) / n;
                     px = centerX + ringR * Math.cos(angle);
                     py = centerY + ringR * Math.sin(angle);
                 }
@@ -389,27 +581,29 @@
                 const row = idx < row1Count ? 0 : 1;
                 const col = row === 0 ? idx : idx - row1Count;
                 const rowShift = row === 1 ? stagger : 0;
+                const offsetAlong = col * PIN_SPACING + rowShift;
                 if (horizontal) {
                     const startX = cx + (cw - pinSpan) / 2;
-                    px = startX + col * PIN_SPACING + rowShift;
+                    px = isFemale ? startX + pinSpan - offsetAlong : startX + offsetAlong;
                     const outerY = conn.side === "top" ? cy + 9 : cy + ch - 9;
                     const innerY = conn.side === "top" ? cy + ch - 9 : cy + 9;
                     py = row === 0 ? outerY : innerY;
                 } else {
                     const startY = cy + (ch - pinSpan) / 2;
-                    py = startY + col * PIN_SPACING + rowShift;
+                    py = isFemale ? startY + pinSpan - offsetAlong : startY + offsetAlong;
                     const outerX = conn.side === "left" ? cx + 9 : cx + cw - 9;
                     const innerX = conn.side === "left" ? cx + cw - 9 : cx + 9;
                     px = row === 0 ? outerX : innerX;
                 }
             } else {
+                const offsetAlong = idx * PIN_SPACING;
                 if (horizontal) {
                     const startX = cx + (cw - pinSpan) / 2;
-                    px = n <= 1 ? cx + cw / 2 : startX + idx * PIN_SPACING;
+                    px = n <= 1 ? cx + cw / 2 : (isFemale ? startX + pinSpan - offsetAlong : startX + offsetAlong);
                     py = cy + ch / 2;
                 } else {
                     const startY = cy + (ch - pinSpan) / 2;
-                    py = n <= 1 ? cy + ch / 2 : startY + idx * PIN_SPACING;
+                    py = n <= 1 ? cy + ch / 2 : (isFemale ? startY + pinSpan - offsetAlong : startY + offsetAlong);
                     px = cx + cw / 2;
                 }
             }
@@ -1103,9 +1297,11 @@
                 const layout = connLayouts.get(conn.id);
                 if (!layout) continue;
                 const isConnActive = isSel && state.expandedConnectorId === conn.id;
+                const gender = normalizeConnGender(conn.gender);
+                const genderCls = gender ? ` cad-conn-${gender}` : "";
                 if (layout.isCircular) {
                     g.appendChild(svgEl("circle", {
-                        class: `cad-conn-body ${isConnActive ? "active-conn" : ""}`,
+                        class: `cad-conn-body${genderCls} ${isConnActive ? "active-conn" : ""}`,
                         cx: layout.cx + layout.cw / 2,
                         cy: layout.cy + layout.ch / 2,
                         r: Math.min(layout.cw, layout.ch) / 2,
@@ -1122,7 +1318,7 @@
                     }));
                 } else {
                     g.appendChild(svgEl("rect", {
-                        class: `cad-conn-body ${isConnActive ? "active-conn" : ""}`,
+                        class: `cad-conn-body${genderCls} ${isConnActive ? "active-conn" : ""}`,
                         x: layout.cx, y: layout.cy, width: layout.cw, height: layout.ch, rx: 5,
                         "data-conn-id": conn.id,
                         "data-conn-box-id": box.id,
@@ -1139,7 +1335,7 @@
                     x: lblX, y: lblY, "text-anchor": lblAnchor,
                     "data-conn-id": conn.id,
                     "data-conn-box-id": box.id,
-                }, [document.createTextNode(conn.label)]));
+                }, [document.createTextNode(formatConnectorDisplayLabel(conn))]));
             }
 
             if (isSel && canEdit()) {
@@ -1183,32 +1379,53 @@
             }
         }
 
-        const nodes = (page.boxes || []).map((box) => {
+        const boxes = page.boxes || [];
+        const maskDefs = svgEl("defs");
+
+        const nodes = boxes.map((box, boxIdx) => {
+            const occluders = [];
+            for (let j = boxIdx + 1; j < boxes.length; j++) {
+                const o = boxes[j];
+                if (
+                    o.x < box.x + box.width + 16 &&
+                    o.x + o.width > box.x - 16 &&
+                    o.y < box.y + box.height + 16 &&
+                    o.y + o.height > box.y - 16
+                ) {
+                    occluders.push(o);
+                }
+            }
+            const isPointOccluded = (px, py) =>
+                occluders.some((o) => px >= o.x && px <= o.x + o.width && py >= o.y && py <= o.y + o.height);
+
             const g = svgEl("g", { "data-pins-box-id": box.id });
             const connLayouts = computeBoxConnectorsLayout(box);
             for (const conn of box.connectors || []) {
                 const layout = connLayouts.get(conn.id);
                 if (!layout) continue;
+                const isFemaleConn = normalizeConnGender(conn.gender) === "female";
                 for (const item of layout.pinCoords) {
                     const key = pinKey(box.id, conn.id, item.pin.id);
                     const wireCount = state.pinWireCounts.get(key) || 0;
                     const pinGroup = svgEl("g", { class: "cad-pin-item" });
 
                     pinGroup.appendChild(svgEl("circle", {
-                        class: `cad-pin-circle ${wireCount > 0 ? "has-wire" : ""}`,
+                        class: `cad-pin-circle${isFemaleConn ? " cad-pin-female" : ""} ${wireCount > 0 ? "has-wire" : ""}`,
                         cx: item.x, cy: item.y, r: 5.4,
                     }));
                     pinGroup.appendChild(svgEl("text", {
                         class: "cad-pin-num",
                         x: item.x, y: item.y + 2.6, "text-anchor": "middle",
                     }, [document.createTextNode(item.pin.number)]));
-                    pinGroup.appendChild(svgEl("circle", {
-                        class: "cad-pin-hit",
-                        cx: item.x, cy: item.y, r: 8.5,
-                        "data-box-id": box.id,
-                        "data-conn-id": conn.id,
-                        "data-pin-id": item.pin.id,
-                    }));
+                    if (!isPointOccluded(item.x, item.y)) {
+                        pinGroup.appendChild(svgEl("circle", {
+                            class: "cad-pin-hit",
+                            cx: item.x, cy: item.y, r: 8.5,
+                            "data-box-id": box.id,
+                            "data-conn-id": conn.id,
+                            "data-pin-id": item.pin.id,
+                        }));
+                    }
                     g.appendChild(pinGroup);
                 }
 
@@ -1266,10 +1483,41 @@
                 }
             }
             state.pinBoxDomMap.set(box.id, g);
+            if (occluders.length > 0) {
+                const safeId = String(box.id).replace(/[^a-zA-Z0-9_-]/g, "_");
+                const maskId = `pin-mask-${safeId}`;
+                const mask = svgEl("mask", {
+                    id: maskId,
+                    maskUnits: "userSpaceOnUse",
+                    x: box.x - 2000,
+                    y: box.y - 2000,
+                    width: box.width + 4000,
+                    height: box.height + 4000,
+                });
+                mask.appendChild(svgEl("rect", {
+                    x: box.x - 2000,
+                    y: box.y - 2000,
+                    width: box.width + 4000,
+                    height: box.height + 4000,
+                    fill: "white",
+                }));
+                for (const o of occluders) {
+                    mask.appendChild(svgEl("rect", {
+                        x: o.x,
+                        y: o.y,
+                        width: o.width,
+                        height: o.height,
+                        rx: 8,
+                        fill: "black",
+                    }));
+                }
+                maskDefs.appendChild(mask);
+                return svgEl("g", { mask: `url(#${maskId})` }, g);
+            }
             return g;
         });
 
-        layer.replaceChildren(...nodes);
+        layer.replaceChildren(...(maskDefs.childNodes.length ? [maskDefs] : []), ...nodes);
     }
 
     function renderTerminationsLayer(page) {
@@ -1579,6 +1827,7 @@
     // =========================================================================
     function renderCatalogPalette() {
         if (!state.catalog) return;
+        renderUserConnectorLibrary();
         const list = document.getElementById("connectorCatalogList");
         if (list) {
             list.replaceChildren(
@@ -1613,6 +1862,91 @@
         }
 
         renderWireColorSwatches();
+    }
+
+    function summarizePresetTooltip(preset) {
+        const labeled = (preset.pins || []).filter((p) => (p.label || "").trim());
+        const base = preset.description ? `${preset.description}\n` : "";
+        if (labeled.length === 0) return `${base}${preset.pinCount} pins (click to add)`;
+        const preview = labeled.slice(0, 6).map((p) => `${p.number}:${p.label}`).join(", ");
+        const suffix = labeled.length > 6 ? `, +${labeled.length - 6} more` : "";
+        return `${base}${preset.pinCount} pins — ${preview}${suffix}`;
+    }
+
+    function renderUserConnectorLibrary() {
+        const list = document.getElementById("userConnectorList");
+        const hint = document.getElementById("userConnectorEmptyHint");
+        const presets = state.userConnectors || [];
+        if (hint) {
+            if (!state.auth.authenticated) {
+                hint.textContent = "Sign in to save reusable connectors with pre-defined pinouts.";
+                hint.hidden = false;
+            } else if (presets.length === 0) {
+                hint.textContent = "No saved connectors yet. Click + Define, right-click a connector, or click 💾 Save to Library in the right inspector.";
+                hint.hidden = false;
+            } else {
+                hint.hidden = true;
+            }
+        }
+        if (!list) return;
+        list.replaceChildren(
+            ...presets.map((c) =>
+                domEl("div", { className: "cad-user-conn-row" }, [
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-conn-preset-btn",
+                        title: summarizePresetTooltip(c),
+                        onClick: () => handleAddConnectorPreset(c),
+                    }, [
+                        domEl("span", { textContent: c.name }),
+                        domEl("span", {
+                            className: "cad-conn-pins-pill",
+                            textContent: `${c.pinCount}p${c.gender === "male" ? " · M" : c.gender === "female" ? " · F" : ""}`,
+                        }),
+                    ]),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-conn-mini-btn",
+                        title: `Edit ${c.name}`,
+                        textContent: "✎",
+                        onClick: () => openConnectorLibraryModal({ editingPreset: c }),
+                    }),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-conn-mini-btn danger",
+                        title: `Delete ${c.name}`,
+                        textContent: "✕",
+                        onClick: async () => {
+                            if (!confirm(`Delete saved connector "${c.name}" from your library?`)) return;
+                            const resp = await fetch(`/api/connectors/${encodeURIComponent(c.id)}`, { method: "DELETE" });
+                            if (resp.ok) {
+                                await refreshUserConnectors();
+                            }
+                        },
+                    }),
+                ])
+            )
+        );
+    }
+
+    async function refreshUserConnectors() {
+        if (!state.auth.authenticated) {
+            state.userConnectors = [];
+            renderUserConnectorLibrary();
+            renderInspector();
+            return;
+        }
+        try {
+            const resp = await fetch("/api/connectors");
+            if (resp.ok) {
+                const payload = await resp.json();
+                state.userConnectors = payload.connectors || [];
+            }
+        } catch (err) {
+            console.error("Failed to load user connector library:", err);
+        }
+        renderUserConnectorLibrary();
+        renderInspector();
     }
 
     function renderWireColorSwatches() {
@@ -1673,12 +2007,56 @@
         }
     }
 
+    function findNonOverlappingBoxPosition(page, box) {
+        const margin = 20;
+        const gap = 40;
+        const boxes = page.boxes || [];
+        const overlapsAny = (cx, cy) =>
+            boxes.some(
+                (other) =>
+                    cx < other.x + other.width + margin &&
+                    cx + box.width + margin > other.x &&
+                    cy < other.y + other.height + margin &&
+                    cy + box.height + margin > other.y
+            );
+
+        const preferHorizontal = box.height > box.width * 1.3;
+        const dxStep = snap(box.width + gap);
+        const dyStep = snap(box.height + gap);
+
+        for (let step = 1; step <= 20; step++) {
+            const cx = preferHorizontal ? snap(box.x + step * dxStep) : snap(box.x);
+            const cy = preferHorizontal ? snap(box.y) : snap(box.y + step * dyStep);
+            if (!overlapsAny(cx, cy)) return { x: cx, y: cy };
+        }
+        for (let step = 1; step <= 20; step++) {
+            const cx = snap(box.x + step * dxStep);
+            const cy = snap(box.y + step * dyStep);
+            if (!overlapsAny(cx, cy)) return { x: cx, y: cy };
+        }
+        return { x: snap(box.x + dxStep), y: snap(box.y + dyStep) };
+    }
+
     function makePinsArray(count, startNum = 1) {
         const arr = [];
         for (let i = 0; i < count; i++) {
             arr.push({ id: uid("pin"), number: String(startNum + i), label: "", awg: "", breaker: "", notes: "" });
         }
         return arr;
+    }
+
+    function makePinsFromPreset(preset) {
+        if (Array.isArray(preset.pins) && preset.pins.length > 0) {
+            return preset.pins.map((p, idx) => ({
+                id: uid("pin"),
+                number: String(p.number || idx + 1),
+                label: p.label || "",
+                awg: p.awg || "",
+                breaker: p.breaker || "",
+                notes: p.notes || "",
+            }));
+        }
+        return makePinsArray(preset.pinCount || 1);
     }
 
     function centerWorldCoords() {
@@ -1705,8 +2083,9 @@
                 side: "bottom",
                 offset: 0.5,
                 layout: preset.layout || "single",
+                gender: normalizeConnGender(preset.gender),
                 hideWireLabels: false,
-                pins: makePinsArray(preset.pinCount),
+                pins: makePinsFromPreset(preset),
             };
             selectedBox.connectors.push(newConn);
             ensureBoxFitsConnectors(selectedBox);
@@ -1716,10 +2095,11 @@
         }
 
         const c = centerWorldCoords();
+        const pins = makePinsFromPreset(preset);
         const box = {
             id: uid("box"),
             label: preset.name,
-            subtitle: `${preset.pinCount}-Pin Connector`,
+            subtitle: preset.description || `${pins.length}-Pin Connector`,
             x: snap(c.x - 100),
             y: snap(c.y - 60),
             width: 170,
@@ -1733,8 +2113,9 @@
                     side: "bottom",
                     offset: 0.5,
                     layout: preset.layout || "single",
+                    gender: normalizeConnGender(preset.gender),
                     hideWireLabels: false,
-                    pins: makePinsArray(preset.pinCount),
+                    pins,
                 },
             ],
         };
@@ -1743,6 +2124,271 @@
         state.selection = { type: "box", id: box.id };
         state.expandedConnectorId = box.connectors[0].id;
         renderAll();
+    }
+
+    // =========================================================================
+    // PIN COPY / MULTI-APPLY & SAVED CONNECTOR LIBRARY MODALS
+    // =========================================================================
+    function copyConnectorPins(box, conn) {
+        const snapPins = (conn.pins || []).map((p, idx) => ({
+            number: String(p.number || idx + 1),
+            label: p.label || "",
+            awg: p.awg || "",
+            breaker: p.breaker || "",
+            notes: p.notes || "",
+        }));
+        const copied = {
+            sourceLabel: `${box.label} · ${conn.label || "Connector"}`,
+            layout: conn.layout || "single",
+            pins: snapPins,
+        };
+        state.copiedPinout = copied;
+        try {
+            sessionStorage.setItem("sw_copied_pinout", JSON.stringify(copied));
+        } catch (_) {}
+        renderInspector();
+    }
+
+    function applyPinDefinitionsToConnector(box, targetConn, sourcePins) {
+        if (!Array.isArray(targetConn.pins)) targetConn.pins = [];
+        for (let i = 0; i < sourcePins.length; i++) {
+            const src = sourcePins[i];
+            if (i < targetConn.pins.length) {
+                targetConn.pins[i].label = src.label || "";
+                targetConn.pins[i].awg = src.awg || "";
+                targetConn.pins[i].breaker = src.breaker || "";
+                targetConn.pins[i].notes = src.notes || "";
+            } else {
+                targetConn.pins.push({
+                    id: uid("pin"),
+                    number: String(src.number || i + 1),
+                    label: src.label || "",
+                    awg: src.awg || "",
+                    breaker: src.breaker || "",
+                    notes: src.notes || "",
+                });
+            }
+        }
+        ensureBoxFitsConnectors(box);
+    }
+
+    function pasteConnectorPins(box, targetConn) {
+        if (!canEdit() || !state.copiedPinout || !Array.isArray(state.copiedPinout.pins)) return;
+        pushUndo();
+        applyPinDefinitionsToConnector(box, targetConn, state.copiedPinout.pins);
+        const page = activePage();
+        if (page) recomputePagePinIndex(page);
+        renderAll();
+    }
+
+    function closeApplyPinsModal() {
+        const modal = document.getElementById("applyPinsModal");
+        if (modal) modal.hidden = true;
+        state.applyPinsSource = null;
+    }
+
+    function openApplyPinsModal(sourcePage, sourceBox, sourceConn) {
+        if (!canEdit()) return openAuthModal();
+        const modal = document.getElementById("applyPinsModal");
+        const summary = document.getElementById("applyPinsSourceSummary");
+        const list = document.getElementById("applyPinsTargetList");
+        const errEl = document.getElementById("applyPinsErrorMsg");
+        if (!modal || !list || !state.project) return;
+        if (errEl) errEl.hidden = true;
+
+        const srcPins = (sourceConn.pins || []).map((p, idx) => ({
+            number: String(p.number || idx + 1),
+            label: p.label || "",
+            awg: p.awg || "",
+            breaker: p.breaker || "",
+            notes: p.notes || "",
+        }));
+        state.applyPinsSource = {
+            pageId: sourcePage.id,
+            boxId: sourceBox.id,
+            connId: sourceConn.id,
+            label: `${sourceBox.label} · ${sourceConn.label || "Connector"}`,
+            pins: srcPins,
+        };
+
+        if (summary) {
+            const labeledCount = srcPins.filter((p) => p.label.trim()).length;
+            summary.textContent = `Source: ${state.applyPinsSource.label} (${srcPins.length} pins, ${labeledCount} labeled)`;
+        }
+
+        const orderedPages = [
+            sourcePage,
+            ...(state.project.pages || []).filter((p) => p.id !== sourcePage.id),
+        ];
+        const children = [];
+        for (const pg of orderedPages) {
+            const targets = [];
+            for (const bx of pg.boxes || []) {
+                for (const cn of bx.connectors || []) {
+                    if (pg.id === sourcePage.id && cn.id === sourceConn.id) continue;
+                    targets.push({ pg, bx, cn });
+                }
+            }
+            if (targets.length === 0) continue;
+            children.push(domEl("div", { className: "cad-apply-sheet-hdr", textContent: pg.name }));
+            for (const { bx, cn } of targets) {
+                const pinLen = (cn.pins || []).length;
+                children.push(
+                    domEl("label", { className: "cad-apply-target-row" }, [
+                        domEl("span", { className: "cad-apply-target-left" }, [
+                            domEl("input", {
+                                type: "checkbox",
+                                className: "apply-pin-target-cb",
+                                "data-page-id": pg.id,
+                                "data-box-id": bx.id,
+                                "data-conn-id": cn.id,
+                                "data-pin-count": String(pinLen),
+                            }),
+                            domEl("span", { textContent: `${bx.label} · ${cn.label || "Connector"}` }),
+                        ]),
+                        domEl("span", { className: "cad-conn-pins-pill", textContent: `${pinLen}p` }),
+                    ])
+                );
+            }
+        }
+
+        if (children.length === 0) {
+            list.replaceChildren(
+                domEl("div", { className: "cad-micro-note", textContent: "No other connectors exist in this project yet." })
+            );
+        } else {
+            list.replaceChildren(...children);
+        }
+        modal.hidden = false;
+    }
+
+    function closeConnectorLibraryModal() {
+        const modal = document.getElementById("connectorLibraryModal");
+        if (modal) modal.hidden = true;
+        state.libraryModalState = { editingId: null, pins: [] };
+    }
+
+    function renderLibConnPinsList() {
+        const list = document.getElementById("libConnPinsList");
+        const countInput = document.getElementById("libConnPinCountInput");
+        if (!list) return;
+        const pins = state.libraryModalState.pins || [];
+        if (countInput) countInput.value = String(pins.length);
+
+        list.replaceChildren(
+            ...pins.map((p, idx) =>
+                domEl("div", { className: "cad-lib-pin-row" }, [
+                    domEl("span", { className: "cad-pin-num-tag", textContent: String(p.number || idx + 1) }),
+                    domEl("input", {
+                        type: "text",
+                        className: "cad-input cad-input-sm",
+                        placeholder: "Pin label...",
+                        value: p.label || "",
+                        maxlength: "120",
+                        onInput: (e) => { p.label = e.target.value; },
+                    }),
+                    domEl("input", {
+                        type: "text",
+                        className: "cad-input cad-input-sm",
+                        placeholder: "AWG",
+                        value: p.awg || "",
+                        maxlength: "16",
+                        onInput: (e) => { p.awg = e.target.value; },
+                    }),
+                    domEl("input", {
+                        type: "text",
+                        className: "cad-input cad-input-sm",
+                        placeholder: "CB",
+                        value: p.breaker || "",
+                        maxlength: "24",
+                        onInput: (e) => { p.breaker = e.target.value; },
+                    }),
+                    domEl("input", {
+                        type: "text",
+                        className: "cad-input cad-input-sm",
+                        placeholder: "Notes...",
+                        value: p.notes || "",
+                        maxlength: "400",
+                        onInput: (e) => { p.notes = e.target.value; },
+                    }),
+                ])
+            )
+        );
+    }
+
+    function openConnectorLibraryModal({ editingPreset = null, fromConnector = null, fromBox = null } = {}) {
+        if (!state.auth.authenticated) {
+            openAuthModal("login");
+            return;
+        }
+        const modal = document.getElementById("connectorLibraryModal");
+        const titleEl = document.getElementById("connectorLibraryModalTitle");
+        const nameEl = document.getElementById("libConnName");
+        const shortEl = document.getElementById("libConnShortName");
+        const layoutEl = document.getElementById("libConnLayout");
+        const genderEl = document.getElementById("libConnGender");
+        const descEl = document.getElementById("libConnDesc");
+        const errEl = document.getElementById("libConnErrorMsg");
+        const submitBtn = document.getElementById("libConnSubmitBtn");
+        if (!modal) return;
+        if (errEl) errEl.hidden = true;
+
+        let pins = [];
+        if (editingPreset) {
+            state.libraryModalState.editingId = editingPreset.id;
+            if (titleEl) titleEl.textContent = "Edit Saved Connector";
+            if (submitBtn) submitBtn.textContent = "Save Changes";
+            if (nameEl) nameEl.value = editingPreset.name || "";
+            if (shortEl) shortEl.value = editingPreset.shortName || "";
+            if (layoutEl) layoutEl.value = editingPreset.layout || "single";
+            if (genderEl) genderEl.value = normalizeConnGender(editingPreset.gender);
+            if (descEl) descEl.value = editingPreset.description || "";
+            pins = (editingPreset.pins || []).map((p, idx) => ({
+                number: String(p.number || idx + 1),
+                label: p.label || "",
+                awg: p.awg || "",
+                breaker: p.breaker || "",
+                notes: p.notes || "",
+            }));
+        } else if (fromConnector) {
+            state.libraryModalState.editingId = null;
+            if (titleEl) titleEl.textContent = "Save Connector to Library";
+            if (submitBtn) submitBtn.textContent = "Save to Library";
+            const connLbl = (fromConnector.label || "").trim();
+            const boxLbl = (fromBox?.label || "").trim();
+            const defaultName = boxLbl && connLbl ? `${boxLbl} ${connLbl}` : (connLbl || boxLbl || "Custom Connector");
+            if (nameEl) nameEl.value = defaultName.slice(0, 80);
+            if (shortEl) shortEl.value = (connLbl || defaultName).slice(0, 32);
+            if (layoutEl) layoutEl.value = fromConnector.layout || "single";
+            if (genderEl) genderEl.value = normalizeConnGender(fromConnector.gender);
+            if (descEl) descEl.value = "";
+            pins = (fromConnector.pins || []).map((p, idx) => ({
+                number: String(p.number || idx + 1),
+                label: p.label || "",
+                awg: p.awg || "",
+                breaker: p.breaker || "",
+                notes: p.notes || "",
+            }));
+        } else {
+            state.libraryModalState.editingId = null;
+            if (titleEl) titleEl.textContent = "Define Saved Connector";
+            if (submitBtn) submitBtn.textContent = "Save to Library";
+            if (nameEl) nameEl.value = "";
+            if (shortEl) shortEl.value = "";
+            if (layoutEl) layoutEl.value = "dual-dsub";
+            if (genderEl) genderEl.value = "";
+            if (descEl) descEl.value = "";
+            for (let i = 1; i <= 9; i++) {
+                pins.push({ number: String(i), label: "", awg: "", breaker: "", notes: "" });
+            }
+        }
+        if (pins.length === 0) {
+            pins.push({ number: "1", label: "", awg: "", breaker: "", notes: "" });
+        }
+        state.libraryModalState.pins = pins;
+        renderLibConnPinsList();
+        modal.hidden = false;
+        requestAnimationFrame(() => nameEl?.focus());
     }
 
     function addBlankBox(isSystemBlock) {
@@ -1877,7 +2523,7 @@
             }
             const svHidden = svNetConns.filter((x) => x.conn.hideWireLabels).length;
 
-            body.replaceChildren(
+            const sheetCards = [
                 domEl("div", { className: "cad-section-title", textContent: `Sheet: ${page.name}` }),
                 domEl("div", { className: "cad-insp-card" }, [
                     domEl("label", { className: "cad-field-label" }, [
@@ -1947,8 +2593,9 @@
                     domEl("p", { className: "cad-micro-note", textContent: "• Double-click a box header, pin, or termination to quick-rename." }),
                     domEl("p", { className: "cad-micro-note", textContent: "• Double-click a wire to add a bend; right-click bend to remove." }),
                     domEl("p", { className: "cad-micro-note", textContent: "• Shift+Click multiple boxes/terminations to drag them together." }),
-                ])
-            );
+                ]),
+            ];
+            body.replaceChildren(...sheetCards.filter(Boolean));
             return;
         }
 
@@ -1956,12 +2603,30 @@
             const box = page.boxes.find((b) => b.id === state.selection.id);
             if (!box) return;
 
+            const userPresets = state.userConnectors || [];
+            const stdPresets = state.catalog?.connectors || [];
             const addConnSelect = domEl("select", { className: "cad-select cad-select-sm", disabled }, [
                 domEl("option", { value: "", textContent: "+ Add connector preset..." }),
-                ...(state.catalog?.connectors || []).map((c) => domEl("option", { value: c.id, textContent: `${c.name} (${c.pinCount}p)` })),
+                userPresets.length > 0
+                    ? domEl(
+                          "optgroup",
+                          { label: "My Saved Connectors" },
+                          userPresets.map((c) => domEl("option", { value: c.id, textContent: `${c.name} (${c.pinCount}p)` }))
+                      )
+                    : null,
+                userPresets.length > 0
+                    ? domEl(
+                          "optgroup",
+                          { label: "Standard Connectors" },
+                          stdPresets.map((c) => domEl("option", { value: c.id, textContent: `${c.name} (${c.pinCount}p)` }))
+                      )
+                    : null,
+                ...(userPresets.length === 0
+                    ? stdPresets.map((c) => domEl("option", { value: c.id, textContent: `${c.name} (${c.pinCount}p)` }))
+                    : []),
             ]);
             addConnSelect.addEventListener("change", () => {
-                const preset = (state.catalog?.connectors || []).find((c) => c.id === addConnSelect.value);
+                const preset = [...userPresets, ...stdPresets].find((c) => c.id === addConnSelect.value);
                 if (preset) handleAddConnectorPreset(preset);
                 addConnSelect.value = "";
             });
@@ -2091,64 +2756,90 @@
                             }),
                         ]),
                     ]),
-                    domEl("label", { className: "cad-field-label" }, [
-                        domEl("span", { textContent: "Edge Position" }),
-                        domEl("input", {
-                            type: "range",
-                            min: "0.1",
-                            max: "0.9",
-                            step: "0.05",
-                            value: String(conn.offset),
+                    domEl("div", { className: "cad-conn-tool-row" }, [
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            textContent: "Copy Pins",
+                            title: "Copy pin definitions from this connector",
+                            onClick: () => copyConnectorPins(box, conn),
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            disabled: disabled || !state.copiedPinout,
+                            textContent: "Paste Pins",
+                            title: state.copiedPinout
+                                ? `Paste ${state.copiedPinout.pins.length} pins from ${state.copiedPinout.sourceLabel}`
+                                : "Copy pins from another connector first",
+                            onClick: () => pasteConnectorPins(box, conn),
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
                             disabled,
-                            onPointerdown: () => {
-                                if (canEdit()) pushUndo();
-                            },
-                            onInput: (e) => {
-                                conn.offset = parseFloat(e.target.value);
-                                renderBoxesLayer(page);
-                                renderPinsLayer(page);
-                                updateConnectedWiresFast(
-                                    page,
-                                    (w) =>
-                                        (w.from.type === "pin" && w.from.boxId === box.id) ||
-                                        (w.to.type === "pin" && w.to.boxId === box.id)
-                                );
-                            },
-                            onChange: () => {
-                                renderAll();
-                            },
+                            textContent: "Apply to…",
+                            title: "Copy these pin definitions to multiple connectors",
+                            onClick: () => openApplyPinsModal(page, box, conn),
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm cad-btn-primary",
+                            textContent: "💾 Save to Library",
+                            title: "Save this connector & its pin definitions to your library",
+                            onClick: () => openConnectorLibraryModal({ fromConnector: conn, fromBox: box }),
                         }),
                     ]),
+                    domEl("div", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Connector Gender" }),
+                        buildConnectorGenderButtons(box, conn, disabled),
+                    ]),
+                    domEl("div", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Edge Alignment" }),
+                        buildEdgeAlignButtons(box, conn.side || "bottom", disabled),
+                        buildEdgeOrderButtons(box, conn, disabled, null, false),
+                    ]),
                     isExp
-                        ? domEl("div", { className: "cad-pin-editor-list" }, conn.pins.map((p) =>
-                              domEl("div", { className: "cad-pin-edit-row" }, [
-                                  domEl("span", { className: "cad-pin-num-tag", textContent: p.number }),
-                                  domEl("input", {
-                                      type: "text",
-                                      className: "cad-input cad-input-sm",
-                                      placeholder: "Pin label...",
-                                      value: p.label || "",
-                                      "data-inspector-pin-id": p.id,
-                                      disabled,
-                                      onChange: (e) => {
-                                          pushUndo();
-                                          p.label = e.target.value;
-                                          renderAll();
-                                      },
+                        ? domEl("div", { className: "cad-pin-editor-list" }, [
+                              ...conn.pins.map((p) =>
+                                  domEl("div", { className: "cad-pin-edit-row" }, [
+                                      domEl("span", { className: "cad-pin-num-tag", textContent: p.number }),
+                                      domEl("input", {
+                                          type: "text",
+                                          className: "cad-input cad-input-sm",
+                                          placeholder: "Pin label...",
+                                          value: p.label || "",
+                                          "data-inspector-pin-id": p.id,
+                                          disabled,
+                                          onChange: (e) => {
+                                              pushUndo();
+                                              p.label = e.target.value;
+                                              renderAll();
+                                          },
+                                      }),
+                                      domEl("input", {
+                                          type: "text",
+                                          className: "cad-input cad-input-sm",
+                                          placeholder: "AWG",
+                                          value: p.awg || "",
+                                          disabled,
+                                          onChange: (e) => {
+                                              pushUndo();
+                                              p.awg = e.target.value;
+                                          },
+                                      }),
+                                  ])
+                              ),
+                              domEl("div", { className: "cad-row-inline", style: { marginTop: "0.35rem" } }, [
+                                  domEl("button", {
+                                      type: "button",
+                                      className: "cad-btn cad-btn-sm cad-btn-primary",
+                                      style: { width: "100%" },
+                                      textContent: "💾 Save Pinout to My Library",
+                                      onClick: () => openConnectorLibraryModal({ fromConnector: conn, fromBox: box }),
                                   }),
-                                  domEl("input", {
-                                      type: "text",
-                                      className: "cad-input cad-input-sm",
-                                      placeholder: "AWG",
-                                      value: p.awg || "",
-                                      disabled,
-                                      onChange: (e) => {
-                                          pushUndo();
-                                          p.awg = e.target.value;
-                                      },
-                                  }),
-                              ])
-                          ))
+                              ]),
+                          ])
                         : null,
                 ]);
             });
@@ -2238,8 +2929,9 @@
                                 pushUndo();
                                 const copy = clone(box);
                                 copy.id = uid("box");
-                                copy.x += 30;
-                                copy.y += 30;
+                                const pos = findNonOverlappingBoxPosition(page, box);
+                                copy.x = pos.x;
+                                copy.y = pos.y;
                                 copy.label = `${box.label} Copy`;
                                 copy.connectors.forEach((c) => {
                                     c.id = uid("conn");
@@ -2657,13 +3349,16 @@
                     conn.side = side;
                     ensureBoxFitsConnectors(box);
                     renderAll();
-                    sideButtons.forEach((b) => b.button.classList.toggle("active", b.side === side));
+                    openConnectorMenu(page, box, conn, clientX, clientY);
                 },
             });
             sideButtons.push({ side, button: btn });
         });
 
-        menu.replaceChildren(
+        const refreshMenu = () => openConnectorMenu(page, box, conn, clientX, clientY);
+        const orderRow = buildEdgeOrderButtons(box, conn, disabled, refreshMenu, true);
+
+        const menuItems = [
             domEl("div", {
                 className: "cad-ctx-header",
                 textContent: `${box.label} · ${conn.label || "Connector"}`,
@@ -2673,34 +3368,19 @@
                 domEl("div", { className: "cad-ctx-side-grid" }, sideButtons.map((b) => b.button)),
             ]),
             domEl("div", { className: "cad-ctx-section" }, [
-                domEl("span", { className: "cad-ctx-label", textContent: "Edge Position" }),
-                domEl("input", {
-                    type: "range",
-                    className: "cad-ctx-slider",
-                    min: "0.1",
-                    max: "0.9",
-                    step: "0.05",
-                    value: String(conn.offset),
-                    disabled,
-                    onPointerdown: () => {
-                        if (canEdit()) pushUndo();
-                    },
-                    onInput: (e) => {
-                        conn.offset = parseFloat(e.target.value);
-                        renderBoxesLayer(page);
-                        renderPinsLayer(page);
-                        updateConnectedWiresFast(
-                            page,
-                            (w) =>
-                                (w.from.type === "pin" && w.from.boxId === box.id) ||
-                                (w.to.type === "pin" && w.to.boxId === box.id)
-                        );
-                    },
-                    onChange: () => {
-                        renderAll();
-                    },
-                }),
+                domEl("span", { className: "cad-ctx-label", textContent: "Connector Gender" }),
+                buildConnectorGenderButtons(box, conn, disabled, refreshMenu),
             ]),
+            domEl("div", { className: "cad-ctx-section" }, [
+                domEl("span", { className: "cad-ctx-label", textContent: "Edge Alignment" }),
+                buildEdgeAlignButtons(box, conn.side || "bottom", disabled, refreshMenu),
+            ]),
+            orderRow
+                ? domEl("div", { className: "cad-ctx-section" }, [
+                      domEl("span", { className: "cad-ctx-label", textContent: "Order on Edge" }),
+                      orderRow,
+                  ])
+                : null,
             domEl("div", { className: "cad-ctx-divider" }),
             domEl("button", {
                 type: "button",
@@ -2709,6 +3389,46 @@
                 onClick: () => {
                     closeConnectorMenu();
                     openConnectorInspector(box.id, conn.id, null, true);
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                textContent: "Copy Pin Definitions",
+                onClick: () => {
+                    closeConnectorMenu();
+                    copyConnectorPins(box, conn);
+                },
+            }),
+            state.copiedPinout
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item",
+                      disabled,
+                      textContent: `Paste Pin Definitions (${state.copiedPinout.pins.length}p)`,
+                      onClick: () => {
+                          closeConnectorMenu();
+                          pasteConnectorPins(box, conn);
+                      },
+                  })
+                : null,
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                disabled,
+                textContent: "Apply Pins to Connectors…",
+                onClick: () => {
+                    closeConnectorMenu();
+                    openApplyPinsModal(page, box, conn);
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                textContent: "Save to My Library…",
+                onClick: () => {
+                    closeConnectorMenu();
+                    openConnectorLibraryModal({ fromConnector: conn, fromBox: box });
                 },
             }),
             domEl("div", { className: "cad-ctx-divider" }),
@@ -2732,8 +3452,9 @@
                     }
                     renderAll();
                 },
-            })
-        );
+            }),
+        ];
+        menu.replaceChildren(...menuItems.filter(Boolean));
 
         menu.hidden = false;
         const wrapRect = wrap.getBoundingClientRect();
@@ -3808,8 +4529,10 @@
                 ".cad-box-title{fill:#ffffff;font-family:sans-serif;font-size:12px;font-weight:700;}" +
                 ".cad-box-subtitle{fill:rgba(255,255,255,0.8);font-family:sans-serif;font-size:9.5px;}" +
                 ".cad-conn-body{fill:#e2e8f0;stroke:#64748b;stroke-width:1.2;}" +
+                ".cad-conn-body.cad-conn-female{stroke-dasharray:3.5 2;}" +
                 ".cad-conn-label{fill:#0f172a;font-family:sans-serif;font-size:9.5px;font-weight:700;}" +
                 ".cad-pin-circle{fill:#ffffff;stroke:#334155;stroke-width:1.5;}" +
+                ".cad-pin-circle.cad-pin-female{stroke-dasharray:2.5 1.5;}" +
                 ".cad-pin-circle.has-wire{fill:#bae6fd;stroke:#0284c7;}" +
                 ".cad-pin-num{fill:#0f172a;font-family:monospace;font-size:7.5px;font-weight:700;}" +
                 ".cad-pin-inline-lbl{fill:#475569;font-family:sans-serif;font-size:8px;font-weight:500;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round;}" +
@@ -3846,7 +4569,7 @@
     function syncActiveProjectLabel() {
         const nameEl = document.getElementById("activeProjectName");
         if (nameEl) {
-            nameEl.textContent = state.project?.name || "Sample Wiring Schematic";
+            nameEl.textContent = state.project?.name || "Untitled Wiring Project";
         }
     }
 
@@ -4222,6 +4945,16 @@
             applyTheme(!document.body.classList.contains("dark-mode"));
         });
 
+        try {
+            const rawCopied = sessionStorage.getItem("sw_copied_pinout");
+            if (rawCopied) {
+                const parsedCopied = JSON.parse(rawCopied);
+                if (parsedCopied && Array.isArray(parsedCopied.pins)) {
+                    state.copiedPinout = parsedCopied;
+                }
+            }
+        } catch (_) {}
+
         const [authResp, catResp, projResp] = await Promise.all([
             fetch("/api/auth/status"),
             fetch("/api/catalog"),
@@ -4229,6 +4962,7 @@
         ]);
         state.auth = await authResp.json();
         state.catalog = await catResp.json();
+        state.userConnectors = state.catalog.userConnectors || [];
         state.project = await projResp.json();
         state.activeProjectId = state.project.projectId || null;
         state.activePageId = state.project.pages[0]?.id || null;
@@ -4434,6 +5168,120 @@
         });
         document.getElementById("createBlankProjectBtn")?.addEventListener("click", () => createProjectOnServer("blank"));
         document.getElementById("createStarterProjectBtn")?.addEventListener("click", () => createProjectOnServer("starter"));
+        document.getElementById("newLibraryConnectorBtn")?.addEventListener("click", () => openConnectorLibraryModal());
+        document.getElementById("closeLibConnModalBtn")?.addEventListener("click", closeConnectorLibraryModal);
+        document.getElementById("cancelLibConnBtn")?.addEventListener("click", closeConnectorLibraryModal);
+        document.getElementById("connectorLibraryModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "connectorLibraryModal") closeConnectorLibraryModal();
+        });
+        document.getElementById("libConnAddPinBtn")?.addEventListener("click", () => {
+            const pins = state.libraryModalState.pins;
+            if (pins.length >= 80) return;
+            pins.push({ number: String(pins.length + 1), label: "", awg: "", breaker: "", notes: "" });
+            renderLibConnPinsList();
+        });
+        document.getElementById("libConnRemovePinBtn")?.addEventListener("click", () => {
+            const pins = state.libraryModalState.pins;
+            if (pins.length <= 1) return;
+            pins.pop();
+            renderLibConnPinsList();
+        });
+        document.getElementById("libConnApplyPinCountBtn")?.addEventListener("click", () => {
+            const rawCount = parseInt(document.getElementById("libConnPinCountInput")?.value || "1", 10);
+            const targetCount = Math.max(1, Math.min(80, Number.isFinite(rawCount) ? rawCount : 1));
+            const pins = state.libraryModalState.pins;
+            while (pins.length < targetCount) {
+                pins.push({ number: String(pins.length + 1), label: "", awg: "", breaker: "", notes: "" });
+            }
+            if (pins.length > targetCount) {
+                pins.length = targetCount;
+            }
+            renderLibConnPinsList();
+        });
+        document.getElementById("connectorLibraryForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById("libConnErrorMsg");
+            if (errEl) errEl.hidden = true;
+            const name = (document.getElementById("libConnName")?.value || "").trim();
+            const shortName = (document.getElementById("libConnShortName")?.value || "").trim();
+            const layout = document.getElementById("libConnLayout")?.value || "single";
+            const gender = normalizeConnGender(document.getElementById("libConnGender")?.value || "");
+            const description = (document.getElementById("libConnDesc")?.value || "").trim();
+            const pins = state.libraryModalState.pins || [];
+
+            if (!name) {
+                if (errEl) {
+                    errEl.textContent = "Connector name is required.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+
+            const editingId = state.libraryModalState.editingId;
+            const url = editingId ? `/api/connectors/${encodeURIComponent(editingId)}` : "/api/connectors";
+            const method = editingId ? "PUT" : "POST";
+            const resp = await fetch(url, {
+                method,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, shortName, layout, gender, description, pins }),
+            });
+            const payload = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                if (errEl) {
+                    errEl.textContent = payload.error || "Could not save connector.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            closeConnectorLibraryModal();
+            await refreshUserConnectors();
+        });
+
+        document.getElementById("closeApplyPinsModalBtn")?.addEventListener("click", closeApplyPinsModal);
+        document.getElementById("cancelApplyPinsBtn")?.addEventListener("click", closeApplyPinsModal);
+        document.getElementById("applyPinsModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "applyPinsModal") closeApplyPinsModal();
+        });
+        document.getElementById("applyPinsSelectMatchingBtn")?.addEventListener("click", () => {
+            const srcLen = state.applyPinsSource?.pins?.length || 0;
+            document.querySelectorAll(".apply-pin-target-cb").forEach((cb) => {
+                cb.checked = parseInt(cb.dataset.pinCount || "0", 10) === srcLen;
+            });
+        });
+        document.getElementById("applyPinsSelectAllBtn")?.addEventListener("click", () => {
+            document.querySelectorAll(".apply-pin-target-cb").forEach((cb) => { cb.checked = true; });
+        });
+        document.getElementById("applyPinsClearAllBtn")?.addEventListener("click", () => {
+            document.querySelectorAll(".apply-pin-target-cb").forEach((cb) => { cb.checked = false; });
+        });
+        document.getElementById("applyPinsForm")?.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById("applyPinsErrorMsg");
+            if (errEl) errEl.hidden = true;
+            const checked = Array.from(document.querySelectorAll(".apply-pin-target-cb:checked"));
+            if (checked.length === 0) {
+                if (errEl) {
+                    errEl.textContent = "Select at least one target connector.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            const srcPins = state.applyPinsSource?.pins || [];
+            pushUndo();
+            for (const cb of checked) {
+                const pg = (state.project?.pages || []).find((p) => p.id === cb.dataset.pageId);
+                const bx = (pg?.boxes || []).find((b) => b.id === cb.dataset.boxId);
+                const cn = (bx?.connectors || []).find((c) => c.id === cb.dataset.connId);
+                if (bx && cn) {
+                    applyPinDefinitionsToConnector(bx, cn, srcPins);
+                }
+            }
+            const curPage = activePage();
+            if (curPage) recomputePagePinIndex(curPage);
+            closeApplyPinsModal();
+            renderAll();
+        });
+
         document.getElementById("projectsSignOutBtn")?.addEventListener("click", async () => {
             await fetch("/api/auth/logout", { method: "POST" });
             state.auth.authenticated = false;
@@ -4442,6 +5290,7 @@
             state.projects = [];
             closeProjectsModal();
             await loadCurrentProject();
+            await refreshUserConnectors();
             updateAuthUi();
         });
 
@@ -4485,6 +5334,7 @@
                 state.pendingSaveAfterAuth = false;
                 await loadCurrentProject();
             }
+            await refreshUserConnectors();
             updateAuthUi();
             renderAll();
         });
@@ -4504,6 +5354,7 @@
             const email = (document.getElementById("authRegEmail")?.value || "").trim();
             const password = document.getElementById("authRegPassword")?.value || "";
             const confirm = document.getElementById("authRegConfirm")?.value || "";
+            const loadSampleProject = Boolean(document.getElementById("authRegLoadSample")?.checked);
             const termsAccepted = Boolean(document.getElementById("authRegTerms")?.checked);
 
             if (password !== confirm) return showErr("Passwords do not match.");
@@ -4518,23 +5369,30 @@
                     password,
                     termsAccepted,
                     rememberMe: true,
+                    loadSampleProject,
                     initialProject: state.dirty ? state.project : null,
                 }),
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) return showErr(data.error || "Registration failed.");
 
+            const sampleCb = document.getElementById("authRegLoadSample");
+            if (sampleCb) sampleCb.checked = false;
+
             state.auth.authenticated = true;
             state.auth.user = data.user || null;
             state.pendingSaveAfterAuth = false;
             closeAuthModal();
-            if (state.dirty && data.activeProjectId) {
+            if (loadSampleProject && data.activeProjectId) {
+                await loadProjectById(data.activeProjectId);
+            } else if (state.dirty && data.activeProjectId) {
                 state.activeProjectId = data.activeProjectId;
                 state.project.projectId = data.activeProjectId;
                 markDirty(false);
             } else {
                 await loadCurrentProject();
             }
+            await refreshUserConnectors();
             updateAuthUi();
             renderAll();
         });

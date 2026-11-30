@@ -116,6 +116,19 @@ html, body {
     color: var(--accent-amber);
 }
 
+.cad-version-badge {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    background: var(--surface-alt);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    letter-spacing: 0;
+}
+
 .cad-pill {
     font-size: 0.72rem;
     font-weight: 700;
@@ -496,6 +509,10 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
     stroke-width: 2;
 }
 
+.cad-conn-body.cad-conn-female {
+    stroke-dasharray: 3.5 2;
+}
+
 .cad-conn-label {
     fill: var(--text);
     font-size: 9.5px;
@@ -508,6 +525,10 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
     stroke: #334155;
     stroke-width: 1.5;
     pointer-events: none;
+}
+
+.cad-pin-circle.cad-pin-female {
+    stroke-dasharray: 2.5 1.5;
 }
 
 .cad-pin-hit {
@@ -846,10 +867,16 @@ body.dark-mode .cad-wire-label-bg {
     cursor: not-allowed;
 }
 
-.cad-ctx-slider {
-    width: 100%;
-    margin: 0.1rem 0;
-    cursor: pointer;
+.cad-ctx-order-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.25rem;
+}
+
+.cad-ctx-gender-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.25rem;
 }
 
 .cad-ctx-divider {
@@ -1270,4 +1297,159 @@ body.dark-mode .cad-wire-label-bg {
     align-items: center;
     gap: 0.28rem;
     flex-shrink: 0;
+}
+
+/* User Connector Library & Multi-Connector Pin Copy */
+.cad-modal.cad-modal-lg {
+    width: min(680px, 95vw);
+}
+
+.cad-user-conn-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.cad-user-conn-row .cad-conn-preset-btn {
+    flex: 1;
+    min-width: 0;
+}
+
+.cad-user-conn-row .cad-conn-preset-btn > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-conn-mini-btn {
+    appearance: none;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    width: 24px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cad-conn-mini-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+    background: var(--surface-hover);
+}
+
+.cad-conn-mini-btn.danger:hover {
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.cad-conn-tool-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.cad-lib-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem;
+}
+
+.cad-lib-pin-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.cad-lib-pin-header,
+.cad-lib-pin-row {
+    display: grid;
+    grid-template-columns: 28px 1.5fr 56px 64px 1.2fr;
+    gap: 0.3rem;
+    align-items: center;
+}
+
+.cad-lib-pin-header {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 0 0.25rem;
+}
+
+.cad-lib-pins-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 0.25rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--surface-alt);
+}
+
+.cad-apply-targets-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 0.35rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--surface-alt);
+}
+
+.cad-apply-sheet-hdr {
+    font-size: 0.69rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-top: 0.25rem;
+}
+
+.cad-apply-sheet-hdr:first-child {
+    margin-top: 0;
+}
+
+.cad-apply-target-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cad-apply-target-row:hover {
+    border-color: var(--accent);
+}
+
+.cad-apply-target-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.cad-apply-target-left span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

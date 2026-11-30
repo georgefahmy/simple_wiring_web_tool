@@ -31,8 +31,12 @@ from starter_project import build_starter_project
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
+APP_VERSION = "1.0"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
+MAX_CONNECTOR_PRESETS_PER_USER = 100
+VALID_CONNECTOR_LAYOUTS = {"single", "dual-dsub", "circular"}
+VALID_CONNECTOR_GENDERS = {"", "male", "female"}
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _RATE_LOCK = threading.Lock()
@@ -97,6 +101,59 @@ def _validate_project_data(payload: Any) -> Optional[str]:
         if not isinstance(page, dict) or not page.get("id") or not isinstance(page.get("boxes", []), list):
             return "Invalid page structure inside 'pages'."
     return None
+
+
+def _validate_connector_preset_payload(payload: Any) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    if not isinstance(payload, dict):
+        return None, "Invalid connector preset payload."
+    raw_name = payload.get("name")
+    if not isinstance(raw_name, str) or not raw_name.strip():
+        return None, "Connector name is required."
+    name = raw_name.strip()[:80]
+
+    raw_short = payload.get("shortName")
+    short_name = raw_short.strip()[:32] if isinstance(raw_short, str) and raw_short.strip() else name[:24]
+
+    raw_layout = payload.get("layout")
+    layout = str(raw_layout).strip() if raw_layout is not None else "single"
+    if layout not in VALID_CONNECTOR_LAYOUTS:
+        return None, "Invalid connector layout. Expected 'single', 'dual-dsub', or 'circular'."
+
+    raw_gender = payload.get("gender")
+    gender = str(raw_gender).strip().lower() if raw_gender is not None else ""
+    if gender not in VALID_CONNECTOR_GENDERS:
+        return None, "Invalid connector gender. Expected '', 'male', or 'female'."
+
+    raw_desc = payload.get("description")
+    description = raw_desc.strip()[:200] if isinstance(raw_desc, str) else ""
+
+    raw_pins = payload.get("pins")
+    if not isinstance(raw_pins, list) or not (1 <= len(raw_pins) <= 80):
+        return None, "Connector must define between 1 and 80 pins."
+
+    pins: List[Dict[str, str]] = []
+    for idx, p in enumerate(raw_pins, start=1):
+        if not isinstance(p, dict):
+            return None, "Each pin entry must be an object."
+        num = str(p.get("number") or idx).strip()[:12] or str(idx)
+        pins.append(
+            {
+                "number": num,
+                "label": str(p.get("label") or "").strip()[:120],
+                "awg": str(p.get("awg") or "").strip()[:16],
+                "breaker": str(p.get("breaker") or "").strip()[:24],
+                "notes": str(p.get("notes") or "").strip()[:400],
+            }
+        )
+
+    return {
+        "name": name,
+        "shortName": short_name,
+        "layout": layout,
+        "gender": gender,
+        "description": description,
+        "pins": pins,
+    }, None
 
 
 def _public_user(user: Dict[str, Any] | None) -> Optional[Dict[str, Any]]:
@@ -178,6 +235,10 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return response
 
+    @app.context_processor
+    def inject_app_meta():
+        return {"app_version": APP_VERSION}
+
     @app.route("/")
     def index():
         return render_template("index.html")
@@ -192,7 +253,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
 
     @app.route("/api/health")
     def health():
-        return jsonify({"status": "ok", "service": "simple-wiring-web-tool"})
+        return jsonify({"status": "ok", "service": "simple-wiring-web-tool", "version": APP_VERSION})
 
     @app.route("/api/auth/status")
     @app.route("/api/auth/me")
@@ -239,13 +300,26 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         )
 
         initial = payload.get("initialProject")
-        if _validate_project_data(initial) is None:
-            proj_data = initial
-            proj_name = str(initial.get("name") or "My Wiring Project")
+        load_sample = bool(payload.get("loadSampleProject", False))
+        has_initial = _validate_project_data(initial) is None
+
+        if has_initial and load_sample:
+            init_name = str(initial.get("name") or "My Wiring Project")
+            db.create_user_project(db_path, user["id"], init_name, initial)
+            sample_data = build_starter_project()
+            sample_name = str(sample_data.get("name") or "Sample Wiring Schematic")
+            created_proj = db.create_user_project(db_path, user["id"], sample_name, sample_data)
+        elif load_sample:
+            sample_data = build_starter_project()
+            sample_name = str(sample_data.get("name") or "Sample Wiring Schematic")
+            created_proj = db.create_user_project(db_path, user["id"], sample_name, sample_data)
+        elif has_initial:
+            init_name = str(initial.get("name") or "My Wiring Project")
+            created_proj = db.create_user_project(db_path, user["id"], init_name, initial)
         else:
-            proj_data = build_starter_project()
-            proj_name = str(proj_data.get("name") or "Sample Wiring Schematic")
-        created_proj = db.create_user_project(db_path, user["id"], proj_name, proj_data)
+            blank_name = "Untitled Wiring Project"
+            blank_data = _build_blank_project(blank_name)
+            created_proj = db.create_user_project(db_path, user["id"], blank_name, blank_data)
 
         session.permanent = remember_me
         session["user_id"] = user["id"]
@@ -291,9 +365,12 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
 
     @app.route("/api/catalog")
     def get_catalog():
+        user = current_user()
+        user_connectors = db.list_user_connector_presets(db_path, user["id"]) if user else []
         return jsonify(
             {
                 "connectors": CONNECTOR_CATALOG,
+                "userConnectors": user_connectors,
                 "wireColors": WIRE_COLORS,
                 "terminationKinds": TERMINATION_KINDS,
                 "boxColors": [
@@ -309,6 +386,72 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 "defaultBoxColors": BOX_HEADER_COLORS,
             }
         )
+
+    @app.route("/api/connectors", methods=["GET", "POST"])
+    def handle_connector_presets():
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        if request.method == "GET":
+            return jsonify({"connectors": db.list_user_connector_presets(db_path, user["id"])})
+
+        if db.count_user_connector_presets(db_path, user["id"]) >= MAX_CONNECTOR_PRESETS_PER_USER:
+            return jsonify({"error": f"Saved connector limit ({MAX_CONNECTOR_PRESETS_PER_USER}) reached."}), 400
+
+        payload = request.get_json(silent=True)
+        parsed, err = _validate_connector_preset_payload(payload)
+        if err or not parsed:
+            return jsonify({"error": err or "Invalid connector payload."}), 400
+
+        created = db.create_user_connector_preset(
+            db_path,
+            user["id"],
+            name=parsed["name"],
+            short_name=parsed["shortName"],
+            layout=parsed["layout"],
+            pins=parsed["pins"],
+            description=parsed["description"],
+            gender=parsed["gender"],
+        )
+        return jsonify(created), 201
+
+    @app.route("/api/connectors/<preset_id>", methods=["GET", "PUT", "DELETE"])
+    def handle_single_connector_preset(preset_id: str):
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        if request.method == "GET":
+            preset = db.get_user_connector_preset(db_path, user["id"], preset_id)
+            if not preset:
+                return jsonify({"error": "Saved connector not found."}), 404
+            return jsonify(preset)
+
+        if request.method == "DELETE":
+            if not db.delete_user_connector_preset(db_path, user["id"], preset_id):
+                return jsonify({"error": "Saved connector not found."}), 404
+            return jsonify({"ok": True})
+
+        payload = request.get_json(silent=True)
+        parsed, err = _validate_connector_preset_payload(payload)
+        if err or not parsed:
+            return jsonify({"error": err or "Invalid connector payload."}), 400
+
+        updated = db.update_user_connector_preset(
+            db_path,
+            user["id"],
+            preset_id,
+            name=parsed["name"],
+            short_name=parsed["shortName"],
+            layout=parsed["layout"],
+            pins=parsed["pins"],
+            description=parsed["description"],
+            gender=parsed["gender"],
+        )
+        if not updated:
+            return jsonify({"error": "Saved connector not found."}), 404
+        return jsonify(updated)
 
     @app.route("/api/projects", methods=["GET", "POST"])
     def handle_projects():
@@ -392,14 +535,14 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         user = current_user()
         if request.method == "GET":
             if not user:
-                demo = build_starter_project()
+                demo = _build_blank_project("Untitled Wiring Project")
                 demo["projectId"] = None
                 return jsonify(demo)
             latest = db.get_latest_user_project(db_path, user["id"])
             if not latest:
-                starter = build_starter_project()
+                blank = _build_blank_project("Untitled Wiring Project")
                 latest = db.create_user_project(
-                    db_path, user["id"], starter.get("name") or "Sample Wiring Schematic", starter
+                    db_path, user["id"], "Untitled Wiring Project", blank
                 )
             data = dict(latest["data"])
             data["projectId"] = latest["id"]
