@@ -34,11 +34,11 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.4.0"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
-VALID_CONNECTOR_LAYOUTS = {"single", "dual-dsub", "circular"}
+VALID_CONNECTOR_LAYOUTS = {"single", "dual-dsub", "triple-dsub", "circular"}
 VALID_CONNECTOR_GENDERS = {"", "male", "female"}
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -122,7 +122,7 @@ def _validate_connector_preset_payload(payload: Any) -> Tuple[Optional[Dict[str,
     raw_layout = payload.get("layout")
     layout = str(raw_layout).strip() if raw_layout is not None else "single"
     if layout not in VALID_CONNECTOR_LAYOUTS:
-        return None, "Invalid connector layout. Expected 'single', 'dual-dsub', or 'circular'."
+        return None, "Invalid connector layout. Expected 'single', 'dual-dsub', 'triple-dsub', or 'circular'."
 
     raw_gender = payload.get("gender")
     gender = str(raw_gender).strip().lower() if raw_gender is not None else ""

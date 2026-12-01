@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "1.3.1"
+    assert mod.APP_VERSION == "1.4.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -84,7 +84,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v1.3.1" in r_root.data
+    assert b"v1.4.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -93,14 +93,16 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"wireGroupsLayer" in r_root.data
     assert b"wireGroupModal" in r_root.data
     assert b"wireGroupShowLabelCheck" in r_root.data
+    assert b"toggleDimWiresBtn" in r_root.data
+    assert b"triple-dsub" in r_root.data
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v1.3.1" in r_terms.data
+    assert b"v1.4.0" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v1.3.1" in r_privacy.data
+    assert b"v1.4.0" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -110,18 +112,22 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "1.3.1"
+    assert r_health.get_json()["version"] == "1.4.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
     cat = r_cat.get_json()
     pin_counts = {c["pinCount"] for c in cat["connectors"]}
-    for required in (1, 4, 5, 6, 8, 9, 10, 12, 14, 15, 25, 37, 44):
+    for required in (1, 4, 5, 6, 8, 9, 10, 12, 14, 15, 25, 26, 37, 44):
         assert required in pin_counts
     by_id = {c["id"]: c for c in cat["connectors"]}
     assert "lemo-6" in by_id
     assert by_id["lemo-6"]["pinCount"] == 6
     assert by_id["lemo-6"]["layout"] == "circular"
+    for hd_id, hd_pins in (("hdsub-15", 15), ("hdsub-26", 26), ("hdsub-44", 44)):
+        assert hd_id in by_id
+        assert by_id[hd_id]["pinCount"] == hd_pins
+        assert by_id[hd_id]["layout"] == "triple-dsub"
     assert cat["userConnectors"] == []
 
     # Unauthenticated /api/connectors requires auth
@@ -277,10 +283,14 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "createWireGroupFromIds",
         "openWireMenu",
         "wireGroups",
+        "computeFocusedWireIds",
+        "dimUnselectedWires",
+        "triple-dsub",
     ):
         assert symbol in js
     assert ".cad-pin-num-input" in css
     assert ".cad-wire-group-ring" in css
+    assert ".cad-wire-group.dimmed" in css
     assert ".cad-conn-body.cad-conn-female" not in css
     assert ".cad-pin-circle.cad-pin-female" not in css
     assert "cad-conn-female{stroke-dasharray" not in js
@@ -438,7 +448,7 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     r_upd = alice.put(f"/api/connectors/{preset_id}", json={
         "name": "SV-NET Bus 5p",
         "shortName": "SV-Net5",
-        "layout": "dual-dsub",
+        "layout": "triple-dsub",
         "gender": "female",
         "description": "Updated with shield",
         "pins": updated_pins,
@@ -447,7 +457,7 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     upd = r_upd.get_json()
     assert upd["name"] == "SV-NET Bus 5p"
     assert upd["pinCount"] == 5
-    assert upd["layout"] == "dual-dsub"
+    assert upd["layout"] == "triple-dsub"
     assert upd["gender"] == "female"
     assert upd["pins"][4]["label"] == "Shield"
     assert upd["pins"][4]["color"] == "#94a3b8"

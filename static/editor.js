@@ -32,6 +32,9 @@
         expandedConnectorId: null,
         selectedConnector: null, // { boxId, connId }
         pendingAutoConnect: null, // { boxId, connId }
+        dimUnselectedWires: (() => {
+            try { return localStorage.getItem("sw_dim_unselected_wires") !== "0"; } catch (_) { return true; }
+        })(),
         wireStyle: {
             color: "#334155",
             stripeColor: "",
@@ -238,6 +241,7 @@
             const size = Math.ceil((ringR + 13) * 2);
             return {
                 isDual: false,
+                isTriple: false,
                 isCircular: true,
                 ringR,
                 horizontal,
@@ -245,32 +249,51 @@
                 ch: size,
             };
         }
-        const isDual = conn.layout === "dual-dsub" && n > 6;
-        const row1Count = isDual ? Math.ceil(n / 2) : Math.max(1, n);
-        const row2Count = isDual ? n - row1Count : 0;
-        const stagger = isDual ? PIN_SPACING * 0.5 : 0;
-        const evenDual = isDual && row2Count === row1Count;
-        const pinSpan = n <= 1 ? 0 : (row1Count - 1) * PIN_SPACING + (evenDual ? stagger : 0);
+        const isTriple = conn.layout === "triple-dsub" && n >= 3;
+        const isDual = !isTriple && conn.layout === "dual-dsub" && n > 6;
+        let pinSpan = 0;
+        let stagger = 0;
+        let crossLen = 22;
+        if (isTriple) {
+            const row1Count = Math.ceil(n / 3);
+            const rem = n - row1Count;
+            const row2Count = Math.ceil(rem / 2);
+            stagger = PIN_SPACING * 0.5;
+            pinSpan = Math.max(
+                (row1Count - 1) * PIN_SPACING,
+                row2Count > 0 ? (row2Count - 1) * PIN_SPACING + stagger : 0
+            );
+            crossLen = 48;
+        } else {
+            const row1Count = isDual ? Math.ceil(n / 2) : Math.max(1, n);
+            const row2Count = isDual ? n - row1Count : 0;
+            stagger = isDual ? PIN_SPACING * 0.5 : 0;
+            const evenDual = isDual && row2Count === row1Count;
+            pinSpan = n <= 1 ? 0 : (row1Count - 1) * PIN_SPACING + (evenDual ? stagger : 0);
+            crossLen = isDual ? 34 : 22;
+        }
         const pad = 11;
         const mainLen = Math.max(26, Math.ceil(pinSpan + pad * 2));
         if (horizontal) {
             return {
                 isDual,
+                isTriple,
                 isCircular: false,
                 horizontal,
                 pinSpan,
                 stagger,
                 cw: mainLen,
-                ch: isDual ? 34 : 22,
+                ch: crossLen,
             };
         }
         return {
             isDual,
+            isTriple,
             isCircular: false,
             horizontal,
             pinSpan,
             stagger,
-            cw: isDual ? 34 : 22,
+            cw: crossLen,
             ch: mainLen,
         };
     }
@@ -610,7 +633,7 @@
     function buildPinCoords(conn, cx, cy, dims) {
         const pins = conn.pins || [];
         const n = pins.length;
-        const { cw, ch, horizontal, isDual, isCircular, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5 } = dims;
+        const { cw, ch, horizontal, isDual, isTriple, isCircular, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5 } = dims;
         const isFemale = normalizeConnGender(conn.gender) === "female";
 
         const pinCoords = pins.map((pin, idx) => {
@@ -628,6 +651,40 @@
                         : baseAngle + Math.PI / n + (2 * Math.PI * idx) / n;
                     px = centerX + ringR * Math.cos(angle);
                     py = centerY + ringR * Math.sin(angle);
+                }
+            } else if (isTriple) {
+                const row1Count = Math.ceil(n / 3);
+                const rem = n - row1Count;
+                const row2Count = Math.ceil(rem / 2);
+                let row, col;
+                if (idx < row1Count) {
+                    row = 0;
+                    col = idx;
+                } else if (idx < row1Count + row2Count) {
+                    row = 1;
+                    col = idx - row1Count;
+                } else {
+                    row = 2;
+                    col = idx - row1Count - row2Count;
+                }
+                const rowShift = row === 1 ? stagger : 0;
+                const offsetAlong = col * PIN_SPACING + rowShift;
+                if (horizontal) {
+                    const startX = cx + (cw - pinSpan) / 2;
+                    px = isFemale ? startX + pinSpan - offsetAlong : startX + offsetAlong;
+                    const row0OnTop = conn.side !== "bottom";
+                    const outerY = row0OnTop ? cy + 9 : cy + ch - 9;
+                    const midY = cy + ch / 2;
+                    const innerY = row0OnTop ? cy + ch - 9 : cy + 9;
+                    py = [outerY, midY, innerY][row];
+                } else {
+                    const startY = cy + (ch - pinSpan) / 2;
+                    py = isFemale ? startY + pinSpan - offsetAlong : startY + offsetAlong;
+                    const row0OnLeft = conn.side !== "right";
+                    const outerX = row0OnLeft ? cx + 9 : cx + cw - 9;
+                    const midX = cx + cw / 2;
+                    const innerX = row0OnLeft ? cx + cw - 9 : cx + 9;
+                    px = [outerX, midX, innerX][row];
                 }
             } else if (isDual) {
                 const row1Count = Math.ceil(n / 2);
@@ -2295,7 +2352,7 @@
                 if (page.showAllPinLabels && (conn.side === "left" || conn.side === "right") && !layout.horizontal && !layout.isCircular) {
                     const hasOtherSideConns = box.connectors.some((oc) => oc.side === (conn.side === "left" ? "right" : "left"));
                     const maxChars = hasOtherSideConns ? 12 : 15;
-                    const isDual = conn.layout === "dual-dsub" && (conn.pins || []).length > 6;
+                    const isMultiRow = (conn.layout === "dual-dsub" && (conn.pins || []).length > 6) || (conn.layout === "triple-dsub" && (conn.pins || []).length >= 3);
                     const tx = conn.side === "left" ? layout.cx + layout.cw + 8 : layout.cx - 8;
                     const labeled = layout.pinCoords
                         .filter((it) => it.pin.label && it.pin.label.trim())
@@ -2306,7 +2363,7 @@
                     const maxLabelY = box.y + box.height - 6;
                     for (let idx = 0; idx < labeled.length; idx++) {
                         const item = labeled[idx];
-                        const rawLbl = isDual ? `${item.pin.number}: ${item.pin.label.trim()}` : item.pin.label.trim();
+                        const rawLbl = isMultiRow ? `${item.pin.number}: ${item.pin.label.trim()}` : item.pin.label.trim();
                         const shortLbl = rawLbl.length > maxChars ? `${rawLbl.slice(0, maxChars - 1).trimEnd()}…` : rawLbl;
                         const estW = shortLbl.length * 4.6;
                         const lblMinX = conn.side === "left" ? tx - 2 : tx - estW - 2;
@@ -2437,7 +2494,47 @@
         layer.replaceChildren(...nodes);
     }
 
-    function createWireElement(page, wire, placedRects, boxRects) {
+    function setDimUnselectedWires(enabled) {
+        state.dimUnselectedWires = Boolean(enabled);
+        try {
+            localStorage.setItem("sw_dim_unselected_wires", state.dimUnselectedWires ? "1" : "0");
+        } catch (_) {}
+        renderAll();
+    }
+
+    function computeFocusedWireIds(page) {
+        if (!state.dimUnselectedWires || !page || !state.selection) return null;
+        const wires = page.wires || [];
+        if (state.selection.type === "wire") {
+            const validIds = new Set(wires.map((w) => w.id));
+            const focused = new Set();
+            if (validIds.has(state.selection.id)) focused.add(state.selection.id);
+            for (const wid of state.multiSelectedIds) {
+                if (validIds.has(wid)) focused.add(wid);
+            }
+            return focused.size > 0 ? focused : null;
+        }
+        if (state.selection.type === "wireGroup") {
+            const grp = (page.wireGroups || []).find((g) => g.id === state.selection.id);
+            if (!grp || !Array.isArray(grp.wireIds) || grp.wireIds.length === 0) return null;
+            return new Set(grp.wireIds);
+        }
+        if (
+            state.selection.type === "box" &&
+            state.selectedConnector &&
+            state.selectedConnector.boxId === state.selection.id
+        ) {
+            const connWires = getWiresConnectedToConnector(
+                page,
+                state.selectedConnector.boxId,
+                state.selectedConnector.connId
+            );
+            return new Set(connWires.map((item) => item.wire.id));
+        }
+        return null;
+    }
+
+    function createWireElement(page, wire, placedRects, boxRects, focusedWireIds = null) {
         const geom = computeWireGeometry(page, wire);
         if (!geom) return null;
         const isPrimarySel = state.selection && state.selection.type === "wire" && state.selection.id === wire.id;
@@ -2447,8 +2544,9 @@
             ? (page.wireGroups || []).find((grp) => grp.id === state.selection.id)
             : null;
         const isGroupHighlight = Boolean(selGroup && Array.isArray(selGroup.wireIds) && selGroup.wireIds.includes(wire.id));
+        const isDimmed = Boolean(focusedWireIds && !focusedWireIds.has(wire.id));
         const g = svgEl("g", {
-            class: `cad-wire-group ${isSel ? "selected" : ""} ${isGroupHighlight ? "group-highlight" : ""}`,
+            class: `cad-wire-group ${isSel ? "selected" : ""} ${isGroupHighlight ? "group-highlight" : ""} ${isDimmed ? "dimmed" : ""}`,
             "data-wire-id": wire.id,
         });
 
@@ -2530,7 +2628,7 @@
             }
             const labelFill = document.body.classList.contains("dark-mode") ? "#f1f5f9" : "#0f172a";
             labelNode = svgEl("g", {
-                class: `cad-wire-label-group ${isSel ? "selected" : ""}`,
+                class: `cad-wire-label-group ${isSel ? "selected" : ""} ${isDimmed ? "dimmed" : ""}`,
                 "data-wire-id": wire.id,
             });
             labelRect = svgEl("rect", {
@@ -2630,10 +2728,11 @@
             top: b.y - 4,
             bottom: b.y + b.height + 4,
         }));
+        const focusedWireIds = computeFocusedWireIds(page);
         const wireNodes = [];
         const labelNodes = [];
         for (const wire of page.wires || []) {
-            const built = createWireElement(page, wire, placedRects, boxRects);
+            const built = createWireElement(page, wire, placedRects, boxRects, focusedWireIds);
             if (!built) continue;
             wireNodes.push(built.wireNode);
             if (built.labelNode) labelNodes.push(built.labelNode);
@@ -2997,13 +3096,18 @@
             layer.replaceChildren();
             return;
         }
+        const focusedWireIds = computeFocusedWireIds(page);
         const nodes = [];
         for (const group of groups) {
             const vis = computeWireGroupVisual(page, group);
             if (!vis) continue;
             const isSel = state.selection && state.selection.type === "wireGroup" && state.selection.id === group.id;
+            const hasFocusedMember = Boolean(
+                focusedWireIds && Array.isArray(group.wireIds) && group.wireIds.some((wid) => focusedWireIds.has(wid))
+            );
+            const isGroupDimmed = Boolean(focusedWireIds && !isSel && !hasFocusedMember);
             const g = svgEl("g", {
-                class: `cad-wire-group-item ${isSel ? "selected" : ""}`,
+                class: `cad-wire-group-item ${isSel ? "selected" : ""} ${isGroupDimmed ? "dimmed" : ""}`,
                 "data-wire-group-id": group.id,
             });
 
@@ -4642,10 +4746,12 @@
         document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === state.tool));
         const wl = document.getElementById("toggleWireLabelsBtn");
         const pl = document.getElementById("togglePinLabelsBtn");
+        const dw = document.getElementById("toggleDimWiresBtn");
         const gs = document.getElementById("toggleGridSnapBtn");
         const rm = document.getElementById("toggleRouteModeBtn");
         if (wl) wl.classList.toggle("active", Boolean(page.showAllWireLabels));
         if (pl) pl.classList.toggle("active", Boolean(page.showAllPinLabels));
+        if (dw) dw.classList.toggle("active", Boolean(state.dimUnselectedWires));
         if (gs) gs.classList.toggle("active", state.gridSnap);
         if (rm) rm.textContent = page.defaultRouting === "bezier" ? "➰ Bezier" : "🧭 Orthogonal";
     }
@@ -4738,6 +4844,14 @@
                             },
                         }),
                         domEl("span", { textContent: "Auto-deconflict parallel wires" }),
+                    ]),
+                    domEl("label", { className: "cad-check-label" }, [
+                        domEl("input", {
+                            type: "checkbox",
+                            checked: Boolean(state.dimUnselectedWires),
+                            onChange: (e) => setDimUnselectedWires(e.target.checked),
+                        }),
+                        domEl("span", { textContent: "Dim unselected wires on selection" }),
                     ]),
                     domEl("button", {
                         type: "button",
@@ -4867,8 +4981,9 @@
                                 renderAll();
                             },
                         }, [
-                            domEl("option", { value: "single", textContent: "Single Row", selected: conn.layout !== "dual-dsub" && conn.layout !== "circular" }),
+                            domEl("option", { value: "single", textContent: "Single Row", selected: conn.layout !== "dual-dsub" && conn.layout !== "triple-dsub" && conn.layout !== "circular" }),
                             domEl("option", { value: "dual-dsub", textContent: "2-Row D-Sub", selected: conn.layout === "dual-dsub" }),
+                            domEl("option", { value: "triple-dsub", textContent: "3-Row HD D-Sub", selected: conn.layout === "triple-dsub" }),
                             domEl("option", { value: "circular", textContent: "Circular (LEMO)", selected: conn.layout === "circular" }),
                         ]),
                         domEl("div", { className: "cad-row-inline" }, [
@@ -4880,7 +4995,7 @@
                                 textContent: "+Pin",
                                 onClick: () => {
                                     pushUndo();
-                                    const nextNum = conn.pins.length + 1;
+                                    const nextNum = nextPinNumber(conn.pins);
                                     conn.pins.push({ id: uid("pin"), number: String(nextNum), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
                                     ensureBoxFitsConnectors(box);
                                     renderAll();
@@ -4927,8 +5042,8 @@
                                 textContent: isExp ? "Hide Pins" : `Pins (${conn.pins.length})`,
                                 onClick: () => {
                                     state.expandedConnectorId = isExp ? null : conn.id;
-                                    state.selectedConnector = { boxId: box.id, connId: conn.id };
-                                    renderInspector();
+                                    state.selectedConnector = isExp ? null : { boxId: box.id, connId: conn.id };
+                                    renderAll();
                                 },
                             }),
                             domEl("button", {
@@ -8224,6 +8339,9 @@
             pushUndo();
             p.showAllPinLabels = !p.showAllPinLabels;
             renderAll();
+        });
+        document.getElementById("toggleDimWiresBtn")?.addEventListener("click", () => {
+            setDimUnselectedWires(!state.dimUnselectedWires);
         });
         document.getElementById("toggleGridSnapBtn")?.addEventListener("click", () => {
             state.gridSnap = !state.gridSnap;

@@ -608,6 +608,23 @@ body.dark-mode .cad-pin-circle.has-wire {
     pointer-events: none;
 }
 
+.cad-wire-group,
+.cad-wire-label-group,
+.cad-wire-group-item {
+    transition: opacity 0.14s ease;
+}
+
+.cad-wire-group.dimmed,
+.cad-wire-label-group.dimmed,
+.cad-wire-group-item.dimmed {
+    opacity: 0.24;
+}
+
+.cad-wire-group.dimmed.highlighted,
+.cad-wire-label-group.dimmed.highlighted {
+    opacity: 0.85;
+}
+
 .cad-svg.zoom-far #wireLabelsLayer .cad-wire-label-group:not(.selected):not(.highlighted) {
     display: none;
 }

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=26">
+    <link rel="stylesheet" href="/static/editor.css?v=27">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -35,6 +35,7 @@
             <div class="cad-toolbar-group" role="group" aria-label="View options">
                 <button type="button" id="toggleWireLabelsBtn" class="cad-btn active" title="Toggle all wire labels on this page">🏷 Wire Labels</button>
                 <button type="button" id="togglePinLabelsBtn" class="cad-btn active" title="Toggle inline pin labels">📍 Pin Labels</button>
+                <button type="button" id="toggleDimWiresBtn" class="cad-btn active" title="Dim unselected wires when a wire, group, or connector is selected">🔦 Focus</button>
                 <button type="button" id="toggleGridSnapBtn" class="cad-btn active" title="Toggle 10px grid snapping">⊞ Snap</button>
                 <button type="button" id="toggleRouteModeBtn" class="cad-btn" title="Default wire routing style">🧭 Orthogonal</button>
                 <button type="button" id="deconflictNowBtn" class="cad-btn" title="Auto-deconflict all overlapping wires on this sheet">✨ Deconflict</button>
@@ -351,6 +352,7 @@
                         <select id="libConnLayout" class="cad-select">
                             <option value="single">Single Row</option>
                             <option value="dual-dsub" selected>2-Row D-Sub</option>
+                            <option value="triple-dsub">3-Row HD D-Sub</option>
                             <option value="circular">Circular (LEMO)</option>
                         </select>
                     </label>
@@ -520,6 +522,6 @@ TX1	22	White/Blue"></textarea>
 
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
 
-    <script src="/static/editor.js?v=35"></script>
+    <script src="/static/editor.js?v=37"></script>
 </body>
 </html>
