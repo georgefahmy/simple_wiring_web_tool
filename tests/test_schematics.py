@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "1.5.0"
+    assert mod.APP_VERSION == "1.5.1"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -84,7 +84,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v1.5.0" in r_root.data
+    assert b"v1.5.1" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -96,14 +96,19 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"toggleDimWiresBtn" in r_root.data
     assert b"addCustomBoxBtn" in r_root.data
     assert b"triple-dsub" in r_root.data
+    assert b'id="exportSvgBtn" class="cad-btn" title="Download clean vector SVG" hidden' in r_root.data
+    assert b'id="exportJsonBtn" class="cad-btn" title="Download project JSON" hidden' in r_root.data
+    assert b'id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden' in r_root.data
+    assert b"toggleRouteModeBtn" not in r_root.data
+    assert b"newSheetRouting" not in r_root.data
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v1.5.0" in r_terms.data
+    assert b"v1.5.1" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v1.5.0" in r_privacy.data
+    assert b"v1.5.1" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -113,7 +118,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "1.5.0"
+    assert r_health.get_json()["version"] == "1.5.1"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -293,8 +298,11 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "findFreeConnectorSlot",
         "freeform-conn",
         "buildConnectorLabelPosButtons",
+        "Sign In to Save",
     ):
         assert symbol in js
+    assert "Save / Sign In" not in js
+    assert "Smooth Bezier Curve" not in js
     assert ".cad-pin-num-input" in css
     assert ".cad-wire-group-ring" in css
     assert ".cad-wire-group.dimmed" in css

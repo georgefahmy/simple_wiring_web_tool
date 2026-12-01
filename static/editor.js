@@ -193,25 +193,40 @@
         if (r) r.disabled = state.redoStack.length === 0 || !canEdit();
     }
 
+    function syncSignedOutAuthBtn() {
+        const btn = document.getElementById("authBtn");
+        if (!btn || (state.auth.authenticated && state.auth.user)) return;
+        btn.classList.add("cad-btn-primary");
+        if (state.dirty) {
+            btn.textContent = "💾 Sign In to Save";
+            btn.title = "Sign in or create an account to save your changes and download schematics";
+        } else {
+            btn.textContent = "Sign In";
+            btn.title = "Sign in or create an account to save and export your schematics";
+        }
+    }
+
     function markDirty(isDirty) {
         state.dirty = isDirty;
         const pill = document.getElementById("saveStatusPill");
-        if (!pill) return;
-        if (!state.auth.authenticated) {
-            if (isDirty) {
+        if (pill) {
+            if (!state.auth.authenticated) {
+                if (isDirty) {
+                    pill.className = "cad-pill cad-pill-warn";
+                    pill.textContent = "Unsaved (Sign in to save)";
+                } else {
+                    pill.className = "cad-pill cad-pill-ok";
+                    pill.textContent = "Demo Mode";
+                }
+            } else if (isDirty) {
                 pill.className = "cad-pill cad-pill-warn";
-                pill.textContent = "Unsaved (Sign in to save)";
+                pill.textContent = "Unsaved changes";
             } else {
                 pill.className = "cad-pill cad-pill-ok";
-                pill.textContent = "Demo Mode";
+                pill.textContent = "Saved";
             }
-        } else if (isDirty) {
-            pill.className = "cad-pill cad-pill-warn";
-            pill.textContent = "Unsaved changes";
-        } else {
-            pill.className = "cad-pill cad-pill-ok";
-            pill.textContent = "Saved";
         }
+        syncSignedOutAuthBtn();
     }
 
     // =========================================================================
@@ -1068,7 +1083,6 @@
             const sameSideGroups = { top: [], bottom: [], left: [], right: [] };
             const facingGroups = { H: [], V: [] };
             for (const w of page.wires || []) {
-                if ((w.routing || page.defaultRouting) === "bezier") continue;
                 const a = resolveEndpointGeom(page, w.from);
                 const b = resolveEndpointGeom(page, w.to);
                 if (!a || !b) continue;
@@ -1530,7 +1544,6 @@
         const parallelAuto = [];
         const cornerAuto = [];
         for (const w of page.wires || []) {
-            if ((w.routing || page.defaultRouting) === "bezier") continue;
             const a = resolveEndpointGeom(page, w.from);
             const b = resolveEndpointGeom(page, w.to);
             if (!a || !b) continue;
@@ -1912,22 +1925,6 @@
         const effSideA = resolveEffectiveSide(a, targetForA, hasManualWps);
         const effSideB = resolveEffectiveSide(b, targetForB, hasManualWps);
 
-        if (routing === "bezier" && !hasManualWps) {
-            const dist = Math.max(35, Math.min(140, Math.hypot(b.x - a.x, b.y - a.y) * 0.4));
-            const c1 = stubPoint(a, effSideA || "right", dist);
-            const c2 = stubPoint(b, effSideB || "left", dist);
-            const d = `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
-            const tx = 0.75 * (b.x - a.x + c2.x - c1.x);
-            const ty = 0.75 * (b.y - a.y + c2.y - c1.y);
-            const mid = {
-                x: 0.125 * a.x + 0.375 * c1.x + 0.375 * c2.x + 0.125 * b.x,
-                y: 0.125 * a.y + 0.375 * c1.y + 0.375 * c2.y + 0.125 * b.y,
-                vertical: Math.abs(ty) > Math.abs(tx),
-            };
-            const totalLen = Math.hypot(b.x - a.x, b.y - a.y);
-            return { d, mid, pts: [a, b], cleanPts: null, bezierPts: [a, c1, c2, b], totalLen };
-        }
-
         if (!hasManualWps && !hasManualMid && wireId && state.wireAutoRoutePts.has(wireId)) {
             const autoPts = state.wireAutoRoutePts.get(wireId);
             if (autoPts && autoPts.length >= 2) {
@@ -2040,8 +2037,7 @@
         const a = resolveEndpointGeom(page, wire.from);
         const b = resolveEndpointGeom(page, wire.to);
         if (!a || !b) return null;
-        const routing = wire.routing || page.defaultRouting || "orthogonal";
-        return computeRouteFromEndpoints(a, b, routing, wire.waypoints || [], wire.id, wire.midCoord);
+        return computeRouteFromEndpoints(a, b, "orthogonal", wire.waypoints || [], wire.id, wire.midCoord);
     }
 
     function syncWireWaypointsToCleanPts(page, wire) {
@@ -2817,7 +2813,7 @@
         }
 
         if (isSel && canEdit()) {
-            if ((wire.routing || page.defaultRouting) !== "bezier" && geom.cleanPts) {
+            if (geom.cleanPts) {
                 const segGroup = svgEl("g");
                 for (let i = 0; i < geom.cleanPts.length - 1; i++) {
                     const p0 = geom.cleanPts[i];
@@ -3021,19 +3017,6 @@
         return created;
     }
 
-    function sampleCubicBezierPts(p0, c1, c2, p3, steps = 10) {
-        const pts = [];
-        for (let i = 0; i <= steps; i++) {
-            const t = i / steps;
-            const mt = 1 - t;
-            pts.push({
-                x: mt * mt * mt * p0.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * p3.x,
-                y: mt * mt * mt * p0.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * p3.y,
-            });
-        }
-        return pts;
-    }
-
     function nearestPointOnSegments(pts, target) {
         if (!pts || pts.length === 0) return null;
         if (pts.length === 1) return { x: pts[0].x, y: pts[0].y };
@@ -3066,9 +3049,7 @@
             if (!w) continue;
             const geom = computeWireGeometry(page, w);
             if (!geom) continue;
-            const pts = (geom.cleanPts && geom.cleanPts.length >= 2)
-                ? geom.cleanPts
-                : (geom.bezierPts ? sampleCubicBezierPts(...geom.bezierPts, 10) : geom.pts);
+            const pts = (geom.cleanPts && geom.cleanPts.length >= 2) ? geom.cleanPts : geom.pts;
             if (pts && pts.length >= 2) {
                 memberPolys.push({ wire: w, geom, pts });
             }
@@ -4906,7 +4887,6 @@
         pushUndo();
         page.autoDeconflictWires = true;
         for (const w of page.wires || []) {
-            if ((w.routing || page.defaultRouting) === "bezier") continue;
             w.midCoord = null;
             w.waypoints = [];
         }
@@ -4924,12 +4904,10 @@
         const pl = document.getElementById("togglePinLabelsBtn");
         const dw = document.getElementById("toggleDimWiresBtn");
         const gs = document.getElementById("toggleGridSnapBtn");
-        const rm = document.getElementById("toggleRouteModeBtn");
         if (wl) wl.classList.toggle("active", Boolean(page.showAllWireLabels));
         if (pl) pl.classList.toggle("active", Boolean(page.showAllPinLabels));
         if (dw) dw.classList.toggle("active", Boolean(state.dimUnselectedWires));
         if (gs) gs.classList.toggle("active", state.gridSnap);
-        if (rm) rm.textContent = page.defaultRouting === "bezier" ? "➰ Bezier" : "🧭 Orthogonal";
     }
 
     // =========================================================================
@@ -5840,21 +5818,6 @@
                     ]),
                 ]),
                 domEl("div", { className: "cad-insp-card" }, [
-                    domEl("label", { className: "cad-field-label" }, [
-                        domEl("span", { textContent: "Routing Style" }),
-                        domEl("select", {
-                            className: "cad-select cad-select-sm",
-                            disabled,
-                            onChange: (e) => {
-                                pushUndo();
-                                wire.routing = e.target.value;
-                                renderAll();
-                            },
-                        }, [
-                            domEl("option", { value: "orthogonal", textContent: "Orthogonal (90° Rounded)", selected: (wire.routing || page.defaultRouting) === "orthogonal" }),
-                            domEl("option", { value: "bezier", textContent: "Smooth Bezier Curve", selected: (wire.routing || page.defaultRouting) === "bezier" }),
-                        ]),
-                    ]),
                     domEl("button", {
                         type: "button",
                         className: "cad-btn cad-btn-sm",
@@ -6331,7 +6294,7 @@
                 shielded: state.wireStyle.shielded,
                 dashed: false,
                 awg: state.wireStyle.awg,
-                routing: page.defaultRouting || "orthogonal",
+                routing: "orthogonal",
                 waypoints: [],
                 midCoord: null,
                 showLabel: null,
@@ -6386,7 +6349,7 @@
             shielded: state.wireStyle.shielded,
             dashed: false,
             awg: state.wireStyle.awg,
-            routing: page.defaultRouting || "orthogonal",
+            routing: "orthogonal",
             waypoints: [],
             showLabel: null,
             customLabel: "",
@@ -6431,7 +6394,7 @@
         dragObj.lastWorldPt = snapPt;
 
         const targetGeom = { x: snapPt.x, y: snapPt.y, side: snapEp && snapEp.type === "pin" ? state.pinPositions.get(endpointKey(snapEp))?.side : null };
-        const previewGeom = computeRouteFromEndpoints(dragObj.startPt, targetGeom, page.defaultRouting || "orthogonal", [], "preview");
+        const previewGeom = computeRouteFromEndpoints(dragObj.startPt, targetGeom, "orthogonal", [], "preview");
 
         const previewStyle = resolveWireStyleFromStartEp(page, dragObj.fromEp);
         const previewPath = svgEl("path", {
@@ -7431,8 +7394,7 @@
                     target.classList.contains("cad-wire-hit") &&
                     canEdit() &&
                     e.button === 0 &&
-                    state.tool === "select" &&
-                    (wire.routing || page.defaultRouting) !== "bezier"
+                    state.tool === "select"
                 ) {
                     const geom = computeWireGeometry(page, wire);
                     const seg = geom && geom.cleanPts ? findClosestWireSegment(geom.cleanPts, worldPt) : null;
@@ -8176,6 +8138,10 @@
     }
 
     function exportCurrentSvg() {
+        if (!state.auth.authenticated) {
+            openAuthModal("login");
+            return;
+        }
         const page = activePage();
         const svg = document.getElementById("schematicSvg");
         const vp = document.getElementById("viewportGroup");
@@ -8229,6 +8195,10 @@
     }
 
     function exportProjectJson() {
+        if (!state.auth.authenticated) {
+            openAuthModal("login");
+            return;
+        }
         if (!state.project) return;
         const blob = new Blob([JSON.stringify(state.project, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
@@ -8323,24 +8293,28 @@
     function updateAuthUi() {
         const btn = document.getElementById("authBtn");
         const saveBtn = document.getElementById("saveBtn");
+        const exportSvgBtn = document.getElementById("exportSvgBtn");
+        const exportJsonBtn = document.getElementById("exportJsonBtn");
         const accountEmailEl = document.getElementById("accountSummaryEmail");
-        if (state.auth.authenticated && state.auth.user) {
+        const isAuthed = Boolean(state.auth.authenticated && state.auth.user);
+        if (isAuthed) {
             const label = state.auth.user.displayName || state.auth.user.email || "Account";
             if (btn) {
+                btn.classList.remove("cad-btn-primary");
                 btn.textContent = `👤 ${label}`;
                 btn.title = `Signed in as ${state.auth.user.email} — Manage Projects & Account`;
             }
             if (accountEmailEl) accountEmailEl.textContent = state.auth.user.email;
         } else {
-            if (btn) {
-                btn.textContent = "Sign In";
-                btn.title = "Sign in or create an account to save your schematics";
-            }
+            syncSignedOutAuthBtn();
             if (accountEmailEl) accountEmailEl.textContent = "";
         }
+        if (exportSvgBtn) exportSvgBtn.hidden = !isAuthed;
+        if (exportJsonBtn) exportJsonBtn.hidden = !isAuthed;
         if (saveBtn) {
+            saveBtn.hidden = !isAuthed;
             saveBtn.disabled = false;
-            saveBtn.textContent = state.auth.authenticated ? "💾 Save" : "💾 Save / Sign In";
+            saveBtn.textContent = "💾 Save";
         }
         syncActiveProjectLabel();
         markDirty(state.dirty);
@@ -8582,8 +8556,6 @@
         if (nameInput) nameInput.value = defaultName;
         const detRadio = document.querySelector('input[name="newSheetMode"][value="detailed"]');
         if (detRadio) detRadio.checked = true;
-        const orthoRadio = document.querySelector('input[name="newSheetRouting"][value="orthogonal"]');
-        if (orthoRadio) orthoRadio.checked = true;
         const wireLblChk = document.getElementById("newSheetShowWireLabels");
         if (wireLblChk) wireLblChk.checked = true;
         const pinLblChk = document.getElementById("newSheetShowPinLabels");
@@ -8674,14 +8646,6 @@
             state.gridSnap = !state.gridSnap;
             const p = activePage();
             if (p) updateToolbarButtons(p);
-        });
-        document.getElementById("toggleRouteModeBtn")?.addEventListener("click", () => {
-            const p = activePage();
-            if (!p || !canEdit()) return;
-            pushUndo();
-            p.defaultRouting = p.defaultRouting === "bezier" ? "orthogonal" : "bezier";
-            p.wires.forEach((w) => { w.routing = p.defaultRouting; });
-            renderAll();
         });
         document.getElementById("deconflictNowBtn")?.addEventListener("click", () => {
             deconflictAllWiresOnPage(activePage());
@@ -8778,7 +8742,6 @@
                 return;
             }
             const mode = document.querySelector('input[name="newSheetMode"]:checked')?.value || "detailed";
-            const routing = document.querySelector('input[name="newSheetRouting"]:checked')?.value || "orthogonal";
             const showWireLabels = Boolean(document.getElementById("newSheetShowWireLabels")?.checked ?? true);
             const showPinLabels = Boolean(document.getElementById("newSheetShowPinLabels")?.checked ?? true);
 
@@ -8790,7 +8753,7 @@
                 showAllWireLabels: showWireLabels,
                 showAllPinLabels: showPinLabels,
                 autoDeconflictWires: true,
-                defaultRouting: routing,
+                defaultRouting: "orthogonal",
                 boxes: [],
                 terminations: [],
                 wires: [],
@@ -8835,7 +8798,10 @@
         document.getElementById("projectsBtn")?.addEventListener("click", openProjectsModal);
         document.getElementById("authBtn")?.addEventListener("click", () => {
             if (state.auth.authenticated) openProjectsModal();
-            else openAuthModal("login");
+            else {
+                state.pendingSaveAfterAuth = Boolean(state.dirty);
+                openAuthModal("login");
+            }
         });
         document.getElementById("closeAuthModalBtn")?.addEventListener("click", closeAuthModal);
         document.querySelectorAll(".auth-cancel-btn").forEach((b) => b.addEventListener("click", closeAuthModal));

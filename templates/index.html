@@ -37,7 +37,6 @@
                 <button type="button" id="togglePinLabelsBtn" class="cad-btn active" title="Toggle inline pin labels">📍 Pin Labels</button>
                 <button type="button" id="toggleDimWiresBtn" class="cad-btn active" title="Dim unselected wires when a wire, group, or connector is selected">🔦 Focus</button>
                 <button type="button" id="toggleGridSnapBtn" class="cad-btn active" title="Toggle 10px grid snapping">⊞ Snap</button>
-                <button type="button" id="toggleRouteModeBtn" class="cad-btn" title="Default wire routing style">🧭 Orthogonal</button>
                 <button type="button" id="deconflictNowBtn" class="cad-btn" title="Auto-deconflict all overlapping wires on this sheet">✨ Deconflict</button>
             </div>
 
@@ -54,15 +53,15 @@
                     <button type="button" id="zoomInBtn" class="cad-btn" title="Zoom In">+</button>
                     <button type="button" id="fitViewBtn" class="cad-btn" title="Fit diagram to screen">Fit</button>
                 </div>
-                <button type="button" id="exportSvgBtn" class="cad-btn" title="Download clean vector SVG">⬇ SVG</button>
-                <button type="button" id="exportJsonBtn" class="cad-btn" title="Download project JSON">⬇ JSON</button>
+                <button type="button" id="exportSvgBtn" class="cad-btn" title="Download clean vector SVG" hidden>⬇ SVG</button>
+                <button type="button" id="exportJsonBtn" class="cad-btn" title="Download project JSON" hidden>⬇ JSON</button>
                 <label class="cad-btn" title="Import project JSON" style="cursor:pointer;">
                     ⬆ JSON
                     <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
                 </label>
-                <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)">💾 Save</button>
+                <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden>💾 Save</button>
                 <button type="button" id="themeToggleBtn" class="cad-btn" title="Toggle light/dark theme">🌙</button>
-                <button type="button" id="authBtn" class="cad-btn" title="Sign in to edit/save">🔓 Local</button>
+                <button type="button" id="authBtn" class="cad-btn cad-btn-primary" title="Sign in or create an account to save and export your schematics">Sign In</button>
             </div>
         </header>
 
@@ -302,20 +301,6 @@
                     </div>
                 </div>
 
-                <div class="cad-field-label">
-                    <span>Default Wire Routing</span>
-                    <div class="cad-seg-radio">
-                        <label class="cad-seg-pill">
-                            <input type="radio" name="newSheetRouting" value="orthogonal" checked>
-                            <span>Orthogonal</span>
-                        </label>
-                        <label class="cad-seg-pill">
-                            <input type="radio" name="newSheetRouting" value="bezier">
-                            <span>Curved (Bezier)</span>
-                        </label>
-                    </div>
-                </div>
-
                 <div class="cad-modal-checks">
                     <label class="cad-check-label">
                         <input type="checkbox" id="newSheetShowWireLabels" checked>
@@ -525,6 +510,6 @@ TX1	22	White/Blue"></textarea>
 
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
 
-    <script src="/static/editor.js?v=39"></script>
+    <script src="/static/editor.js?v=41"></script>
 </body>
 </html>
