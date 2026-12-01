@@ -14,6 +14,7 @@
         libraryModalState: { editingId: null, pins: [] },
         applyPinsSource: null,
         bulkPinTarget: null,
+        wireGroupModalState: null,
         auth: { authRequired: true, authenticated: false, user: null },
         activeProjectId: null,
         projects: [],
@@ -26,7 +27,7 @@
         view: { x: 0, y: 0, zoom: 0.9 },
         selection: null, // { type: 'box'|'wire'|'term', id: string }
         hoveredWireId: null,
-        multiSelectedIds: new Set(), // additional box/term IDs via Shift+Click
+        multiSelectedIds: new Set(), // additional box/term/wire IDs via Shift+Click
         searchHits: new Set(),
         expandedConnectorId: null,
         selectedConnector: null, // { boxId, connId }
@@ -1720,7 +1721,7 @@
                 vertical: Math.abs(ty) > Math.abs(tx),
             };
             const totalLen = Math.hypot(b.x - a.x, b.y - a.y);
-            return { d, mid, pts: [a, b], cleanPts: null, totalLen };
+            return { d, mid, pts: [a, b], cleanPts: null, bezierPts: [a, c1, c2, b], totalLen };
         }
 
         if (!hasManualWps && !hasManualMid && wireId && state.wireAutoRoutePts.has(wireId)) {
@@ -2037,10 +2038,12 @@
         const page = activePage();
         if (!page) return;
         state.hoveredWireId = null;
+        pruneWireGroups(page);
         recomputePagePinIndex(page);
         renderNotesLayer(page);
         renderBoxesLayer(page);
         renderWiresLayer(page);
+        renderWireGroupsLayer(page);
         renderPinsLayer(page);
         renderTerminationsLayer(page);
         renderOverlayLayer(page);
@@ -2270,10 +2273,13 @@
                             }));
                         }
                     }
+                    const pinNumText = String(item.pin.number ?? "");
+                    const pinFontSize = pinNumText.length >= 4 ? "5.2px" : pinNumText.length === 3 ? "6.2px" : null;
                     pinGroup.appendChild(svgEl("text", {
                         class: "cad-pin-num",
-                        x: item.x, y: item.y + 2.6, "text-anchor": "middle",
-                    }, [document.createTextNode(item.pin.number)]));
+                        x: item.x, y: item.y + (pinNumText.length >= 4 ? 1.9 : 2.6), "text-anchor": "middle",
+                        ...(pinFontSize ? { style: `font-size:${pinFontSize}` } : {}),
+                    }, [document.createTextNode(pinNumText)]));
                     if (!isPointOccluded(item.x, item.y)) {
                         pinGroup.appendChild(svgEl("circle", {
                             class: "cad-pin-hit",
@@ -2434,9 +2440,15 @@
     function createWireElement(page, wire, placedRects, boxRects) {
         const geom = computeWireGeometry(page, wire);
         if (!geom) return null;
-        const isSel = state.selection && state.selection.type === "wire" && state.selection.id === wire.id;
+        const isPrimarySel = state.selection && state.selection.type === "wire" && state.selection.id === wire.id;
+        const isMultiSel = state.selection && state.selection.type === "wire" && state.multiSelectedIds.has(wire.id);
+        const isSel = Boolean(isPrimarySel || isMultiSel);
+        const selGroup = state.selection && state.selection.type === "wireGroup"
+            ? (page.wireGroups || []).find((grp) => grp.id === state.selection.id)
+            : null;
+        const isGroupHighlight = Boolean(selGroup && Array.isArray(selGroup.wireIds) && selGroup.wireIds.includes(wire.id));
         const g = svgEl("g", {
-            class: `cad-wire-group ${isSel ? "selected" : ""}`,
+            class: `cad-wire-group ${isSel ? "selected" : ""} ${isGroupHighlight ? "group-highlight" : ""}`,
             "data-wire-id": wire.id,
         });
 
@@ -2630,6 +2642,466 @@
         if (labelsLayer) labelsLayer.replaceChildren(...labelNodes);
     }
 
+    function ensurePageWireGroups(page) {
+        if (!page) return [];
+        if (!Array.isArray(page.wireGroups)) page.wireGroups = [];
+        return page.wireGroups;
+    }
+
+    function pruneWireGroups(page) {
+        if (!page || !Array.isArray(page.wireGroups)) return;
+        const validWireIds = new Set((page.wires || []).map((w) => w.id));
+        const nextGroups = [];
+        for (const grp of page.wireGroups) {
+            if (!grp || !Array.isArray(grp.wireIds)) continue;
+            const seen = new Set();
+            const cleanIds = [];
+            for (const wid of grp.wireIds) {
+                if (validWireIds.has(wid) && !seen.has(wid)) {
+                    seen.add(wid);
+                    cleanIds.push(wid);
+                }
+            }
+            if (cleanIds.length > 0) {
+                grp.wireIds = cleanIds;
+                nextGroups.push(grp);
+            }
+        }
+        page.wireGroups = nextGroups;
+        if (state.selection && state.selection.type === "wireGroup") {
+            const exists = page.wireGroups.some((g) => g.id === state.selection.id);
+            if (!exists) state.selection = null;
+        }
+    }
+
+    function getWireGroupForWire(page, wireId) {
+        if (!page || !wireId || !Array.isArray(page.wireGroups)) return null;
+        return page.wireGroups.find((g) => Array.isArray(g.wireIds) && g.wireIds.includes(wireId)) || null;
+    }
+
+    function getWiresConnectedToConnector(page, boxId, connId) {
+        if (!page || !boxId || !connId) return [];
+        const items = [];
+        for (const wire of page.wires || []) {
+            let localEp = null;
+            let remoteEp = null;
+            if (wire.from && wire.from.type === "pin" && wire.from.boxId === boxId && wire.from.connectorId === connId) {
+                localEp = wire.from;
+                remoteEp = wire.to;
+            } else if (wire.to && wire.to.type === "pin" && wire.to.boxId === boxId && wire.to.connectorId === connId) {
+                localEp = wire.to;
+                remoteEp = wire.from;
+            }
+            if (!localEp) continue;
+            const localGeom = resolveEndpointGeom(page, localEp);
+            const remoteGeom = resolveEndpointGeom(page, remoteEp);
+            const pinNum = localGeom?.pin?.number || "?";
+            const pinLabel = localGeom?.pin?.label ? localGeom.pin.label.trim() : "";
+            const remoteLabel = formatEndpointLabel(remoteGeom, false);
+            items.push({
+                wire,
+                pinNum,
+                pinLabel,
+                remoteLabel,
+                sortNum: /^\d+$/.test(pinNum) ? parseInt(pinNum, 10) : Number.MAX_SAFE_INTEGER,
+            });
+        }
+        items.sort((a, b) => a.sortNum - b.sortNum || String(a.pinNum).localeCompare(String(b.pinNum)));
+        return items;
+    }
+
+    function getWireGroupsForConnector(page, boxId, connId) {
+        const wires = getWiresConnectedToConnector(page, boxId, connId);
+        if (wires.length === 0) return [];
+        const attachedIds = new Set(wires.map((x) => x.wire.id));
+        return (page.wireGroups || []).filter(
+            (grp) => Array.isArray(grp.wireIds) && grp.wireIds.some((id) => attachedIds.has(id))
+        );
+    }
+
+    function formatWireGroupDefaultName(group) {
+        if (group.name && group.name.trim()) return group.name.trim();
+        const count = (group.wireIds || []).length;
+        return group.shielded ? `${count}-Cond Shielded` : `${count}-Cond Cable`;
+    }
+
+    function createWireGroupFromIds(page, wireIds, opts = {}) {
+        if (!page || !canEdit()) return null;
+        const uniqueIds = Array.from(new Set(wireIds || [])).filter(Boolean);
+        if (uniqueIds.length === 0) return null;
+        pushUndo();
+        const groups = ensurePageWireGroups(page);
+        const memberSet = new Set(uniqueIds);
+        for (const grp of groups) {
+            if (Array.isArray(grp.wireIds)) {
+                grp.wireIds = grp.wireIds.filter((id) => !memberSet.has(id));
+            }
+        }
+        page.wireGroups = groups.filter((grp) => Array.isArray(grp.wireIds) && grp.wireIds.length > 0);
+        const created = {
+            id: uid("wgrp"),
+            name: String(opts.name || "").trim().slice(0, 80),
+            wireIds: uniqueIds,
+            shielded: opts.shielded !== undefined ? Boolean(opts.shielded) : true,
+            twisted: Boolean(opts.twisted),
+            drainMode: ["gnd", "none", "label"].includes(opts.drainMode) ? opts.drainMode : "gnd",
+            drainNote: String(opts.drainNote || "").trim().slice(0, 40),
+            sourceConnectorId: opts.sourceConnectorId || null,
+            anchor: null,
+        };
+        page.wireGroups.push(created);
+        state.selection = { type: "wireGroup", id: created.id };
+        state.multiSelectedIds.clear();
+        renderAll();
+        return created;
+    }
+
+    function sampleCubicBezierPts(p0, c1, c2, p3, steps = 10) {
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const mt = 1 - t;
+            pts.push({
+                x: mt * mt * mt * p0.x + 3 * mt * mt * t * c1.x + 3 * mt * t * t * c2.x + t * t * t * p3.x,
+                y: mt * mt * mt * p0.y + 3 * mt * mt * t * c1.y + 3 * mt * t * t * c2.y + t * t * t * p3.y,
+            });
+        }
+        return pts;
+    }
+
+    function nearestPointOnSegments(pts, target) {
+        if (!pts || pts.length === 0) return null;
+        if (pts.length === 1) return { x: pts[0].x, y: pts[0].y };
+        let best = { x: pts[0].x, y: pts[0].y };
+        let bestDist = Infinity;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i];
+            const b = pts[i + 1];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const lenSq = dx * dx + dy * dy;
+            const t = lenSq > 0 ? Math.max(0, Math.min(1, ((target.x - a.x) * dx + (target.y - a.y) * dy) / lenSq)) : 0;
+            const px = a.x + t * dx;
+            const py = a.y + t * dy;
+            const dist = Math.hypot(target.x - px, target.y - py);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = { x: px, y: py };
+            }
+        }
+        return best;
+    }
+
+    function computeWireGroupVisual(page, group) {
+        if (!page || !group || !Array.isArray(group.wireIds) || group.wireIds.length === 0) return null;
+        const memberPolys = [];
+        const wireById = new Map((page.wires || []).map((w) => [w.id, w]));
+        for (const wid of group.wireIds) {
+            const w = wireById.get(wid);
+            if (!w) continue;
+            const geom = computeWireGeometry(page, w);
+            if (!geom) continue;
+            const pts = (geom.cleanPts && geom.cleanPts.length >= 2)
+                ? geom.cleanPts
+                : (geom.bezierPts ? sampleCubicBezierPts(...geom.bezierPts, 10) : geom.pts);
+            if (pts && pts.length >= 2) {
+                memberPolys.push({ wire: w, geom, pts });
+            }
+        }
+        if (memberPolys.length === 0) return null;
+
+        const boxRects = (page.boxes || []).map((b) => ({
+            left: b.x - 4,
+            right: b.x + b.width + 4,
+            top: b.y - 4,
+            bottom: b.y + b.height + 4,
+        }));
+        const isOutsideBoxes = (x, y) =>
+            !boxRects.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom);
+
+        const horizSegs = [];
+        const vertSegs = [];
+        for (const mp of memberPolys) {
+            const pts = mp.pts;
+            for (let i = 0; i < pts.length - 1; i++) {
+                const p0 = pts[i];
+                const p1 = pts[i + 1];
+                const dx = Math.abs(p1.x - p0.x);
+                const dy = Math.abs(p1.y - p0.y);
+                if (dy <= 1.5 && dx >= 6) {
+                    horizSegs.push({
+                        wireId: mp.wire.id,
+                        min: Math.min(p0.x, p1.x),
+                        max: Math.max(p0.x, p1.x),
+                        coord: (p0.y + p1.y) / 2,
+                    });
+                } else if (dx <= 1.5 && dy >= 6) {
+                    vertSegs.push({
+                        wireId: mp.wire.id,
+                        min: Math.min(p0.y, p1.y),
+                        max: Math.max(p0.y, p1.y),
+                        coord: (p0.x + p1.x) / 2,
+                    });
+                }
+            }
+        }
+
+        const hasAnchor = Boolean(
+            group.anchor &&
+            typeof group.anchor.x === "number" && Number.isFinite(group.anchor.x) &&
+            typeof group.anchor.y === "number" && Number.isFinite(group.anchor.y)
+        );
+
+        const evalSlice = (axis, pos, segs) => {
+            const perWire = new Map();
+            const targetPerp = hasAnchor ? (axis === "H" ? group.anchor.y : group.anchor.x) : null;
+            let overlapScore = 0;
+            for (const s of segs) {
+                if (pos >= s.min - 1 && pos <= s.max + 1) {
+                    const edgeMargin = Math.min(pos - s.min, s.max - pos);
+                    const prev = perWire.get(s.wireId);
+                    if (prev === undefined) {
+                        perWire.set(s.wireId, s.coord);
+                    } else if (targetPerp !== null) {
+                        if (Math.abs(s.coord - targetPerp) < Math.abs(prev - targetPerp)) {
+                            perWire.set(s.wireId, s.coord);
+                        }
+                    }
+                    overlapScore += Math.max(0, edgeMargin);
+                }
+            }
+            const coords = Array.from(perWire.values());
+            if (coords.length === 0) return null;
+            const minP = Math.min(...coords);
+            const maxP = Math.max(...coords);
+            const spread = maxP - minP;
+            const midP = (minP + maxP) / 2;
+            const cx = axis === "H" ? pos : midP;
+            const cy = axis === "H" ? midP : pos;
+            const outside = isOutsideBoxes(cx, cy) ? 1 : 0;
+            const distAnchor = hasAnchor ? Math.hypot(cx - group.anchor.x, cy - group.anchor.y) : 0;
+            return {
+                axis,
+                cx,
+                cy,
+                minPerp: minP,
+                maxPerp: maxP,
+                count: coords.length,
+                spread,
+                score: coords.length * 10000 - spread * 4 + outside * 500 + Math.min(80, overlapScore * 0.5) - distAnchor * 12,
+            };
+        };
+
+        let bestSlice = null;
+        if (hasAnchor) {
+            const hAnchorSlice = evalSlice("H", group.anchor.y === undefined ? group.anchor.x : group.anchor.x, horizSegs);
+            const vAnchorSlice = evalSlice("V", group.anchor.y, vertSegs);
+            const minReq = memberPolys.length >= 2 ? 2 : 1;
+            const cands = [hAnchorSlice, vAnchorSlice].filter((s) => s && s.count >= minReq);
+            if (cands.length > 0) {
+                cands.sort((u, v) => v.score - u.score);
+                bestSlice = cands[0];
+            }
+        }
+
+        if (!bestSlice && !hasAnchor) {
+            const tryAxis = (axis, segs) => {
+                const candPositions = new Set();
+                for (let i = 0; i < segs.length; i++) {
+                    const s1 = segs[i];
+                    candPositions.add((s1.min + s1.max) / 2);
+                    for (let j = i + 1; j < segs.length; j++) {
+                        const s2 = segs[j];
+                        if (s1.wireId === s2.wireId) continue;
+                        const lo = Math.max(s1.min, s2.min);
+                        const hi = Math.min(s1.max, s2.max);
+                        if (hi - lo >= 6) candPositions.add((lo + hi) / 2);
+                    }
+                }
+                for (const pos of candPositions) {
+                    const sl = evalSlice(axis, pos, segs);
+                    if (sl && (!bestSlice || sl.score > bestSlice.score)) {
+                        bestSlice = sl;
+                    }
+                }
+            };
+            tryAxis("H", horizSegs);
+            tryAxis("V", vertSegs);
+        }
+
+        const minSliceCount = memberPolys.length >= 2 ? 2 : 1;
+        if (bestSlice && bestSlice.count >= minSliceCount && bestSlice.spread <= 260) {
+            if (bestSlice.axis === "H") {
+                const pad = 6;
+                const w = 14;
+                const h = Math.max(18, (bestSlice.maxPerp - bestSlice.minPerp) + pad * 2);
+                return {
+                    axis: "H",
+                    cx: bestSlice.cx,
+                    cy: bestSlice.cy,
+                    x: bestSlice.cx - w / 2,
+                    y: bestSlice.minPerp - pad,
+                    width: w,
+                    height: h,
+                    rx: w / 2,
+                    memberCount: memberPolys.length,
+                };
+            }
+            const pad = 6;
+            const h = 14;
+            const w = Math.max(18, (bestSlice.maxPerp - bestSlice.minPerp) + pad * 2);
+            return {
+                axis: "V",
+                cx: bestSlice.cx,
+                cy: bestSlice.cy,
+                x: bestSlice.minPerp - pad,
+                y: bestSlice.cy - h / 2,
+                width: w,
+                height: h,
+                rx: h / 2,
+                memberCount: memberPolys.length,
+            };
+        }
+
+        // Fallback: bound sample/closest points across all member wires
+        const pts = memberPolys.map((mp) =>
+            hasAnchor ? nearestPointOnSegments(mp.pts, group.anchor) : (mp.geom.mid || mp.pts[Math.floor(mp.pts.length / 2)])
+        ).filter(Boolean);
+        if (pts.length === 0) return null;
+        const minX = Math.min(...pts.map((p) => p.x));
+        const maxX = Math.max(...pts.map((p) => p.x));
+        const minY = Math.min(...pts.map((p) => p.y));
+        const maxY = Math.max(...pts.map((p) => p.y));
+        const pad = 7;
+        const w = Math.max(18, (maxX - minX) + pad * 2);
+        const h = Math.max(18, (maxY - minY) + pad * 2);
+        return {
+            axis: w >= h ? "V" : "H",
+            cx: (minX + maxX) / 2,
+            cy: (minY + maxY) / 2,
+            x: minX - pad,
+            y: minY - pad,
+            width: w,
+            height: h,
+            rx: Math.min(10, w / 2, h / 2),
+            memberCount: memberPolys.length,
+        };
+    }
+
+    function renderWireGroupsLayer(page) {
+        const layer = document.getElementById("wireGroupsLayer");
+        if (!layer) return;
+        const groups = (page && Array.isArray(page.wireGroups)) ? page.wireGroups : [];
+        if (groups.length === 0) {
+            layer.replaceChildren();
+            return;
+        }
+        const nodes = [];
+        for (const group of groups) {
+            const vis = computeWireGroupVisual(page, group);
+            if (!vis) continue;
+            const isSel = state.selection && state.selection.type === "wireGroup" && state.selection.id === group.id;
+            const g = svgEl("g", {
+                class: `cad-wire-group-item ${isSel ? "selected" : ""}`,
+                "data-wire-group-id": group.id,
+            });
+
+            g.appendChild(svgEl("rect", {
+                x: (vis.x - 4).toFixed(1),
+                y: (vis.y - 4).toFixed(1),
+                width: (vis.width + 8).toFixed(1),
+                height: (vis.height + 8).toFixed(1),
+                rx: (vis.rx + 4).toFixed(1),
+                fill: "transparent",
+                stroke: "none",
+                style: "pointer-events: all;",
+            }));
+
+            g.appendChild(svgEl("rect", {
+                class: `cad-wire-group-ring${group.shielded ? " shielded" : ""}`,
+                x: vis.x.toFixed(1),
+                y: vis.y.toFixed(1),
+                width: vis.width.toFixed(1),
+                height: vis.height.toFixed(1),
+                rx: vis.rx.toFixed(1),
+                ry: vis.rx.toFixed(1),
+                style: "pointer-events: all;",
+            }));
+
+            if (group.shielded && group.drainMode === "gnd") {
+                const startX = vis.axis === "H" ? vis.cx : vis.x + vis.width;
+                const startY = vis.axis === "H" ? vis.y + vis.height : vis.cy;
+                const endX = vis.axis === "H" ? startX : startX + 16;
+                const endY = vis.axis === "H" ? startY + 14 : startY;
+                g.appendChild(svgEl("line", {
+                    class: "cad-wire-group-drain",
+                    x1: startX.toFixed(1), y1: startY.toFixed(1),
+                    x2: endX.toFixed(1), y2: endY.toFixed(1),
+                }));
+                if (vis.axis !== "H") {
+                    g.appendChild(svgEl("line", {
+                        class: "cad-wire-group-drain",
+                        x1: endX.toFixed(1), y1: endY.toFixed(1),
+                        x2: endX.toFixed(1), y2: (endY + 10).toFixed(1),
+                    }));
+                }
+                const gx = endX;
+                const gy = vis.axis === "H" ? endY : endY + 10;
+                g.appendChild(svgEl("line", { class: "cad-wire-group-gnd", x1: (gx - 7).toFixed(1), y1: gy.toFixed(1), x2: (gx + 7).toFixed(1), y2: gy.toFixed(1) }));
+                g.appendChild(svgEl("line", { class: "cad-wire-group-gnd", x1: (gx - 4.5).toFixed(1), y1: (gy + 3.2).toFixed(1), x2: (gx + 4.5).toFixed(1), y2: (gy + 3.2).toFixed(1) }));
+                g.appendChild(svgEl("line", { class: "cad-wire-group-gnd", x1: (gx - 2).toFixed(1), y1: (gy + 6.4).toFixed(1), x2: (gx + 2).toFixed(1), y2: (gy + 6.4).toFixed(1) }));
+            } else if (group.shielded && group.drainMode === "label" && group.drainNote) {
+                const sx = vis.axis === "H" ? vis.cx : vis.x + vis.width;
+                const sy = vis.axis === "H" ? vis.y + vis.height : vis.cy;
+                const ex = vis.axis === "H" ? sx : sx + 14;
+                const ey = vis.axis === "H" ? sy + 12 : sy;
+                g.appendChild(svgEl("line", {
+                    class: "cad-wire-group-drain",
+                    x1: sx.toFixed(1), y1: sy.toFixed(1),
+                    x2: ex.toFixed(1), y2: ey.toFixed(1),
+                }));
+                const txt = group.drainNote.slice(0, 26);
+                const bw = Math.max(36, txt.length * 5.0 + 10);
+                const bx = vis.axis === "H" ? ex - bw / 2 : ex;
+                const by = vis.axis === "H" ? ey : ey - 7;
+                g.appendChild(svgEl("rect", {
+                    class: "cad-wire-group-badge-bg",
+                    x: bx.toFixed(1), y: by.toFixed(1), width: bw.toFixed(1), height: 14, rx: 3,
+                }));
+                g.appendChild(svgEl("text", {
+                    class: "cad-wire-group-badge-txt",
+                    x: (bx + bw / 2).toFixed(1), y: (by + 10).toFixed(1), "text-anchor": "middle",
+                }, [document.createTextNode(txt)]));
+            }
+
+            const baseLbl = formatWireGroupDefaultName(group);
+            const prefix = group.shielded ? "🛡 " : "";
+            const suffix = group.twisted ? " · TP" : "";
+            const badgeText = `${prefix}${baseLbl}${suffix}`;
+            const badgeW = Math.max(44, badgeText.length * 5.1 + 12);
+            const badgeH = 14;
+            const badgeX = vis.cx - badgeW / 2;
+            const badgeY = vis.y - badgeH - 4;
+            g.appendChild(svgEl("rect", {
+                class: "cad-wire-group-badge-bg",
+                x: badgeX.toFixed(1),
+                y: badgeY.toFixed(1),
+                width: badgeW.toFixed(1),
+                height: badgeH,
+                rx: 3.5,
+            }));
+            g.appendChild(svgEl("text", {
+                class: "cad-wire-group-badge-txt",
+                x: vis.cx.toFixed(1),
+                y: (badgeY + 10).toFixed(1),
+                "text-anchor": "middle",
+            }, [document.createTextNode(badgeText)]));
+
+            nodes.push(g);
+        }
+        layer.replaceChildren(...nodes);
+    }
+
     function updateConnectedWiresFast(page, filterFn) {
         recomputePagePinIndex(page);
         const boxRects = (page.boxes || []).map((b) => ({
@@ -2671,6 +3143,7 @@
                 dom.labelText.setAttribute("y", (placement.y + 3).toFixed(1));
             }
         }
+        renderWireGroupsLayer(page);
     }
 
     function renderOverlayLayer() {
@@ -3185,6 +3658,7 @@
             const color = normalizeHexColor(src.color);
             const stripeColor = color ? normalizeHexColor(src.stripeColor) : "";
             if (i < targetConn.pins.length) {
+                if (src.number) targetConn.pins[i].number = normalizePinNumberToken(src.number) || targetConn.pins[i].number;
                 targetConn.pins[i].label = src.label || "";
                 targetConn.pins[i].awg = src.awg || "";
                 targetConn.pins[i].breaker = src.breaker || "";
@@ -3406,6 +3880,22 @@
         return null;
     }
 
+    function normalizePinNumberToken(raw) {
+        let s = String(raw || "").trim();
+        s = s.replace(/^(?:pin\s*|#)\s*/i, "").trim();
+        return s.slice(0, 12);
+    }
+
+    function nextPinNumber(pins) {
+        let maxNum = 0;
+        for (const p of pins || []) {
+            if (p && /^\d+$/.test(String(p.number || "").trim())) {
+                maxNum = Math.max(maxNum, parseInt(String(p.number).trim(), 10));
+            }
+        }
+        return String(Math.max(maxNum + 1, (pins ? pins.length : 0) + 1));
+    }
+
     function looksLikePinNumberToken(val) {
         const s = String(val || "").trim();
         if (!s) return false;
@@ -3496,11 +3986,14 @@
         if (hasHeader) {
             for (const row of dataRows) {
                 if (parsed.length >= 80) break;
-                const entry = { label: "", awg: "", color: "", stripeColor: "", breaker: "", notes: "" };
+                const entry = { number: "", label: "", awg: "", color: "", stripeColor: "", breaker: "", notes: "" };
                 row.forEach((cell, cIdx) => {
                     const role = colRoleMap.get(cIdx);
                     if (!cell) return;
-                    if (role === "label") entry.label = cell.slice(0, 120);
+                    if (role === "pin") {
+                        entry.number = normalizePinNumberToken(cell);
+                        if (entry.number) fieldsSet.add("pin #s");
+                    } else if (role === "label") entry.label = cell.slice(0, 120);
                     else if (role === "awg") {
                         entry.awg = extractAwgValue(cell);
                         if (entry.awg) fieldsSet.add("AWG");
@@ -3535,7 +4028,10 @@
 
             for (const row of dataRows) {
                 if (parsed.length >= 80) break;
+                const pinNum = leadPinCol ? normalizePinNumberToken(row[0]) : "";
+                if (pinNum) fieldsSet.add("pin #s");
                 const entry = {
+                    number: pinNum,
                     label: String(row[labelCol] || "").slice(0, 120),
                     awg: "",
                     color: "",
@@ -3586,6 +4082,7 @@
             const dst = targetPins[idx];
             const src = parsedPins[i];
             if (!dst || !src) continue;
+            if (src.number) dst.number = src.number;
             if (src.label !== undefined) dst.label = src.label;
             if (src.awg) dst.awg = src.awg;
             if (src.color) {
@@ -3631,7 +4128,7 @@
                           },
                       })
                     : null,
-                domEl("span", { textContent: `${startNum + idx}: ${p.label || "(blank)"}` }),
+                domEl("span", { textContent: `${p.number || (startNum + idx)}: ${p.label || "(blank)"}` }),
             ])
         );
         if (pins.length > 10) {
@@ -3673,6 +4170,181 @@
         requestAnimationFrame(() => textarea.focus());
     }
 
+    function closeWireGroupModal() {
+        const modal = document.getElementById("wireGroupModal");
+        if (modal) modal.hidden = true;
+        state.wireGroupModalState = null;
+    }
+
+    function syncWireGroupModalDrainUi() {
+        const shieldedCheck = document.getElementById("wireGroupShieldedCheck");
+        const drainRow = document.getElementById("wireGroupDrainRow");
+        const drainMode = document.getElementById("wireGroupDrainMode");
+        const drainNoteWrap = document.getElementById("wireGroupDrainNoteWrap");
+        const isShielded = Boolean(shieldedCheck && shieldedCheck.checked);
+        if (drainRow) drainRow.hidden = !isShielded;
+        if (drainNoteWrap) {
+            drainNoteWrap.hidden = !isShielded || !drainMode || drainMode.value !== "label";
+        }
+    }
+
+    function openWireGroupModal(opts = {}) {
+        const page = activePage();
+        if (!page || !canEdit()) {
+            if (!canEdit()) openAuthModal();
+            return;
+        }
+        const modal = document.getElementById("wireGroupModal");
+        const titleEl = document.getElementById("wireGroupModalTitle");
+        const summaryEl = document.getElementById("wireGroupContextSummary");
+        const nameEl = document.getElementById("wireGroupNameInput");
+        const shieldedEl = document.getElementById("wireGroupShieldedCheck");
+        const twistedEl = document.getElementById("wireGroupTwistedCheck");
+        const drainEl = document.getElementById("wireGroupDrainMode");
+        const drainNoteEl = document.getElementById("wireGroupDrainNoteInput");
+        const checklistEl = document.getElementById("wireGroupChecklist");
+        const errEl = document.getElementById("wireGroupErrorMsg");
+        const submitBtn = document.getElementById("saveWireGroupBtn");
+        if (!modal || !checklistEl) return;
+        if (errEl) errEl.hidden = true;
+
+        let editingGroup = null;
+        if (opts.editingGroupId) {
+            editingGroup = (page.wireGroups || []).find((g) => g.id === opts.editingGroupId) || null;
+        }
+
+        const boxId = opts.boxId || null;
+        const connId = opts.connId || (editingGroup ? editingGroup.sourceConnectorId : null);
+        let targetBox = boxId ? (page.boxes || []).find((b) => b.id === boxId) : null;
+        let targetConn = targetBox && connId ? (targetBox.connectors || []).find((c) => c.id === connId) : null;
+        if (!targetConn && connId) {
+            for (const b of page.boxes || []) {
+                const found = (b.connectors || []).find((c) => c.id === connId);
+                if (found) {
+                    targetBox = b;
+                    targetConn = found;
+                    break;
+                }
+            }
+        }
+
+        const candidateItems = [];
+        const seenWireIds = new Set();
+        const addCandidate = (w, labelPrefix = "") => {
+            if (!w || seenWireIds.has(w.id)) return;
+            seenWireIds.add(w.id);
+            const epA = resolveEndpointGeom(page, w.from);
+            const epB = resolveEndpointGeom(page, w.to);
+            const existingGroup = getWireGroupForWire(page, w.id);
+            candidateItems.push({
+                wire: w,
+                title: labelPrefix ? `${labelPrefix} — ${computeAutoWireLabel(page, w)}` : computeAutoWireLabel(page, w),
+                sub: `${formatEndpointLabel(epA)} ↔ ${formatEndpointLabel(epB)}`,
+                existingGroup,
+            });
+        };
+
+        if (targetBox && targetConn) {
+            for (const item of getWiresConnectedToConnector(page, targetBox.id, targetConn.id)) {
+                const pinDesc = item.pinLabel ? `Pin ${item.pinNum} (${item.pinLabel})` : `Pin ${item.pinNum}`;
+                addCandidate(item.wire, pinDesc);
+            }
+        }
+        if (editingGroup) {
+            for (const wid of editingGroup.wireIds || []) {
+                const w = (page.wires || []).find((x) => x.id === wid);
+                if (w) addCandidate(w, "");
+            }
+        }
+        if (Array.isArray(opts.wireIds) && opts.wireIds.length > 0) {
+            for (const wid of opts.wireIds) {
+                const w = (page.wires || []).find((x) => x.id === wid);
+                if (w) addCandidate(w, "");
+            }
+        }
+        if (candidateItems.length === 0) {
+            for (const w of page.wires || []) {
+                addCandidate(w, "");
+            }
+        }
+
+        const precheckedSet = new Set();
+        if (editingGroup) {
+            (editingGroup.wireIds || []).forEach((id) => precheckedSet.add(id));
+        } else if (Array.isArray(opts.precheckWireIds) && opts.precheckWireIds.length > 0) {
+            opts.precheckWireIds.forEach((id) => precheckedSet.add(id));
+        } else if (Array.isArray(opts.wireIds) && opts.wireIds.length > 0) {
+            opts.wireIds.forEach((id) => precheckedSet.add(id));
+        } else {
+            candidateItems.forEach((it) => precheckedSet.add(it.wire.id));
+        }
+
+        state.wireGroupModalState = {
+            editingGroupId: editingGroup ? editingGroup.id : null,
+            boxId: targetBox ? targetBox.id : null,
+            connId: targetConn ? targetConn.id : null,
+        };
+
+        if (titleEl) {
+            titleEl.textContent = editingGroup ? "Edit Wire Group / Cable" : "Group Wires / Multi-Conductor Cable";
+        }
+        if (submitBtn) {
+            submitBtn.textContent = editingGroup ? "Save Group" : "Create Group";
+        }
+        if (summaryEl) {
+            if (targetBox && targetConn) {
+                summaryEl.textContent = `Connector: ${targetBox.label} · ${targetConn.label || "Connector"} (${candidateItems.length} connected wire${candidateItems.length === 1 ? "" : "s"})`;
+            } else {
+                summaryEl.textContent = `${candidateItems.length} wire${candidateItems.length === 1 ? "" : "s"} available`;
+            }
+        }
+
+        if (nameEl) nameEl.value = editingGroup ? (editingGroup.name || "") : (opts.name || "");
+        if (shieldedEl) shieldedEl.checked = editingGroup ? Boolean(editingGroup.shielded) : (opts.shielded !== undefined ? Boolean(opts.shielded) : true);
+        if (twistedEl) twistedEl.checked = editingGroup ? Boolean(editingGroup.twisted) : Boolean(opts.twisted);
+        if (drainEl) drainEl.value = editingGroup ? (editingGroup.drainMode || "gnd") : (opts.drainMode || "gnd");
+        if (drainNoteEl) drainNoteEl.value = editingGroup ? (editingGroup.drainNote || "") : (opts.drainNote || "");
+        syncWireGroupModalDrainUi();
+
+        if (candidateItems.length === 0) {
+            checklistEl.replaceChildren(
+                domEl("div", { className: "cad-micro-note", textContent: "No wires available to group." })
+            );
+        } else {
+            checklistEl.replaceChildren(
+                ...candidateItems.map((it) => {
+                    const cb = domEl("input", {
+                        type: "checkbox",
+                        className: "cad-wire-group-member-cb",
+                        value: it.wire.id,
+                        checked: precheckedSet.has(it.wire.id),
+                    });
+                    const colorStyle = it.wire.stripeColor
+                        ? `repeating-linear-gradient(135deg, ${it.wire.color || "#334155"} 0 3px, ${it.wire.stripeColor} 3px 6px)`
+                        : (it.wire.color || "#334155");
+                    return domEl("label", { className: "cad-wire-group-check-row" }, [
+                        cb,
+                        domEl("span", { className: "cad-wire-group-color-dot", style: { background: colorStyle } }),
+                        domEl("span", {
+                            style: { flex: 1, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                            textContent: it.title,
+                            title: it.sub,
+                        }),
+                        it.existingGroup && (!editingGroup || it.existingGroup.id !== editingGroup.id)
+                            ? domEl("span", {
+                                  className: "cad-micro-note",
+                                  textContent: `(${formatWireGroupDefaultName(it.existingGroup)})`,
+                              })
+                            : null,
+                    ]);
+                })
+            );
+        }
+
+        modal.hidden = false;
+        requestAnimationFrame(() => nameEl?.focus());
+    }
+
     function renderLibConnPinsList() {
         const list = document.getElementById("libConnPinsList");
         const countInput = document.getElementById("libConnPinCountInput");
@@ -3684,7 +4356,22 @@
         list.replaceChildren(
             ...pins.map((p, idx) =>
                 domEl("div", { className: "cad-lib-pin-row" }, [
-                    domEl("span", { className: "cad-pin-num-tag", textContent: String(p.number || idx + 1) }),
+                    domEl("input", {
+                        type: "text",
+                        className: "cad-pin-num-input",
+                        value: String(p.number || idx + 1),
+                        maxlength: "12",
+                        "aria-label": `Library pin ${idx + 1} number`,
+                        title: "Edit pin number (e.g. skip unpopulated pins)",
+                        onInput: (e) => {
+                            p.number = normalizePinNumberToken(e.target.value);
+                        },
+                        onBlur: (e) => {
+                            const nextNum = normalizePinNumberToken(e.target.value) || String(idx + 1);
+                            p.number = nextNum;
+                            e.target.value = nextNum;
+                        },
+                    }),
                     makePinColorButton(p, false, (color, stripeColor) => {
                         p.color = color;
                         p.stripeColor = stripeColor;
@@ -4315,7 +5002,43 @@
                                 },
                             });
                         })(),
+                        (() => {
+                            const connWires = getWiresConnectedToConnector(page, box.id, conn.id);
+                            return domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                disabled: disabled || connWires.length < 2,
+                                textContent: "🔗 Group Wires",
+                                title: connWires.length < 2
+                                    ? "Connect at least 2 wires to this connector to group/shield them"
+                                    : `Group or shield wires connected to ${conn.label || "this connector"}`,
+                                onClick: () => openWireGroupModal({ boxId: box.id, connId: conn.id }),
+                            });
+                        })(),
                     ]),
+                    (() => {
+                        const connGroups = getWireGroupsForConnector(page, box.id, conn.id);
+                        if (connGroups.length === 0) return null;
+                        return domEl("div", { className: "cad-field-label" }, [
+                            domEl("span", { textContent: "Cable Groups" }),
+                            domEl(
+                                "div",
+                                { className: "cad-group-pill-list" },
+                                connGroups.map((grp) =>
+                                    domEl("button", {
+                                        type: "button",
+                                        className: "cad-group-pill",
+                                        textContent: `${grp.shielded ? "🛡️ " : "🔗 "}${formatWireGroupDefaultName(grp)} (${grp.wireIds.length}w)`,
+                                        onClick: () => {
+                                            state.selection = { type: "wireGroup", id: grp.id };
+                                            state.multiSelectedIds.clear();
+                                            renderAll();
+                                        },
+                                    })
+                                )
+                            ),
+                        ]);
+                    })(),
                     domEl("div", { className: "cad-field-label" }, [
                         domEl("span", { textContent: "Connector Gender" }),
                         buildConnectorGenderButtons(box, conn, disabled),
@@ -4333,7 +5056,23 @@
                         ? domEl("div", { className: "cad-pin-editor-list", "data-pin-list-conn-id": conn.id }, [
                               ...conn.pins.map((p, pIdx) =>
                                   domEl("div", { className: "cad-pin-edit-row" }, [
-                                      domEl("span", { className: "cad-pin-num-tag", textContent: p.number }),
+                                      domEl("input", {
+                                          type: "text",
+                                          className: "cad-pin-num-input",
+                                          value: String(p.number || pIdx + 1),
+                                          maxlength: "12",
+                                          "aria-label": `Pin ${pIdx + 1} number`,
+                                          title: "Edit pin number (e.g. skip unpopulated pins)",
+                                          disabled,
+                                          onChange: (e) => {
+                                              const nextNum = normalizePinNumberToken(e.target.value) || String(pIdx + 1);
+                                              e.target.value = nextNum;
+                                              if (nextNum === String(p.number || "")) return;
+                                              pushUndo();
+                                              p.number = nextNum;
+                                              renderAll({ skipInspector: true });
+                                          },
+                                      }),
                                       makePinColorButton(p, disabled, (color, stripeColor) => {
                                           pushUndo();
                                           p.color = color;
@@ -4517,11 +5256,78 @@
         }
 
         if (state.selection.type === "wire") {
+            const selectedWireIds = Array.from(new Set([state.selection.id, ...state.multiSelectedIds]))
+                .filter((id) => (page.wires || []).some((w) => w.id === id));
+            if (selectedWireIds.length > 1) {
+                const selectedWires = selectedWireIds.map((id) => page.wires.find((w) => w.id === id)).filter(Boolean);
+                body.replaceChildren(
+                    domEl("div", { className: "cad-section-title", textContent: `Selected Wires (${selectedWires.length})` }),
+                    domEl("div", { className: "cad-insp-card" }, [
+                        domEl("div", { className: "cad-micro-note", textContent: "Multi-conductor bundle actions for the selected wires:" }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-primary",
+                            disabled,
+                            textContent: `🛡️ Group & Shield Selected (${selectedWires.length})`,
+                            onClick: () => createWireGroupFromIds(page, selectedWireIds, { shielded: true, drainMode: "gnd" }),
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn",
+                            disabled,
+                            textContent: `🔗 Group Selected (${selectedWires.length})`,
+                            onClick: () => createWireGroupFromIds(page, selectedWireIds, { shielded: false, drainMode: "none" }),
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            disabled,
+                            textContent: "Edit Cable Group Details…",
+                            onClick: () => openWireGroupModal({ wireIds: selectedWireIds }),
+                        }),
+                    ]),
+                    domEl("div", { className: "cad-insp-card" }, [
+                        domEl("div", { className: "cad-label-sm", textContent: "Wires in Selection" }),
+                        ...selectedWires.map((w) => {
+                            const swatch = w.stripeColor
+                                ? `repeating-linear-gradient(135deg, ${w.color || "#334155"} 0 3px, ${w.stripeColor} 3px 6px)`
+                                : (w.color || "#334155");
+                            return domEl("div", { className: "cad-row-inline", style: { fontSize: "0.74rem" } }, [
+                                domEl("span", { className: "cad-wire-group-color-dot", style: { background: swatch } }),
+                                domEl("span", {
+                                    style: { flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                                    textContent: computeAutoWireLabel(page, w),
+                                }),
+                            ]);
+                        }),
+                    ]),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-danger",
+                        disabled,
+                        textContent: `Delete Selected Wires (${selectedWires.length})`,
+                        onClick: () => deleteSelection(),
+                    })
+                );
+                restoreInspectorScroll();
+                return;
+            }
+
             const wire = page.wires.find((w) => w.id === state.selection.id);
             if (!wire) return;
             const epA = resolveEndpointGeom(page, wire.from);
             const epB = resolveEndpointGeom(page, wire.to);
             const autoLabel = computeAutoWireLabel(page, wire);
+            const memberGroup = getWireGroupForWire(page, wire.id);
+            let groupableConn = null;
+            if (wire.from?.type === "pin") {
+                const cw = getWiresConnectedToConnector(page, wire.from.boxId, wire.from.connectorId);
+                if (cw.length >= 2) groupableConn = { boxId: wire.from.boxId, connId: wire.from.connectorId, count: cw.length };
+            }
+            if (!groupableConn && wire.to?.type === "pin") {
+                const cw = getWiresConnectedToConnector(page, wire.to.boxId, wire.to.connectorId);
+                if (cw.length >= 2) groupableConn = { boxId: wire.to.boxId, connId: wire.to.connectorId, count: cw.length };
+            }
 
             body.replaceChildren(
                 domEl("div", { className: "cad-section-title", textContent: "Wire Properties" }),
@@ -4529,6 +5335,73 @@
                     domEl("div", { className: "cad-label-sm", textContent: "Connected Endpoints" }),
                     domEl("div", { style: { fontSize: "0.77rem", fontWeight: 600 }, textContent: `From: ${formatEndpointLabel(epA)}` }),
                     domEl("div", { style: { fontSize: "0.77rem", fontWeight: 600 }, textContent: `To: ${formatEndpointLabel(epB)}` }),
+                ]),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-label-sm", textContent: "Multi-Conductor Group" }),
+                    memberGroup
+                        ? domEl("div", { style: { display: "flex", flexDirection: "column", gap: "0.35rem" } }, [
+                              domEl("div", {
+                                  style: { fontSize: "0.78rem", fontWeight: 700 },
+                                  textContent: `${memberGroup.shielded ? "🛡️ " : "🔗 "}${formatWireGroupDefaultName(memberGroup)} (${memberGroup.wireIds.length} wires)`,
+                              }),
+                              domEl("label", { className: "cad-check-label" }, [
+                                  domEl("input", {
+                                      type: "checkbox",
+                                      checked: Boolean(memberGroup.shielded),
+                                      disabled,
+                                      onChange: (e) => {
+                                          pushUndo();
+                                          memberGroup.shielded = e.target.checked;
+                                          renderAll();
+                                      },
+                                  }),
+                                  domEl("span", { textContent: "Shielded Cable" }),
+                              ]),
+                              domEl("div", { className: "cad-row-inline" }, [
+                                  domEl("button", {
+                                      type: "button",
+                                      className: "cad-btn cad-btn-sm",
+                                      textContent: "Select Group",
+                                      onClick: () => {
+                                          state.selection = { type: "wireGroup", id: memberGroup.id };
+                                          state.multiSelectedIds.clear();
+                                          renderAll();
+                                      },
+                                  }),
+                                  domEl("button", {
+                                      type: "button",
+                                      className: "cad-btn cad-btn-sm",
+                                      disabled,
+                                      textContent: "Remove Wire",
+                                      onClick: () => {
+                                          pushUndo();
+                                          memberGroup.wireIds = memberGroup.wireIds.filter((id) => id !== wire.id);
+                                          pruneWireGroups(page);
+                                          renderAll();
+                                      },
+                                  }),
+                              ]),
+                          ])
+                        : domEl("div", { style: { display: "flex", flexDirection: "column", gap: "0.35rem" } }, [
+                              domEl("div", {
+                                  className: "cad-micro-note",
+                                  textContent: "Shift+Click additional wires on canvas to group/shield them together.",
+                              }),
+                              groupableConn
+                                  ? domEl("button", {
+                                        type: "button",
+                                        className: "cad-btn cad-btn-sm",
+                                        disabled,
+                                        textContent: `🔗 Group Wires from Connector (${groupableConn.count}w)…`,
+                                        onClick: () =>
+                                            openWireGroupModal({
+                                                boxId: groupableConn.boxId,
+                                                connId: groupableConn.connId,
+                                                precheckWireIds: [wire.id],
+                                            }),
+                                    })
+                                  : null,
+                          ]),
                 ]),
                 domEl("div", { className: "cad-insp-card" }, [
                     domEl("div", { className: "cad-label-sm", textContent: "Wire Color" }),
@@ -4682,6 +5555,161 @@
             return;
         }
 
+        if (state.selection.type === "wireGroup") {
+            const grp = (page.wireGroups || []).find((g) => g.id === state.selection.id);
+            if (!grp) return;
+            const memberWires = (grp.wireIds || []).map((wid) => page.wires.find((w) => w.id === wid)).filter(Boolean);
+            body.replaceChildren(
+                domEl("div", { className: "cad-section-title", textContent: "Cable / Wire Group" }),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("label", { className: "cad-field-label" }, [
+                        domEl("span", { textContent: "Cable / Group Name" }),
+                        domEl("input", {
+                            type: "text",
+                            className: "cad-input",
+                            placeholder: "e.g. Shielded Audio Pair",
+                            value: grp.name || "",
+                            maxlength: "80",
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                grp.name = e.target.value.trim().slice(0, 80);
+                                renderAll({ skipInspector: true });
+                            },
+                        }),
+                    ]),
+                    domEl("label", { className: "cad-check-label" }, [
+                        domEl("input", {
+                            type: "checkbox",
+                            checked: Boolean(grp.shielded),
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                grp.shielded = e.target.checked;
+                                renderAll();
+                            },
+                        }),
+                        domEl("span", { textContent: "🛡️ Shielded Cable" }),
+                    ]),
+                    grp.shielded
+                        ? domEl("label", { className: "cad-field-label" }, [
+                              domEl("span", { textContent: "Shield Drain" }),
+                              domEl(
+                                  "select",
+                                  {
+                                      className: "cad-select cad-select-sm",
+                                      disabled,
+                                      onChange: (e) => {
+                                          pushUndo();
+                                          grp.drainMode = e.target.value;
+                                          renderAll();
+                                      },
+                                  },
+                                  [
+                                      domEl("option", { value: "gnd", textContent: "Ground Symbol (GND)", selected: (grp.drainMode || "gnd") === "gnd" }),
+                                      domEl("option", { value: "none", textContent: "Shield Ring Only", selected: grp.drainMode === "none" }),
+                                      domEl("option", { value: "label", textContent: "Custom Drain Note", selected: grp.drainMode === "label" }),
+                                  ]
+                              ),
+                          ])
+                        : null,
+                    grp.shielded && grp.drainMode === "label"
+                        ? domEl("label", { className: "cad-field-label" }, [
+                              domEl("span", { textContent: "Drain Note" }),
+                              domEl("input", {
+                                  type: "text",
+                                  className: "cad-input cad-input-sm",
+                                  placeholder: "e.g. Drain → Pin 4",
+                                  value: grp.drainNote || "",
+                                  maxlength: "40",
+                                  disabled,
+                                  onChange: (e) => {
+                                      pushUndo();
+                                      grp.drainNote = e.target.value.trim().slice(0, 40);
+                                      renderAll({ skipInspector: true });
+                                  },
+                              }),
+                          ])
+                        : null,
+                    domEl("label", { className: "cad-check-label" }, [
+                        domEl("input", {
+                            type: "checkbox",
+                            checked: Boolean(grp.twisted),
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                grp.twisted = e.target.checked;
+                                renderAll({ skipInspector: true });
+                            },
+                        }),
+                        domEl("span", { textContent: "Twisted Conductors" }),
+                    ]),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        disabled: disabled || !grp.anchor,
+                        textContent: "Reset Shield Position",
+                        onClick: () => {
+                            pushUndo();
+                            grp.anchor = null;
+                            renderAll();
+                        },
+                    }),
+                ]),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-label-sm", textContent: `Conductors (${memberWires.length})` }),
+                    ...memberWires.map((w) => {
+                        const swatch = w.stripeColor
+                            ? `repeating-linear-gradient(135deg, ${w.color || "#334155"} 0 3px, ${w.stripeColor} 3px 6px)`
+                            : (w.color || "#334155");
+                        return domEl("div", { className: "cad-row-inline", style: { fontSize: "0.74rem" } }, [
+                            domEl("span", { className: "cad-wire-group-color-dot", style: { background: swatch } }),
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                style: { flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                                textContent: computeAutoWireLabel(page, w),
+                                onClick: () => {
+                                    state.selection = { type: "wire", id: w.id };
+                                    state.multiSelectedIds.clear();
+                                    renderAll();
+                                },
+                            }),
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                title: "Remove wire from group",
+                                disabled,
+                                textContent: "×",
+                                onClick: () => {
+                                    pushUndo();
+                                    grp.wireIds = grp.wireIds.filter((id) => id !== w.id);
+                                    pruneWireGroups(page);
+                                    renderAll();
+                                },
+                            }),
+                        ]);
+                    }),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        disabled,
+                        textContent: "+ Add / Edit Member Wires…",
+                        onClick: () => openWireGroupModal({ editingGroupId: grp.id }),
+                    }),
+                ]),
+                domEl("button", {
+                    type: "button",
+                    className: "cad-btn cad-btn-danger",
+                    disabled,
+                    textContent: "Ungroup Cable",
+                    onClick: () => deleteSelection(),
+                })
+            );
+            restoreInspectorScroll();
+            return;
+        }
+
         if (state.selection.type === "term") {
             const term = page.terminations.find((t) => t.id === state.selection.id);
             if (!term) return;
@@ -4786,7 +5814,10 @@
                     !(w.to.type === "termination" && toDel.has(w.to.terminationId))
             );
         } else if (state.selection.type === "wire") {
-            page.wires = page.wires.filter((w) => w.id !== state.selection.id);
+            const toDel = new Set([state.selection.id, ...state.multiSelectedIds]);
+            page.wires = page.wires.filter((w) => !toDel.has(w.id));
+        } else if (state.selection.type === "wireGroup") {
+            page.wireGroups = (page.wireGroups || []).filter((g) => g.id !== state.selection.id);
         } else if (state.selection.type === "term") {
             const toDel = new Set([state.selection.id, ...state.multiSelectedIds]);
             page.terminations = page.terminations.filter((t) => !toDel.has(t.id));
@@ -5152,6 +6183,16 @@
             domEl("button", {
                 type: "button",
                 className: "cad-ctx-item",
+                disabled: disabled || getWiresConnectedToConnector(page, box.id, conn.id).length < 2,
+                textContent: "🔗 Group Wires from Connector…",
+                onClick: () => {
+                    closeConnectorMenu();
+                    openWireGroupModal({ boxId: box.id, connId: conn.id });
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
                 textContent: "Edit Details & Pins",
                 onClick: () => {
                     closeConnectorMenu();
@@ -5298,6 +6339,248 @@
         menu.style.top = `${y}px`;
     }
 
+    function openWireMenu(page, wire, clientX, clientY) {
+        const menu = document.getElementById("connContextMenu");
+        const wrap = menu ? menu.parentElement : null;
+        if (!menu || !wrap) return;
+
+        const disabled = !canEdit();
+        const selectedWireIds = (state.selection && state.selection.type === "wire")
+            ? Array.from(new Set([state.selection.id, ...state.multiSelectedIds]))
+                .filter((id) => (page.wires || []).some((w) => w.id === id))
+            : [wire.id];
+        const memberGroup = getWireGroupForWire(page, wire.id);
+        let groupableConn = null;
+        if (wire.from?.type === "pin") {
+            const cw = getWiresConnectedToConnector(page, wire.from.boxId, wire.from.connectorId);
+            if (cw.length >= 2) {
+                const b = page.boxes.find((x) => x.id === wire.from.boxId);
+                const c = b?.connectors.find((x) => x.id === wire.from.connectorId);
+                groupableConn = { boxId: wire.from.boxId, connId: wire.from.connectorId, label: c?.label || b?.label || "Connector" };
+            }
+        }
+        if (!groupableConn && wire.to?.type === "pin") {
+            const cw = getWiresConnectedToConnector(page, wire.to.boxId, wire.to.connectorId);
+            if (cw.length >= 2) {
+                const b = page.boxes.find((x) => x.id === wire.to.boxId);
+                const c = b?.connectors.find((x) => x.id === wire.to.connectorId);
+                groupableConn = { boxId: wire.to.boxId, connId: wire.to.connectorId, label: c?.label || b?.label || "Connector" };
+            }
+        }
+
+        const menuItems = [
+            domEl("div", {
+                className: "cad-ctx-header",
+                textContent: selectedWireIds.length > 1
+                    ? `${selectedWireIds.length} Selected Wires`
+                    : computeAutoWireLabel(page, wire),
+            }),
+            selectedWireIds.length > 1
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item primary",
+                      disabled,
+                      textContent: `🛡️ Group & Shield Selected Wires (${selectedWireIds.length})`,
+                      onClick: () => {
+                          closeConnectorMenu();
+                          createWireGroupFromIds(page, selectedWireIds, { shielded: true, drainMode: "gnd" });
+                      },
+                  })
+                : null,
+            selectedWireIds.length > 1
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item",
+                      disabled,
+                      textContent: `🔗 Group Selected Wires (${selectedWireIds.length})`,
+                      onClick: () => {
+                          closeConnectorMenu();
+                          createWireGroupFromIds(page, selectedWireIds, { shielded: false, drainMode: "none" });
+                      },
+                  })
+                : null,
+            memberGroup
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item",
+                      disabled,
+                      textContent: `Edit Group "${formatWireGroupDefaultName(memberGroup)}"…`,
+                      onClick: () => {
+                          closeConnectorMenu();
+                          openWireGroupModal({ editingGroupId: memberGroup.id });
+                      },
+                  })
+                : null,
+            memberGroup
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item",
+                      disabled,
+                      textContent: memberGroup.shielded ? "Disable Group Shielding" : "🛡️ Shield Wire Group",
+                      onClick: () => {
+                          closeConnectorMenu();
+                          pushUndo();
+                          memberGroup.shielded = !memberGroup.shielded;
+                          if (memberGroup.shielded && !memberGroup.drainMode) memberGroup.drainMode = "gnd";
+                          renderAll();
+                      },
+                  })
+                : null,
+            memberGroup
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item",
+                      disabled,
+                      textContent: "Remove Wire from Group",
+                      onClick: () => {
+                          closeConnectorMenu();
+                          pushUndo();
+                          memberGroup.wireIds = memberGroup.wireIds.filter((id) => id !== wire.id);
+                          pruneWireGroups(page);
+                          renderAll();
+                      },
+                  })
+                : null,
+            memberGroup
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item",
+                      disabled,
+                      textContent: "Ungroup Cable",
+                      onClick: () => {
+                          closeConnectorMenu();
+                          pushUndo();
+                          page.wireGroups = (page.wireGroups || []).filter((g) => g.id !== memberGroup.id);
+                          renderAll();
+                      },
+                  })
+                : null,
+            groupableConn
+                ? domEl("button", {
+                      type: "button",
+                      className: "cad-ctx-item",
+                      disabled,
+                      textContent: `🔗 Group Wires from ${groupableConn.label}…`,
+                      onClick: () => {
+                          closeConnectorMenu();
+                          openWireGroupModal({
+                              boxId: groupableConn.boxId,
+                              connId: groupableConn.connId,
+                              precheckWireIds: [wire.id],
+                          });
+                      },
+                  })
+                : null,
+            domEl("div", { className: "cad-ctx-divider" }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                disabled: disabled || !(typeof wire.midCoord === "number" || (wire.waypoints && wire.waypoints.length > 0)),
+                textContent: "Reset Manual Routing",
+                onClick: () => {
+                    closeConnectorMenu();
+                    pushUndo();
+                    wire.midCoord = null;
+                    wire.waypoints = [];
+                    renderAll();
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item danger",
+                disabled,
+                textContent: selectedWireIds.length > 1 ? `Delete Selected Wires (${selectedWireIds.length})` : "Delete Wire",
+                onClick: () => {
+                    closeConnectorMenu();
+                    deleteSelection();
+                },
+            }),
+        ];
+        menu.replaceChildren(...menuItems.filter(Boolean));
+        menu.hidden = false;
+        const wrapRect = wrap.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 220;
+        const menuH = menu.offsetHeight || 180;
+        const x = Math.max(8, Math.min(wrapRect.width - menuW - 8, clientX - wrapRect.left));
+        const y = Math.max(8, Math.min(wrapRect.height - menuH - 8, clientY - wrapRect.top));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+    }
+
+    function openWireGroupMenu(page, group, clientX, clientY) {
+        const menu = document.getElementById("connContextMenu");
+        const wrap = menu ? menu.parentElement : null;
+        if (!menu || !wrap) return;
+
+        const disabled = !canEdit();
+        const menuItems = [
+            domEl("div", {
+                className: "cad-ctx-header",
+                textContent: `${group.shielded ? "🛡️ " : "🔗 "}${formatWireGroupDefaultName(group)}`,
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item primary",
+                disabled,
+                textContent: group.shielded ? "Disable Cable Shielding" : "🛡️ Enable Cable Shielding",
+                onClick: () => {
+                    closeConnectorMenu();
+                    pushUndo();
+                    group.shielded = !group.shielded;
+                    if (group.shielded && !group.drainMode) group.drainMode = "gnd";
+                    renderAll();
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                disabled,
+                textContent: "Edit Group & Wires…",
+                onClick: () => {
+                    closeConnectorMenu();
+                    openWireGroupModal({ editingGroupId: group.id });
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                disabled: disabled || !group.anchor,
+                textContent: "Reset Shield Position",
+                onClick: () => {
+                    closeConnectorMenu();
+                    pushUndo();
+                    group.anchor = null;
+                    renderAll();
+                },
+            }),
+            domEl("div", { className: "cad-ctx-divider" }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item danger",
+                disabled,
+                textContent: "Ungroup Cable",
+                onClick: () => {
+                    closeConnectorMenu();
+                    pushUndo();
+                    page.wireGroups = (page.wireGroups || []).filter((g) => g.id !== group.id);
+                    if (state.selection && state.selection.type === "wireGroup" && state.selection.id === group.id) {
+                        state.selection = null;
+                    }
+                    renderAll();
+                },
+            }),
+        ];
+        menu.replaceChildren(...menuItems);
+        menu.hidden = false;
+        const wrapRect = wrap.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 210;
+        const menuH = menu.offsetHeight || 160;
+        const x = Math.max(8, Math.min(wrapRect.width - menuW - 8, clientX - wrapRect.left));
+        const y = Math.max(8, Math.min(wrapRect.height - menuH - 8, clientY - wrapRect.top));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+    }
+
     function setupCanvasInteractions() {
         const svg = document.getElementById("schematicSvg");
         const hud = document.getElementById("hoverHud");
@@ -5319,6 +6602,11 @@
                 const pinPop = document.getElementById("pinColorPopover");
                 if (pinPop && !pinPop.hidden) {
                     closePinColorPopover();
+                    return;
+                }
+                const wgModal = document.getElementById("wireGroupModal");
+                if (wgModal && !wgModal.hidden) {
+                    closeWireGroupModal();
                     return;
                 }
                 const bulkModal = document.getElementById("bulkPinPasteModal");
@@ -5443,6 +6731,44 @@
                     state.selectedConnector = { boxId: box.id, connId: conn.id };
                     renderAll();
                     openConnectorMenu(page, box, conn, e.clientX, e.clientY, autoConnectSource);
+                    return;
+                }
+            }
+
+            const wgTarget = e.target && e.target.closest ? e.target.closest("[data-wire-group-id]") : null;
+            if (wgTarget) {
+                const gid = wgTarget.getAttribute("data-wire-group-id");
+                const page = activePage();
+                const grp = (page?.wireGroups || []).find((g) => g.id === gid);
+                if (page && grp) {
+                    e.preventDefault();
+                    state.drag = null;
+                    state.selection = { type: "wireGroup", id: grp.id };
+                    state.multiSelectedIds.clear();
+                    renderAll();
+                    openWireGroupMenu(page, grp, e.clientX, e.clientY);
+                    return;
+                }
+            }
+
+            const wireTarget = e.target && e.target.closest ? e.target.closest("[data-wire-id]") : null;
+            if (wireTarget) {
+                const wid = wireTarget.getAttribute("data-wire-id");
+                const page = activePage();
+                const wire = (page?.wires || []).find((w) => w.id === wid);
+                if (page && wire) {
+                    e.preventDefault();
+                    state.drag = null;
+                    const keepMulti =
+                        state.selection &&
+                        state.selection.type === "wire" &&
+                        (state.selection.id === wid || state.multiSelectedIds.has(wid));
+                    if (!keepMulti) {
+                        state.selection = { type: "wire", id: wid };
+                        state.multiSelectedIds.clear();
+                        renderAll();
+                    }
+                    openWireMenu(page, wire, e.clientX, e.clientY);
                     return;
                 }
             }
@@ -5620,6 +6946,29 @@
                 }
             }
 
+            // Wire group ring click or drag
+            const wgEl = target.closest ? target.closest("[data-wire-group-id]") : null;
+            if (wgEl) {
+                const gid = wgEl.getAttribute("data-wire-group-id");
+                const grp = (page.wireGroups || []).find((g) => g.id === gid);
+                if (grp) {
+                    state.selection = { type: "wireGroup", id: grp.id };
+                    state.multiSelectedIds.clear();
+                    if (canEdit() && e.button === 0) {
+                        state.drag = {
+                            kind: "wire-group",
+                            group: grp,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            moved: false,
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                    }
+                    renderAll();
+                    return;
+                }
+            }
+
             // Segment slide handle drag
             const segWireId = target.getAttribute("data-seg-wire-id");
             if (segWireId && canEdit() && e.button === 0) {
@@ -5646,10 +6995,25 @@
                 }
             }
 
-            // Wire click or direct wire-segment drag
+            // Wire click (with Shift+Click multi-select) or direct wire-segment drag
             const wireId = target.getAttribute("data-wire-id");
             if (wireId) {
                 const wire = page.wires.find((w) => w.id === wireId);
+                if (e.shiftKey && state.selection && state.selection.type === "wire") {
+                    if (wireId === state.selection.id) {
+                        if (state.multiSelectedIds.size > 0) {
+                            const nextPrimary = Array.from(state.multiSelectedIds)[0];
+                            state.multiSelectedIds.delete(nextPrimary);
+                            state.selection = { type: "wire", id: nextPrimary };
+                        }
+                    } else if (state.multiSelectedIds.has(wireId)) {
+                        state.multiSelectedIds.delete(wireId);
+                    } else {
+                        state.multiSelectedIds.add(wireId);
+                    }
+                    renderAll();
+                    return;
+                }
                 state.selection = { type: "wire", id: wireId };
                 state.multiSelectedIds.clear();
                 if (
@@ -5830,6 +7194,18 @@
                     }
                     return;
                 }
+                const hoveredGroupEl = e.target.getAttribute("data-wire-group-id") ? e.target : (e.target.closest ? e.target.closest("[data-wire-group-id]") : null);
+                const hoverGid = hoveredGroupEl ? hoveredGroupEl.getAttribute("data-wire-group-id") : null;
+                if (hoverGid) {
+                    setHoveredWire(page, null);
+                    highlightPinWires(page, null);
+                    const grp = (page.wireGroups || []).find((g) => g.id === hoverGid);
+                    if (grp) {
+                        hud.textContent = `${grp.shielded ? "🛡️ " : "🔗 "}${formatWireGroupDefaultName(grp)} · ${grp.wireIds.length} conductors (drag ring to slide, right-click for options)`;
+                        hud.hidden = false;
+                        return;
+                    }
+                }
                 const hoveredWireEl = e.target.getAttribute("data-wire-id") ? e.target : (e.target.closest ? e.target.closest("[data-wire-id]") : null);
                 const wireId = hoveredWireEl ? hoveredWireEl.getAttribute("data-wire-id") : null;
                 if (wireId) {
@@ -5839,7 +7215,9 @@
                     }
                     const dom = state.wireDomMap.get(wireId);
                     if (dom) {
-                        hud.textContent = dom.detailText ? `${dom.fullText} — ${dom.detailText}` : dom.fullText;
+                        const grp = getWireGroupForWire(page, wireId);
+                        const grpSuffix = grp ? ` · ${grp.shielded ? "🛡️ " : "🔗 "}${formatWireGroupDefaultName(grp)}` : "";
+                        hud.textContent = `${dom.detailText ? `${dom.fullText} — ${dom.detailText}` : dom.fullText}${grpSuffix}`;
                         hud.hidden = false;
                     }
                     return;
@@ -5990,6 +7368,18 @@
                     }
                 }
                 renderWiresLayer(page);
+                renderWireGroupsLayer(page);
+            } else if (state.drag.kind === "wire-group") {
+                const drag = state.drag;
+                if (!drag.moved && Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) < 3) {
+                    return;
+                }
+                if (!drag.moved) {
+                    pushUndo();
+                    drag.moved = true;
+                }
+                drag.group.anchor = { x: snap(worldPt.x), y: snap(worldPt.y) };
+                renderWireGroupsLayer(page);
             } else if (state.drag.kind === "waypoint") {
                 const drag = state.drag;
                 const { wire, idx, baseCorners } = drag;
@@ -6008,6 +7398,7 @@
                 wire.midCoord = null;
                 wire.waypoints = nextCorners;
                 renderWiresLayer(page);
+                renderWireGroupsLayer(page);
             } else if (state.drag.kind === "note") {
                 const drag = state.drag;
                 const note = drag.note;
@@ -6074,6 +7465,8 @@
             } else if (drag.kind === "waypoint" || drag.kind === "wire-seg") {
                 if (page && drag.wire) syncWireWaypointsToCleanPts(page, drag.wire);
                 renderAll();
+            } else if (drag.kind === "wire-group") {
+                if (drag.moved) renderAll();
             } else if (drag.kind === "resize") {
                 renderAll();
             }
@@ -6340,6 +7733,12 @@
                 ".cad-pin-inline-lbl{fill:#475569;font-family:sans-serif;font-size:8px;font-weight:500;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round;}" +
                 ".cad-wire-path{fill:none;stroke-linecap:round;stroke-linejoin:round;}" +
                 ".cad-wire-halo{fill:none;stroke:none;}" +
+                ".cad-wire-group-ring{fill:rgba(148,163,184,0.12);stroke:#64748b;stroke-width:1.4;}" +
+                ".cad-wire-group-ring.shielded{fill:rgba(148,163,184,0.16);stroke:#475569;stroke-width:1.7;stroke-dasharray:4 2.5;}" +
+                ".cad-wire-group-drain{fill:none;stroke:#475569;stroke-width:1.4;stroke-dasharray:3 2;}" +
+                ".cad-wire-group-gnd{stroke:#475569;stroke-width:1.5;stroke-linecap:round;}" +
+                ".cad-wire-group-badge-bg{fill:rgba(255,255,255,0.94);stroke:#94a3b8;stroke-width:0.9;}" +
+                ".cad-wire-group-badge-txt{fill:#334155;font-family:sans-serif;font-size:8.5px;font-weight:700;}" +
                 ".cad-wire-label-bg{fill:rgba(255,255,255,0.92);stroke:#cbd5e1;stroke-width:0.8;}" +
                 ".cad-wire-label-txt{fill:#0f172a;font-family:sans-serif;font-size:9px;font-weight:600;}" +
                 ".cad-term-label{fill:#0f172a;font-family:sans-serif;font-size:10px;font-weight:700;}"
@@ -6985,7 +8384,7 @@
         document.getElementById("libConnAddPinBtn")?.addEventListener("click", () => {
             const pins = state.libraryModalState.pins;
             if (pins.length >= 80) return;
-            pins.push({ number: String(pins.length + 1), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+            pins.push({ number: nextPinNumber(pins), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
             renderLibConnPinsList();
         });
         document.getElementById("libConnRemovePinBtn")?.addEventListener("click", () => {
@@ -6999,7 +8398,7 @@
             const targetCount = Math.max(1, Math.min(80, Number.isFinite(rawCount) ? rawCount : 1));
             const pins = state.libraryModalState.pins;
             while (pins.length < targetCount) {
-                pins.push({ number: String(pins.length + 1), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+                pins.push({ number: nextPinNumber(pins), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
             }
             if (pins.length > targetCount) {
                 pins.length = targetCount;
@@ -7070,6 +8469,80 @@
                 hud.textContent = `📋 Updated ${applied} pin${applied === 1 ? "" : "s"} on ${box.label} · ${conn.label || "Connector"}`;
                 hud.hidden = false;
             }
+        });
+        document.getElementById("closeWireGroupModalBtn")?.addEventListener("click", closeWireGroupModal);
+        document.getElementById("cancelWireGroupBtn")?.addEventListener("click", closeWireGroupModal);
+        document.getElementById("wireGroupModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "wireGroupModal") closeWireGroupModal();
+        });
+        document.getElementById("wireGroupShieldedCheck")?.addEventListener("change", syncWireGroupModalDrainUi);
+        document.getElementById("wireGroupDrainMode")?.addEventListener("change", syncWireGroupModalDrainUi);
+        document.getElementById("wireGroupSelectAllBtn")?.addEventListener("click", () => {
+            document.querySelectorAll("#wireGroupChecklist .cad-wire-group-member-cb").forEach((cb) => { cb.checked = true; });
+        });
+        document.getElementById("wireGroupSelectNoneBtn")?.addEventListener("click", () => {
+            document.querySelectorAll("#wireGroupChecklist .cad-wire-group-member-cb").forEach((cb) => { cb.checked = false; });
+        });
+        document.getElementById("wireGroupForm")?.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const page = activePage();
+            const errEl = document.getElementById("wireGroupErrorMsg");
+            if (errEl) errEl.hidden = true;
+            if (!page || !canEdit()) {
+                closeWireGroupModal();
+                return;
+            }
+            const checkedIds = Array.from(document.querySelectorAll("#wireGroupChecklist .cad-wire-group-member-cb:checked"))
+                .map((cb) => cb.value)
+                .filter(Boolean);
+            if (checkedIds.length < 1) {
+                if (errEl) {
+                    errEl.textContent = "Select at least one wire to include in the group.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            const name = (document.getElementById("wireGroupNameInput")?.value || "").trim().slice(0, 80);
+            const shielded = Boolean(document.getElementById("wireGroupShieldedCheck")?.checked);
+            const twisted = Boolean(document.getElementById("wireGroupTwistedCheck")?.checked);
+            const drainMode = document.getElementById("wireGroupDrainMode")?.value || "gnd";
+            const drainNote = (document.getElementById("wireGroupDrainNoteInput")?.value || "").trim().slice(0, 40);
+            const modalState = state.wireGroupModalState || {};
+
+            if (modalState.editingGroupId) {
+                const grp = (page.wireGroups || []).find((g) => g.id === modalState.editingGroupId);
+                if (grp) {
+                    pushUndo();
+                    const memberSet = new Set(checkedIds);
+                    for (const other of page.wireGroups || []) {
+                        if (other.id !== grp.id && Array.isArray(other.wireIds)) {
+                            other.wireIds = other.wireIds.filter((id) => !memberSet.has(id));
+                        }
+                    }
+                    grp.name = name;
+                    grp.shielded = shielded;
+                    grp.twisted = twisted;
+                    grp.drainMode = ["gnd", "none", "label"].includes(drainMode) ? drainMode : "gnd";
+                    grp.drainNote = drainNote;
+                    grp.wireIds = checkedIds;
+                    pruneWireGroups(page);
+                    state.selection = { type: "wireGroup", id: grp.id };
+                    state.multiSelectedIds.clear();
+                    closeWireGroupModal();
+                    renderAll();
+                    return;
+                }
+            }
+
+            closeWireGroupModal();
+            createWireGroupFromIds(page, checkedIds, {
+                name,
+                shielded,
+                twisted,
+                drainMode,
+                drainNote,
+                sourceConnectorId: modalState.connId || null,
+            });
         });
         document.getElementById("connectorLibraryForm")?.addEventListener("submit", async (e) => {
             e.preventDefault();

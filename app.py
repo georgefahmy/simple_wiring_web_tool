@@ -8,6 +8,8 @@ optional guest demo mode on port 5005 (local) / 5008 (container).
 from __future__ import annotations
 
 import datetime as dt
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import secrets
@@ -16,7 +18,7 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, g, jsonify, render_template, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
@@ -31,7 +33,8 @@ from starter_project import build_starter_project
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
-APP_VERSION = "1.2.0"
+LOG_FILENAME = "simple_wiring.log"
+APP_VERSION = "1.3.0"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -178,6 +181,55 @@ def _public_user(user: Dict[str, Any] | None) -> Optional[Dict[str, Any]]:
     }
 
 
+def _summarize_project_counts(data_dict: Any) -> Tuple[int, int, int, int]:
+    """Return (sheets, boxes, connectors, wires) counts for a schematic payload."""
+    if not isinstance(data_dict, dict):
+        return 0, 0, 0, 0
+    pages = data_dict.get("pages") or []
+    if not isinstance(pages, list):
+        return 0, 0, 0, 0
+    box_cnt = 0
+    conn_cnt = 0
+    wire_cnt = 0
+    for page in pages:
+        if not isinstance(page, dict):
+            continue
+        boxes = page.get("boxes") or []
+        if isinstance(boxes, list):
+            box_cnt += len(boxes)
+            for box in boxes:
+                if isinstance(box, dict) and isinstance(box.get("connectors"), list):
+                    conn_cnt += len(box["connectors"])
+        wires = page.get("wires") or []
+        if isinstance(wires, list):
+            wire_cnt += len(wires)
+    return len(pages), box_cnt, conn_cnt, wire_cnt
+
+
+def _configure_activity_logger(log_path: str) -> logging.Logger:
+    """Create or reuse a rotating file logger bound to the target log path."""
+    logger = logging.getLogger(f"simple_wiring.activity.{os.path.abspath(log_path)}")
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    abs_target = os.path.abspath(log_path)
+    has_handler = any(
+        isinstance(h, RotatingFileHandler) and os.path.abspath(getattr(h, "baseFilename", "")) == abs_target
+        for h in logger.handlers
+    )
+    if not has_handler:
+        handler = RotatingFileHandler(
+            abs_target,
+            maxBytes=5 * 1024 * 1024,
+            backupCount=3,
+            encoding="utf-8",
+        )
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s | %(levelname)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+        )
+        logger.addHandler(handler)
+    return logger
+
+
 def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     app = Flask(
         __name__,
@@ -209,8 +261,12 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     os.makedirs(app.config["DATA_DIR"], exist_ok=True)
     db_path = os.path.join(app.config["DATA_DIR"], DB_FILENAME)
     db.init_db(db_path)
+    activity_log = _configure_activity_logger(os.path.join(app.config["DATA_DIR"], LOG_FILENAME))
 
     def get_client_ip() -> str:
+        cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf_ip:
+            return cf_ip
         forwarded = request.headers.get("X-Forwarded-For", "")
         if forwarded:
             return forwarded.split(",")[0].strip()
@@ -233,18 +289,35 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     def current_user() -> Optional[Dict[str, Any]]:
         uid = session.get("user_id")
         if not uid:
+            g.log_user_email = "Anonymous"
             return None
         user = db.get_user_by_id(db_path, uid)
         if not user:
             session.pop("user_id", None)
+            g.log_user_email = "Anonymous"
             return None
+        g.log_user_email = user["email"]
         return user
 
     @app.after_request
-    def add_security_headers(response):
+    def add_security_and_access_logs(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        path = request.path or "/"
+        if not path.startswith("/static/") and path != "/api/health":
+            actor = getattr(g, "log_user_email", None)
+            if actor is None:
+                user = current_user() if session.get("user_id") else None
+                actor = user["email"] if user else "Anonymous"
+            activity_log.info(
+                "[ACCESS] IP: %s | User: %s | %s %s -> %s",
+                get_client_ip(),
+                actor,
+                request.method,
+                path,
+                response.status_code,
+            )
         return response
 
     @app.context_processor
@@ -283,6 +356,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     def auth_register():
         ip = get_client_ip()
         if is_rate_limited("register", ip, max_requests=10, window_seconds=3600):
+            activity_log.warning("[AUTH] RATE_LIMIT | action=register | IP: %s", ip)
             return jsonify({"error": "Too many registration attempts. Please try again later."}), 429
 
         payload = request.get_json(silent=True) or {}
@@ -321,20 +395,32 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             sample_data = build_starter_project()
             sample_name = str(sample_data.get("name") or "Sample Wiring Schematic")
             created_proj = db.create_user_project(db_path, user["id"], sample_name, sample_data)
+            template_kind = "import+sample"
         elif load_sample:
             sample_data = build_starter_project()
             sample_name = str(sample_data.get("name") or "Sample Wiring Schematic")
             created_proj = db.create_user_project(db_path, user["id"], sample_name, sample_data)
+            template_kind = "sample"
         elif has_initial:
             init_name = str(initial.get("name") or "My Wiring Project")
             created_proj = db.create_user_project(db_path, user["id"], init_name, initial)
+            template_kind = "import"
         else:
             blank_name = "Untitled Wiring Project"
             blank_data = _build_blank_project(blank_name)
             created_proj = db.create_user_project(db_path, user["id"], blank_name, blank_data)
+            template_kind = "blank"
 
         session.permanent = remember_me
         session["user_id"] = user["id"]
+        g.log_user_email = user["email"]
+        activity_log.info(
+            "[AUTH] REGISTER | IP: %s | User: %s | Name: %s | Template: %s",
+            ip,
+            user["email"],
+            user.get("displayName") or "-",
+            template_kind,
+        )
         return (
             jsonify(
                 {
@@ -351,6 +437,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     def auth_login():
         ip = get_client_ip()
         if is_rate_limited("login", ip, max_requests=15, window_seconds=60):
+            activity_log.warning("[AUTH] RATE_LIMIT | action=login | IP: %s", ip)
             return jsonify({"error": "Too many login attempts. Please wait a minute and try again."}), 429
 
         payload = request.get_json(silent=True) or {}
@@ -363,15 +450,21 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
 
         user = db.get_user_by_email(db_path, email)
         if not user or not check_password_hash(user["passwordHash"], password):
+            activity_log.warning("[AUTH] LOGIN_FAILED | IP: %s | Email: %s", ip, email)
             return jsonify({"error": "Invalid email or password."}), 401
 
         db.touch_user_login(db_path, user["id"])
         session.permanent = remember_me
         session["user_id"] = user["id"]
+        g.log_user_email = user["email"]
+        activity_log.info("[AUTH] LOGIN | IP: %s | User: %s", ip, user["email"])
         return jsonify({"ok": True, "authenticated": True, "user": _public_user(user)})
 
     @app.route("/api/auth/logout", methods=["POST"])
     def auth_logout():
+        user = current_user()
+        if user:
+            activity_log.info("[AUTH] LOGOUT | IP: %s | User: %s", get_client_ip(), user["email"])
         session.clear()
         return jsonify({"ok": True, "authenticated": False})
 
@@ -426,6 +519,13 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             description=parsed["description"],
             gender=parsed["gender"],
         )
+        activity_log.info(
+            '[CONNECTOR] CREATED | IP: %s | User: %s | name="%s" | pins=%s',
+            get_client_ip(),
+            user["email"],
+            created["name"],
+            created["pinCount"],
+        )
         return jsonify(created), 201
 
     @app.route("/api/connectors/<preset_id>", methods=["GET", "PUT", "DELETE"])
@@ -443,6 +543,12 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         if request.method == "DELETE":
             if not db.delete_user_connector_preset(db_path, user["id"], preset_id):
                 return jsonify({"error": "Saved connector not found."}), 404
+            activity_log.info(
+                "[CONNECTOR] DELETED | IP: %s | User: %s | id=%s",
+                get_client_ip(),
+                user["email"],
+                preset_id,
+            )
             return jsonify({"ok": True})
 
         payload = request.get_json(silent=True)
@@ -463,6 +569,13 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         )
         if not updated:
             return jsonify({"error": "Saved connector not found."}), 404
+        activity_log.info(
+            '[CONNECTOR] UPDATED | IP: %s | User: %s | name="%s" | pins=%s',
+            get_client_ip(),
+            user["email"],
+            updated["name"],
+            updated["pinCount"],
+        )
         return jsonify(updated)
 
     @app.route("/api/projects", methods=["GET", "POST"])
@@ -499,6 +612,15 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             data = _build_blank_project(name)
 
         created = db.create_user_project(db_path, user["id"], name, data)
+        sheets, _, _, _ = _summarize_project_counts(data)
+        activity_log.info(
+            '[PROJECT] CREATED | IP: %s | User: %s | id=%s | name="%s" | sheets=%s',
+            get_client_ip(),
+            user["email"],
+            created["id"],
+            created["name"],
+            sheets,
+        )
         return jsonify(created), 201
 
     @app.route("/api/projects/<project_id>", methods=["GET", "PUT", "DELETE"])
@@ -516,6 +638,12 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         if request.method == "DELETE":
             if not db.delete_user_project(db_path, user["id"], project_id):
                 return jsonify({"error": "Project not found."}), 404
+            activity_log.info(
+                "[PROJECT] DELETED | IP: %s | User: %s | id=%s",
+                get_client_ip(),
+                user["email"],
+                project_id,
+            )
             return jsonify({"ok": True})
 
         if is_rate_limited("save_project", f"{user['id']}:{get_client_ip()}", max_requests=60, window_seconds=600):
@@ -532,6 +660,17 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         updated = db.update_user_project(db_path, user["id"], project_id, name, data)
         if not updated:
             return jsonify({"error": "Project not found."}), 404
+        sheets, boxes, _, wires = _summarize_project_counts(data)
+        activity_log.info(
+            '[PROJECT] SAVED | IP: %s | User: %s | id=%s | name="%s" | sheets=%s | boxes=%s | wires=%s',
+            get_client_ip(),
+            user["email"],
+            updated["id"],
+            updated["name"],
+            sheets,
+            boxes,
+            wires,
+        )
         return jsonify(
             {
                 "ok": True,
@@ -585,6 +724,17 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                     db_path, user["id"], str(payload.get("name") or "My Wiring Project"), payload
                 )
 
+        sheets, boxes, _, wires = _summarize_project_counts(payload)
+        activity_log.info(
+            '[PROJECT] SAVED | IP: %s | User: %s | id=%s | name="%s" | sheets=%s | boxes=%s | wires=%s',
+            get_client_ip(),
+            user["email"],
+            saved["id"],
+            saved["name"],
+            sheets,
+            boxes,
+            wires,
+        )
         return jsonify({"ok": True, "projectId": saved["id"], "updatedAt": saved["updatedAt"]})
 
     return app

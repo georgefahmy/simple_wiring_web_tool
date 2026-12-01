@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=24">
+    <link rel="stylesheet" href="/static/editor.css?v=26">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -155,6 +155,7 @@
                         <g id="notesLayer"></g>
                         <g id="boxesLayer"></g>
                         <g id="wiresLayer"></g>
+                        <g id="wireGroupsLayer"></g>
                         <g id="pinsLayer"></g>
                         <g id="terminationsLayer"></g>
                         <g id="wireLabelsLayer"></g>
@@ -459,8 +460,62 @@ TX1	22	White/Blue"></textarea>
         </div>
     </div>
 
+    <!-- WIRE GROUP / MULTI-CONDUCTOR SHIELD MODAL -->
+    <div id="wireGroupModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="wireGroupModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="wireGroupModalTitle">Group Wires / Multi-Conductor Cable</h2>
+                <button type="button" id="closeWireGroupModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <form id="wireGroupForm" class="cad-modal-body">
+                <div id="wireGroupContextSummary" class="cad-micro-note"></div>
+                <label class="cad-field-label">
+                    <span>Cable / Group Name (optional)</span>
+                    <input id="wireGroupNameInput" type="text" class="cad-input" maxlength="80" placeholder="e.g. Shielded Audio Pair, CAN Bus, Trim Harness">
+                </label>
+                <div class="cad-bulk-options-row">
+                    <label class="cad-check-label">
+                        <input id="wireGroupShieldedCheck" type="checkbox" checked>
+                        <span>🛡️ Shielded Cable</span>
+                    </label>
+                    <label class="cad-check-label">
+                        <input id="wireGroupTwistedCheck" type="checkbox">
+                        <span>Twisted Conductors</span>
+                    </label>
+                </div>
+                <div id="wireGroupDrainRow" class="cad-row-inline">
+                    <label class="cad-field-label" style="flex:1;">
+                        <span>Shield Drain</span>
+                        <select id="wireGroupDrainMode" class="cad-select cad-select-sm">
+                            <option value="gnd">Ground Symbol (GND)</option>
+                            <option value="none">Shield Ring Only</option>
+                            <option value="label">Custom Drain Note</option>
+                        </select>
+                    </label>
+                    <label id="wireGroupDrainNoteWrap" class="cad-field-label" style="flex:1;" hidden>
+                        <span>Drain Note</span>
+                        <input id="wireGroupDrainNoteInput" type="text" class="cad-input cad-input-sm" maxlength="40" placeholder="e.g. Drain → Pin 4">
+                    </label>
+                </div>
+                <div class="cad-row-between">
+                    <span class="cad-label-sm" style="margin:0;">Select Member Wires</span>
+                    <div class="cad-row-inline">
+                        <button type="button" id="wireGroupSelectAllBtn" class="cad-btn cad-btn-sm">Select All</button>
+                        <button type="button" id="wireGroupSelectNoneBtn" class="cad-btn cad-btn-sm">Clear</button>
+                    </div>
+                </div>
+                <div id="wireGroupChecklist" class="cad-wire-group-checklist"></div>
+                <div id="wireGroupErrorMsg" class="cad-error-msg" hidden></div>
+                <div class="cad-modal-actions">
+                    <button type="button" id="cancelWireGroupBtn" class="cad-btn">Cancel</button>
+                    <button type="submit" id="saveWireGroupBtn" class="cad-btn cad-btn-primary">Create Group</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
 
-    <script src="/static/editor.js?v=32"></script>
+    <script src="/static/editor.js?v=34"></script>
 </body>
 </html>

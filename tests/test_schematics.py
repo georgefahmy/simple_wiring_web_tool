@@ -51,7 +51,7 @@ def test_no_project_branding_leaks():
     for root, dirs, files in os.walk(PROJECT_DIR):
         dirs[:] = [d for d in dirs if d not in skip_dirs]
         for fname in files:
-            if fname.endswith((".pyc", ".png", ".jpg", ".db", ".db-wal", ".db-shm")):
+            if fname.endswith((".pyc", ".png", ".jpg", ".db", ".db-wal", ".db-shm", ".log")):
                 continue
             fpath = os.path.join(root, fname)
             if os.path.abspath(fpath) == os.path.abspath(__file__):
@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "1.2.0"
+    assert mod.APP_VERSION == "1.3.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -84,20 +84,22 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v1.2.0" in r_root.data
+    assert b"v1.3.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
     assert b"applyPinsModal" in r_root.data
     assert b"bulkPinPasteModal" in r_root.data
+    assert b"wireGroupsLayer" in r_root.data
+    assert b"wireGroupModal" in r_root.data
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v1.2.0" in r_terms.data
+    assert b"v1.3.0" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v1.2.0" in r_privacy.data
+    assert b"v1.3.0" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -107,7 +109,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "1.2.0"
+    assert r_health.get_json()["version"] == "1.3.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -266,8 +268,18 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "parseBulkPinsText",
         "openBulkPinPasteModal",
         "parseColorSpec",
+        "normalizePinNumberToken",
+        "cad-pin-num-input",
+        "renderWireGroupsLayer",
+        "computeWireGroupVisual",
+        "openWireGroupModal",
+        "createWireGroupFromIds",
+        "openWireMenu",
+        "wireGroups",
     ):
         assert symbol in js
+    assert ".cad-pin-num-input" in css
+    assert ".cad-wire-group-ring" in css
     assert ".cad-conn-body.cad-conn-female" not in css
     assert ".cad-pin-circle.cad-pin-female" not in css
     assert "cad-conn-female{stroke-dasharray" not in js
@@ -452,3 +464,144 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     assert alice.delete(f"/api/connectors/{preset_id}").status_code == 200
     assert alice.get("/api/connectors").get_json()["connectors"] == []
     assert alice.get(f"/api/connectors/{preset_id}").status_code == 404
+
+
+def test_activity_logging_and_view_server_logs_script(tmp_path):
+    import subprocess
+
+    mod = _load_module("simple_wiring_app", "app.py")
+    test_app = mod.create_app(
+        {"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True}
+    )
+    client = test_app.test_client()
+    cf_headers = {"CF-Connecting-IP": "203.0.113.42"}
+
+    # Register a user
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "email": "pilot.tester@example.com",
+            "password": "ValidPassword!123",
+            "displayName": "Alex Tester",
+            "termsAccepted": True,
+        },
+        headers=cf_headers,
+    )
+    assert reg.status_code == 201
+    proj_id = reg.get_json()["activeProjectId"]
+
+    # Failed login attempt
+    bad = client.post(
+        "/api/auth/login",
+        json={"email": "pilot.tester@example.com", "password": "WrongPassword!1"},
+        headers=cf_headers,
+    )
+    assert bad.status_code == 401
+
+    # Valid login
+    good = client.post(
+        "/api/auth/login",
+        json={"email": "pilot.tester@example.com", "password": "ValidPassword!123"},
+        headers=cf_headers,
+    )
+    assert good.status_code == 200
+
+    # Save a project containing a box and wire
+    save_resp = client.put(
+        f"/api/projects/{proj_id}",
+        json={
+            "name": "Panel Bus Harness",
+            "data": {
+                "version": 1,
+                "name": "Panel Bus Harness",
+                "pages": [
+                    {
+                        "id": "p1",
+                        "name": "Main Bus",
+                        "boxes": [{"id": "b1", "label": "EFIS", "connectors": [{"id": "c1", "pins": []}]}],
+                        "wires": [{"id": "w1", "from": {}, "to": {}}],
+                    }
+                ],
+            },
+        },
+        headers=cf_headers,
+    )
+    assert save_resp.status_code == 200
+
+    # Create a custom connector preset
+    conn_resp = client.post(
+        "/api/connectors",
+        json={
+            "name": "Molex 4p",
+            "layout": "single",
+            "pins": [{"number": "1", "label": "+12V"}],
+        },
+        headers=cf_headers,
+    )
+    assert conn_resp.status_code == 201
+
+    log_path = os.path.join(str(tmp_path), "simple_wiring.log")
+    db_path = os.path.join(str(tmp_path), "simple_wiring.db")
+    assert os.path.exists(log_path)
+    with open(log_path, "r", encoding="utf-8") as fh:
+        log_text = fh.read()
+
+    for expected in (
+        "[AUTH] REGISTER",
+        "[AUTH] LOGIN_FAILED",
+        "[AUTH] LOGIN",
+        "[PROJECT] SAVED",
+        "[CONNECTOR] CREATED",
+        "[ACCESS] IP: 203.0.113.42",
+        "pilot.tester@example.com",
+    ):
+        assert expected in log_text
+
+    script_path = os.path.join(PROJECT_DIR, "view_server_logs.sh")
+    assert os.path.exists(script_path)
+    subprocess.run(["bash", "-n", script_path], check=True)
+
+    env = dict(os.environ)
+    env["LOCAL_DB"] = db_path
+    env["LOCAL_LOG"] = log_path
+    env["DEPLOY_ENV_FILE"] = os.path.join(str(tmp_path), "nonexistent_deploy.env")
+
+    res_u = subprocess.run(
+        [script_path, "--local", "-U"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "Simple Wiring Registered Users & Activity (1 Users | 1 Projects | 1 Sheets | 1 Saved Connectors | 1 Wires)" in res_u.stdout
+    assert "pilot.tester@example.com" in res_u.stdout
+
+    res_user = subprocess.run(
+        [script_path, "--local", "--user", "pilot.tester"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "Panel Bus Harness" in res_user.stdout
+    assert "Molex 4p" in res_user.stdout
+
+    res_stats = subprocess.run(
+        [script_path, "--local", "--user-stats"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "pilot.tester@example.com" in res_stats.stdout
+    assert "Signed-In Users Observed:" in res_stats.stdout
+
+    res_ips = subprocess.run(
+        [script_path, "--local", "-u"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    assert "203.0.113.42" in res_ips.stdout
+

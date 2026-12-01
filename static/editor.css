@@ -960,7 +960,7 @@ body.dark-mode .cad-wire-label-bg {
 
 .cad-pin-edit-row {
     display: grid;
-    grid-template-columns: 28px 24px 1fr 48px;
+    grid-template-columns: 34px 24px 1fr 48px;
     gap: 0.28rem;
     align-items: center;
 }
@@ -1031,6 +1031,36 @@ body.dark-mode .cad-wire-label-bg {
     border-radius: 5px;
     background: var(--surface);
     border: 1px solid var(--border);
+}
+
+.cad-pin-num-input {
+    width: 100%;
+    min-width: 0;
+    font-family: var(--mono);
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-align: center;
+    padding: 0.2rem 0.12rem;
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    box-sizing: border-box;
+}
+
+.cad-pin-num-input:hover:not(:disabled),
+.cad-pin-num-input:focus {
+    border-color: var(--accent);
+    outline: none;
+}
+
+.cad-pin-num-input:focus {
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.18);
+}
+
+.cad-pin-num-input:disabled {
+    opacity: 0.75;
+    cursor: default;
 }
 
 /* Footer Page Tabs */
@@ -1431,7 +1461,7 @@ body.dark-mode .cad-wire-label-bg {
 .cad-lib-pin-header,
 .cad-lib-pin-row {
     display: grid;
-    grid-template-columns: 28px 36px 1.45fr 54px 62px 1.15fr;
+    grid-template-columns: 36px 36px 1.45fr 54px 62px 1.15fr;
     gap: 0.3rem;
     align-items: center;
 }
@@ -1574,4 +1604,147 @@ body.dark-mode .cad-wire-label-bg {
     border-radius: 999px;
     flex-shrink: 0;
     border: 1px solid rgba(15, 23, 42, 0.25);
+}
+
+/* Multi-Conductor Wire Groups & Shielding */
+.cad-wire-group-item {
+    cursor: grab;
+}
+
+.cad-wire-group-item:active {
+    cursor: grabbing;
+}
+
+.cad-wire-group-ring {
+    fill: rgba(148, 163, 184, 0.12);
+    stroke: #64748b;
+    stroke-width: 1.4;
+}
+
+.cad-wire-group-ring.shielded {
+    fill: rgba(148, 163, 184, 0.16);
+    stroke: #475569;
+    stroke-width: 1.7;
+    stroke-dasharray: 4 2.5;
+}
+
+body.dark-mode .cad-wire-group-ring {
+    fill: rgba(148, 163, 184, 0.14);
+    stroke: #94a3b8;
+}
+
+body.dark-mode .cad-wire-group-ring.shielded {
+    stroke: #cbd5e1;
+}
+
+.cad-wire-group-item:hover .cad-wire-group-ring,
+.cad-wire-group-item.selected .cad-wire-group-ring {
+    stroke: var(--accent);
+    stroke-width: 2.2;
+}
+
+.cad-wire-group-drain {
+    fill: none;
+    stroke: #475569;
+    stroke-width: 1.4;
+    stroke-dasharray: 3 2;
+}
+
+.cad-wire-group-gnd {
+    stroke: #475569;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+
+body.dark-mode .cad-wire-group-drain,
+body.dark-mode .cad-wire-group-gnd {
+    stroke: #cbd5e1;
+}
+
+.cad-wire-group-badge-bg {
+    fill: rgba(255, 255, 255, 0.94);
+    stroke: #94a3b8;
+    stroke-width: 0.9;
+}
+
+.cad-wire-group-badge-txt {
+    font-size: 8.5px;
+    font-weight: 700;
+    fill: #334155;
+    pointer-events: none;
+}
+
+body.dark-mode .cad-wire-group-badge-bg {
+    fill: rgba(30, 41, 59, 0.94);
+    stroke: #64748b;
+}
+
+body.dark-mode .cad-wire-group-badge-txt {
+    fill: #e2e8f0;
+}
+
+.cad-wire-group.group-highlight .cad-wire-halo {
+    stroke: rgba(2, 132, 199, 0.28);
+    stroke-width: 8;
+}
+
+.cad-wire-group-checklist {
+    max-height: 240px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.35rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-alt);
+}
+
+.cad-wire-group-check-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.32rem 0.45rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+    font-size: 0.76rem;
+    cursor: pointer;
+}
+
+.cad-wire-group-check-row:hover {
+    border-color: var(--accent);
+}
+
+.cad-wire-group-color-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 1px solid rgba(15, 23, 42, 0.3);
+}
+
+.cad-group-pill-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.cad-group-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.18rem 0.48rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.71rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cad-group-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
 }
