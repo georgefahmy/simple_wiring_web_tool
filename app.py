@@ -18,7 +18,9 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
-from flask import Flask, g, jsonify, render_template, request, session
+from xml.sax.saxutils import escape as xml_escape
+
+from flask import Flask, Response, g, jsonify, render_template, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
@@ -34,7 +36,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.6.1"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -210,6 +212,26 @@ def _summarize_project_counts(data_dict: Any) -> Tuple[int, int, int, int]:
     return len(pages), box_cnt, conn_cnt, wire_cnt
 
 
+_SCANNER_PROBE_PREFIXES = (
+    "/wp-admin",
+    "/wp-login",
+    "/wp-content",
+    "/wp-includes",
+    "/.env",
+    "/.git",
+    "/phpmyadmin",
+    "/cgi-bin",
+)
+
+
+def _is_scanner_probe_path(path: str) -> bool:
+    """Return True for common automated CMS/exploit scanner paths."""
+    norm = (path or "").strip().lower()
+    if not norm:
+        return False
+    return norm.endswith(".php") or any(norm.startswith(prefix) for prefix in _SCANNER_PROBE_PREFIXES)
+
+
 def _configure_activity_logger(log_path: str) -> logging.Logger:
     """Create or reuse a rotating file logger bound to the target log path."""
     logger = logging.getLogger(f"simple_wiring.activity.{os.path.abspath(log_path)}")
@@ -290,6 +312,11 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             _RATE_BUCKETS[bucket_key] = recent
         return False
 
+    def get_public_base_url() -> str:
+        proto = (request.headers.get("X-Forwarded-Proto") or request.scheme or "https").split(",")[0].strip()
+        host = (request.headers.get("X-Forwarded-Host") or request.host or "localhost").split(",")[0].strip()
+        return f"{proto}://{host}".rstrip("/")
+
     def current_user() -> Optional[Dict[str, Any]]:
         uid = session.get("user_id")
         if not uid:
@@ -309,7 +336,8 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         path = request.path or "/"
-        if not path.startswith("/static/") and path != "/api/health":
+        is_scanner_404 = response.status_code == 404 and _is_scanner_probe_path(path)
+        if not path.startswith("/static/") and path != "/api/health" and not is_scanner_404:
             actor = getattr(g, "log_user_email", None)
             if actor is None:
                 user = current_user() if session.get("user_id") else None
@@ -339,6 +367,62 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     @app.route("/privacy")
     def privacy_page():
         return render_template("privacy.html")
+
+    @app.route("/robots.txt")
+    def robots_txt():
+        base = get_public_base_url()
+        body = (
+            "User-agent: *\n"
+            "Allow: /\n"
+            "Disallow: /api/\n"
+            f"Sitemap: {base}/sitemap.xml\n"
+        )
+        return Response(body, mimetype="text/plain; charset=utf-8")
+
+    @app.route("/sitemap.xml")
+    def sitemap_xml():
+        base = get_public_base_url()
+        urls = [
+            (f"{base}/", "weekly", "1.0"),
+            (f"{base}/terms", "monthly", "0.3"),
+            (f"{base}/privacy", "monthly", "0.3"),
+        ]
+        items = "".join(
+            f"<url><loc>{xml_escape(loc)}</loc><changefreq>{freq}</changefreq><priority>{prio}</priority></url>"
+            for loc, freq, prio in urls
+        )
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            f"{items}</urlset>\n"
+        )
+        return Response(xml, mimetype="application/xml; charset=utf-8")
+
+    @app.route("/sitemap_index.xml")
+    def sitemap_index_xml():
+        base = get_public_base_url()
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            f"<sitemap><loc>{xml_escape(f'{base}/sitemap.xml')}</loc></sitemap>"
+            "</sitemapindex>\n"
+        )
+        return Response(xml, mimetype="application/xml; charset=utf-8")
+
+    @app.route("/ads.txt")
+    def ads_txt():
+        return Response(
+            "# Simple Wiring does not sell programmatic advertising.\n",
+            mimetype="text/plain; charset=utf-8",
+        )
+
+    @app.route("/favicon.ico")
+    def favicon():
+        return send_from_directory(
+            os.path.join(BASE_DIR, "static"),
+            "logo.svg",
+            mimetype="image/svg+xml",
+        )
 
     @app.route("/api/health")
     def health():

@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "1.6.0"
+    assert mod.APP_VERSION == "1.6.1"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -84,7 +84,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v1.6.0" in r_root.data
+    assert b"v1.6.1" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -112,21 +112,46 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v1.6.0" in r_terms.data
+    assert b"v1.6.1" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v1.6.0" in r_privacy.data
+    assert b"v1.6.1" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
     assert b"<svg" in r_logo.data
 
+    r_robots = client.get("/robots.txt")
+    assert r_robots.status_code == 200
+    assert "text/plain" in r_robots.content_type
+    assert b"Disallow: /api/" in r_robots.data
+    assert b"/sitemap.xml" in r_robots.data
+
+    r_sitemap = client.get("/sitemap.xml")
+    assert r_sitemap.status_code == 200
+    assert "application/xml" in r_sitemap.content_type
+    assert b"/terms" in r_sitemap.data
+    assert b"/privacy" in r_sitemap.data
+
+    r_sitemap_idx = client.get("/sitemap_index.xml")
+    assert r_sitemap_idx.status_code == 200
+    assert "application/xml" in r_sitemap_idx.content_type
+    assert b"/sitemap.xml" in r_sitemap_idx.data
+
+    r_ads = client.get("/ads.txt")
+    assert r_ads.status_code == 200
+    assert "text/plain" in r_ads.content_type
+
+    r_fav = client.get("/favicon.ico")
+    assert r_fav.status_code == 200
+    assert b"<svg" in r_fav.data
+
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "1.6.0"
+    assert r_health.get_json()["version"] == "1.6.1"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -584,11 +609,15 @@ def test_activity_logging_and_view_server_logs_script(tmp_path):
     )
     assert conn_resp.status_code == 201
 
+    # Noisy CMS/PHP scanner 404 probes stay 404 but do not pollute [ACCESS] logs
+    assert client.get("/wp-admin/install.php", headers=cf_headers).status_code == 404
+
     log_path = os.path.join(str(tmp_path), "simple_wiring.log")
     db_path = os.path.join(str(tmp_path), "simple_wiring.db")
     assert os.path.exists(log_path)
     with open(log_path, "r", encoding="utf-8") as fh:
         log_text = fh.read()
+    assert "/wp-admin/install.php" not in log_text
 
     for expected in (
         "[AUTH] REGISTER",
