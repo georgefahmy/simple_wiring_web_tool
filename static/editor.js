@@ -6970,8 +6970,21 @@
             }
         });
 
+        document.addEventListener("pointerdown", (e) => {
+            const menu = document.getElementById("userAccountMenu");
+            const wrap = document.getElementById("userMenuWrap");
+            if (menu && !menu.hidden && wrap && !wrap.contains(e.target)) {
+                closeUserAccountMenu();
+            }
+        });
+
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape") {
+                const userMenu = document.getElementById("userAccountMenu");
+                if (userMenu && !userMenu.hidden) {
+                    closeUserAccountMenu();
+                    return;
+                }
                 const pinPop = document.getElementById("pinColorPopover");
                 if (pinPop && !pinPop.hidden) {
                     closePinColorPopover();
@@ -6995,6 +7008,11 @@
                 const projectsModal = document.getElementById("projectsModal");
                 if (projectsModal && !projectsModal.hidden) {
                     closeProjectsModal();
+                    return;
+                }
+                const profileModal = document.getElementById("profileModal");
+                if (profileModal && !profileModal.hidden) {
+                    closeProfileModal();
                     return;
                 }
                 const newSheetModal = document.getElementById("newSheetModal");
@@ -8290,27 +8308,58 @@
         }
     }
 
+    function closeUserAccountMenu() {
+        const menu = document.getElementById("userAccountMenu");
+        const btn = document.getElementById("authBtn");
+        if (menu) menu.hidden = true;
+        if (btn) btn.setAttribute("aria-expanded", "false");
+    }
+
+    function toggleUserAccountMenu() {
+        if (!state.auth.authenticated || !state.auth.user) return;
+        const menu = document.getElementById("userAccountMenu");
+        const btn = document.getElementById("authBtn");
+        if (!menu) return;
+        const willOpen = Boolean(menu.hidden);
+        menu.hidden = !willOpen;
+        if (btn) btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    }
+
+    async function performSignOut() {
+        closeUserAccountMenu();
+        closeProfileModal();
+        await fetch("/api/auth/logout", { method: "POST" });
+        state.auth.authenticated = false;
+        state.auth.user = null;
+        state.activeProjectId = null;
+        state.projects = [];
+        closeProjectsModal();
+        await loadCurrentProject();
+        await refreshUserConnectors();
+        updateAuthUi();
+    }
+
     function updateAuthUi() {
         const btn = document.getElementById("authBtn");
         const saveBtn = document.getElementById("saveBtn");
-        const exportSvgBtn = document.getElementById("exportSvgBtn");
-        const exportJsonBtn = document.getElementById("exportJsonBtn");
+        const menuEmailEl = document.getElementById("userMenuEmail");
         const accountEmailEl = document.getElementById("accountSummaryEmail");
         const isAuthed = Boolean(state.auth.authenticated && state.auth.user);
         if (isAuthed) {
             const label = state.auth.user.displayName || state.auth.user.email || "Account";
             if (btn) {
                 btn.classList.remove("cad-btn-primary");
-                btn.textContent = `👤 ${label}`;
-                btn.title = `Signed in as ${state.auth.user.email} — Manage Projects & Account`;
+                btn.textContent = `👤 ${label} ▾`;
+                btn.title = `Signed in as ${state.auth.user.email} — Account, Downloads & Projects`;
             }
-            if (accountEmailEl) accountEmailEl.textContent = state.auth.user.email;
+            if (menuEmailEl) menuEmailEl.textContent = state.auth.user.email || "";
+            if (accountEmailEl) accountEmailEl.textContent = state.auth.user.email || "";
         } else {
-            syncSignedOutAuthBtn();
+            closeUserAccountMenu();
+            if (menuEmailEl) menuEmailEl.textContent = "";
             if (accountEmailEl) accountEmailEl.textContent = "";
+            syncSignedOutAuthBtn();
         }
-        if (exportSvgBtn) exportSvgBtn.hidden = !isAuthed;
-        if (exportJsonBtn) exportJsonBtn.hidden = !isAuthed;
         if (saveBtn) {
             saveBtn.hidden = !isAuthed;
             saveBtn.disabled = false;
@@ -8537,6 +8586,96 @@
         await refreshProjectsList();
     }
 
+    function formatProfileDate(iso, withTime = false) {
+        if (!iso) return "—";
+        try {
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return "—";
+            return withTime
+                ? d.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
+                : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+        } catch (_) {
+            return "—";
+        }
+    }
+
+    function hideProfileMessages() {
+        for (const id of [
+            "profileNameMsg", "profileNameErr",
+            "profilePwMsg", "profilePwErr",
+            "profileDeleteErr",
+            "profileFeedbackMsg", "profileFeedbackErr",
+        ]) {
+            const el = document.getElementById(id);
+            if (el) el.hidden = true;
+        }
+    }
+
+    function switchProfileTab(tab) {
+        const current = tab === "security" || tab === "feedback" ? tab : "overview";
+        const tabs = [
+            ["overview", "profileTabOverview", "profilePaneOverview"],
+            ["security", "profileTabSecurity", "profilePaneSecurity"],
+            ["feedback", "profileTabFeedback", "profilePaneFeedback"],
+        ];
+        hideProfileMessages();
+        for (const [key, tabId, paneId] of tabs) {
+            const active = key === current;
+            const tabEl = document.getElementById(tabId);
+            const paneEl = document.getElementById(paneId);
+            if (tabEl) {
+                tabEl.classList.toggle("active", active);
+                tabEl.setAttribute("aria-selected", String(active));
+            }
+            if (paneEl) paneEl.hidden = !active;
+        }
+    }
+
+    function closeProfileModal() {
+        const modal = document.getElementById("profileModal");
+        if (modal) modal.hidden = true;
+    }
+
+    async function refreshProfileData() {
+        const resp = await fetch("/api/account/profile");
+        if (!resp.ok) return;
+        const data = await resp.json().catch(() => ({}));
+        const user = data.user;
+        const stats = data.stats;
+        if (user) {
+            state.auth.user = { ...(state.auth.user || {}), ...user };
+            updateAuthUi();
+        }
+        const emailEl = document.getElementById("profileEmailVal");
+        const createdEl = document.getElementById("profileCreatedVal");
+        const lastEl = document.getElementById("profileLastLoginVal");
+        const statsEl = document.getElementById("profileStatsVal");
+        const nameInput = document.getElementById("profileDisplayNameInput");
+        if (emailEl) emailEl.textContent = user?.email || "—";
+        if (createdEl) createdEl.textContent = formatProfileDate(user?.createdAt, false);
+        if (lastEl) lastEl.textContent = formatProfileDate(user?.lastLoginAt, true);
+        if (statsEl && stats) {
+            statsEl.textContent = `${stats.projectCount}/${stats.maxProjects} projects · ${stats.connectorCount}/${stats.maxConnectors} connectors`;
+        }
+        if (nameInput) nameInput.value = user?.displayName || "";
+    }
+
+    async function openProfileModal(initialTab = "overview") {
+        if (!state.auth.authenticated) {
+            openAuthModal("login");
+            return;
+        }
+        const modal = document.getElementById("profileModal");
+        if (!modal) return;
+        for (const id of ["profileCurrentPw", "profileNewPw", "profileConfirmPw", "profileDeletePw", "profileDeleteConfirm"]) {
+            const el = document.getElementById(id);
+            if (el) el.value = "";
+        }
+        switchProfileTab(initialTab);
+        modal.hidden = false;
+        await refreshProfileData();
+    }
+
     function openNewSheetModal() {
         if (!canEdit()) return openAuthModal();
         const modal = document.getElementById("newSheetModal");
@@ -8674,9 +8813,16 @@
         });
         document.getElementById("fitViewBtn")?.addEventListener("click", fitViewToContent);
 
-        document.getElementById("exportSvgBtn")?.addEventListener("click", exportCurrentSvg);
-        document.getElementById("exportJsonBtn")?.addEventListener("click", exportProjectJson);
+        document.getElementById("exportSvgBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            exportCurrentSvg();
+        });
+        document.getElementById("exportJsonBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            exportProjectJson();
+        });
         document.getElementById("importJsonInput")?.addEventListener("change", async (e) => {
+            closeUserAccountMenu();
             const file = e.target.files?.[0];
             if (!file) return;
             try {
@@ -8797,10 +8943,169 @@
 
         document.getElementById("projectsBtn")?.addEventListener("click", openProjectsModal);
         document.getElementById("authBtn")?.addEventListener("click", () => {
-            if (state.auth.authenticated) openProjectsModal();
-            else {
+            if (state.auth.authenticated && state.auth.user) {
+                toggleUserAccountMenu();
+            } else {
                 state.pendingSaveAfterAuth = Boolean(state.dirty);
                 openAuthModal("login");
+            }
+        });
+        document.getElementById("userMenuProfileBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            openProfileModal("overview");
+        });
+        document.getElementById("userMenuProjectsBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            openProjectsModal();
+        });
+        document.getElementById("userMenuFeedbackBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            openProfileModal("feedback");
+        });
+        document.querySelectorAll("#userAccountMenu a").forEach((a) => {
+            a.addEventListener("click", () => closeUserAccountMenu());
+        });
+        document.getElementById("userMenuSignOutBtn")?.addEventListener("click", performSignOut);
+        document.getElementById("closeProfileModalBtn")?.addEventListener("click", closeProfileModal);
+        document.getElementById("profileModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "profileModal") closeProfileModal();
+        });
+        document.getElementById("profileTabOverview")?.addEventListener("click", () => switchProfileTab("overview"));
+        document.getElementById("profileTabSecurity")?.addEventListener("click", () => switchProfileTab("security"));
+        document.getElementById("profileTabFeedback")?.addEventListener("click", () => switchProfileTab("feedback"));
+        document.getElementById("profileNameForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            hideProfileMessages();
+            const msgEl = document.getElementById("profileNameMsg");
+            const errEl = document.getElementById("profileNameErr");
+            const displayName = (document.getElementById("profileDisplayNameInput")?.value || "").trim();
+            const resp = await fetch("/api/account/profile", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ displayName }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                if (errEl) {
+                    errEl.textContent = data.error || "Could not update profile.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            if (data.user) {
+                state.auth.user = { ...(state.auth.user || {}), ...data.user };
+                updateAuthUi();
+            }
+            if (msgEl) {
+                msgEl.textContent = "Display name updated.";
+                msgEl.hidden = false;
+            }
+        });
+        document.getElementById("profilePasswordForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            hideProfileMessages();
+            const msgEl = document.getElementById("profilePwMsg");
+            const errEl = document.getElementById("profilePwErr");
+            const currentPassword = document.getElementById("profileCurrentPw")?.value || "";
+            const newPassword = document.getElementById("profileNewPw")?.value || "";
+            const confirmPassword = document.getElementById("profileConfirmPw")?.value || "";
+            if (newPassword !== confirmPassword) {
+                if (errEl) {
+                    errEl.textContent = "New passwords do not match.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            const resp = await fetch("/api/account/password", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ currentPassword, newPassword }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                if (errEl) {
+                    errEl.textContent = data.error || "Could not update password.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            for (const id of ["profileCurrentPw", "profileNewPw", "profileConfirmPw"]) {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            }
+            if (msgEl) {
+                msgEl.textContent = "Password updated.";
+                msgEl.hidden = false;
+            }
+        });
+        document.getElementById("profileDeleteForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            hideProfileMessages();
+            const errEl = document.getElementById("profileDeleteErr");
+            const currentPassword = document.getElementById("profileDeletePw")?.value || "";
+            const confirm = (document.getElementById("profileDeleteConfirm")?.value || "").trim();
+            if (confirm !== "DELETE") {
+                if (errEl) {
+                    errEl.textContent = "Type DELETE to confirm permanent account deletion.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            const resp = await fetch("/api/account", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ currentPassword, confirm }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                if (errEl) {
+                    errEl.textContent = data.error || "Could not delete account.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            state.auth.authenticated = false;
+            state.auth.user = null;
+            state.activeProjectId = null;
+            state.projects = [];
+            closeProfileModal();
+            closeProjectsModal();
+            await loadCurrentProject();
+            await refreshUserConnectors();
+            updateAuthUi();
+        });
+        document.getElementById("profileFeedbackForm")?.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            hideProfileMessages();
+            const msgEl = document.getElementById("profileFeedbackMsg");
+            const errEl = document.getElementById("profileFeedbackErr");
+            const category = document.getElementById("profileFeedbackCategory")?.value || "general";
+            const messageEl = document.getElementById("profileFeedbackMessage");
+            const message = (messageEl?.value || "").trim();
+            if (!message) {
+                if (errEl) {
+                    errEl.textContent = "Please enter your feedback message.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            const resp = await fetch("/api/feedback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ category, message }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                if (errEl) {
+                    errEl.textContent = data.error || "Could not submit feedback.";
+                    errEl.hidden = false;
+                }
+                return;
+            }
+            if (messageEl) messageEl.value = "";
+            if (msgEl) {
+                msgEl.textContent = "Thank you — your feedback was submitted.";
+                msgEl.hidden = false;
             }
         });
         document.getElementById("closeAuthModalBtn")?.addEventListener("click", closeAuthModal);
@@ -9073,17 +9378,7 @@
             renderAll();
         });
 
-        document.getElementById("projectsSignOutBtn")?.addEventListener("click", async () => {
-            await fetch("/api/auth/logout", { method: "POST" });
-            state.auth.authenticated = false;
-            state.auth.user = null;
-            state.activeProjectId = null;
-            state.projects = [];
-            closeProjectsModal();
-            await loadCurrentProject();
-            await refreshUserConnectors();
-            updateAuthUi();
-        });
+        document.getElementById("projectsSignOutBtn")?.addEventListener("click", performSignOut);
 
         document.getElementById("authLoginForm")?.addEventListener("submit", async (e) => {
             e.preventDefault();

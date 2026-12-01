@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=29">
+    <link rel="stylesheet" href="/static/editor.css?v=31">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -53,15 +53,29 @@
                     <button type="button" id="zoomInBtn" class="cad-btn" title="Zoom In">+</button>
                     <button type="button" id="fitViewBtn" class="cad-btn" title="Fit diagram to screen">Fit</button>
                 </div>
-                <button type="button" id="exportSvgBtn" class="cad-btn" title="Download clean vector SVG" hidden>⬇ SVG</button>
-                <button type="button" id="exportJsonBtn" class="cad-btn" title="Download project JSON" hidden>⬇ JSON</button>
-                <label class="cad-btn" title="Import project JSON" style="cursor:pointer;">
-                    ⬆ JSON
-                    <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
-                </label>
                 <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden>💾 Save</button>
                 <button type="button" id="themeToggleBtn" class="cad-btn" title="Toggle light/dark theme">🌙</button>
-                <button type="button" id="authBtn" class="cad-btn cad-btn-primary" title="Sign in or create an account to save and export your schematics">Sign In</button>
+                <div id="userMenuWrap" class="cad-user-menu-wrap">
+                    <button type="button" id="authBtn" class="cad-btn cad-btn-primary" aria-haspopup="menu" aria-expanded="false" title="Sign in or create an account to save and export your schematics">Sign In</button>
+                    <div id="userAccountMenu" class="cad-user-menu" role="menu" hidden>
+                        <div id="userMenuEmail" class="cad-ctx-header"></div>
+                        <button type="button" id="userMenuProfileBtn" class="cad-ctx-item" role="menuitem">👤 Profile &amp; Account…</button>
+                        <button type="button" id="userMenuProjectsBtn" class="cad-ctx-item" role="menuitem">📁 My Projects…</button>
+                        <div class="cad-ctx-divider"></div>
+                        <button type="button" id="exportSvgBtn" class="cad-ctx-item" role="menuitem" title="Download clean vector SVG">⬇ Download SVG</button>
+                        <button type="button" id="exportJsonBtn" class="cad-ctx-item" role="menuitem" title="Download project JSON">⬇ Download JSON</button>
+                        <label class="cad-ctx-item" role="menuitem" title="Import project JSON" style="display:block;cursor:pointer;">
+                            ⬆ Import JSON…
+                            <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
+                        </label>
+                        <div class="cad-ctx-divider"></div>
+                        <button type="button" id="userMenuFeedbackBtn" class="cad-ctx-item" role="menuitem">💬 Send Feedback…</button>
+                        <a href="/privacy" target="_blank" rel="noopener" class="cad-ctx-item" role="menuitem">🔒 Privacy Policy</a>
+                        <a href="/terms" target="_blank" rel="noopener" class="cad-ctx-item" role="menuitem">📄 Terms &amp; Conditions</a>
+                        <div class="cad-ctx-divider"></div>
+                        <button type="button" id="userMenuSignOutBtn" class="cad-ctx-item danger" role="menuitem">Sign Out</button>
+                    </div>
+                </div>
             </div>
         </header>
 
@@ -269,6 +283,112 @@
                 </div>
                 <div id="projectsErrorMsg" class="cad-error-msg" hidden></div>
                 <div id="projectsList" class="cad-projects-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFILE & ACCOUNT MODAL -->
+    <div id="profileModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="profileModalTitle">Profile &amp; Account</h2>
+                <button type="button" id="closeProfileModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <div class="cad-auth-tabs cad-profile-tabs" role="tablist">
+                <button type="button" id="profileTabOverview" class="cad-auth-tab active" role="tab" aria-selected="true">Profile</button>
+                <button type="button" id="profileTabSecurity" class="cad-auth-tab" role="tab" aria-selected="false">Security &amp; Account</button>
+                <button type="button" id="profileTabFeedback" class="cad-auth-tab" role="tab" aria-selected="false">Feedback</button>
+            </div>
+
+            <div id="profilePaneOverview" class="cad-modal-body">
+                <div class="cad-profile-stats">
+                    <div class="cad-profile-stat">
+                        <span class="cad-profile-stat-label">Email</span>
+                        <span id="profileEmailVal" class="cad-profile-stat-val">—</span>
+                    </div>
+                    <div class="cad-profile-stat">
+                        <span class="cad-profile-stat-label">Member Since</span>
+                        <span id="profileCreatedVal" class="cad-profile-stat-val">—</span>
+                    </div>
+                    <div class="cad-profile-stat">
+                        <span class="cad-profile-stat-label">Last Sign-In</span>
+                        <span id="profileLastLoginVal" class="cad-profile-stat-val">—</span>
+                    </div>
+                    <div class="cad-profile-stat">
+                        <span class="cad-profile-stat-label">Saved Workspace</span>
+                        <span id="profileStatsVal" class="cad-profile-stat-val">—</span>
+                    </div>
+                </div>
+                <form id="profileNameForm" class="cad-form-stack">
+                    <label class="cad-field-label">Display Name
+                        <input id="profileDisplayNameInput" type="text" class="cad-input" maxlength="80" placeholder="Your name shown in the top bar">
+                    </label>
+                    <div id="profileNameMsg" class="cad-success-msg" hidden></div>
+                    <div id="profileNameErr" class="cad-error-msg" hidden></div>
+                    <div class="cad-modal-actions">
+                        <button type="submit" class="cad-btn cad-btn-primary">Save Name</button>
+                    </div>
+                </form>
+                <div class="cad-profile-links-row">
+                    <a href="/privacy" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">🔒 Privacy Policy</a>
+                    <a href="/terms" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">📄 Terms &amp; Conditions</a>
+                    <span class="cad-version-badge">Simple Wiring v{{ app_version }}</span>
+                </div>
+            </div>
+
+            <div id="profilePaneSecurity" class="cad-modal-body" hidden>
+                <form id="profilePasswordForm" class="cad-form-stack">
+                    <div class="cad-section-title" style="margin-bottom:0;">Change Password</div>
+                    <label class="cad-field-label">Current Password
+                        <input id="profileCurrentPw" type="password" class="cad-input" autocomplete="current-password" required>
+                    </label>
+                    <label class="cad-field-label">New Password <span class="cad-pw-hint">(min 8 chars, A-Z, a-z, 0-9 &amp; symbol)</span>
+                        <input id="profileNewPw" type="password" class="cad-input" autocomplete="new-password" minlength="8" required>
+                    </label>
+                    <label class="cad-field-label">Confirm New Password
+                        <input id="profileConfirmPw" type="password" class="cad-input" autocomplete="new-password" minlength="8" required>
+                    </label>
+                    <div id="profilePwMsg" class="cad-success-msg" hidden></div>
+                    <div id="profilePwErr" class="cad-error-msg" hidden></div>
+                    <div class="cad-modal-actions">
+                        <button type="submit" class="cad-btn cad-btn-primary">Update Password</button>
+                    </div>
+                </form>
+                <form id="profileDeleteForm" class="cad-danger-box">
+                    <div class="cad-section-title" style="color:#dc2626;margin-bottom:0;">Delete Account</div>
+                    <p class="cad-micro-note">Permanently delete your account, saved projects, and saved connector library. This cannot be undone.</p>
+                    <label class="cad-field-label">Current Password
+                        <input id="profileDeletePw" type="password" class="cad-input" autocomplete="current-password" required>
+                    </label>
+                    <label class="cad-field-label">Type <code>DELETE</code> to confirm
+                        <input id="profileDeleteConfirm" type="text" class="cad-input" placeholder="DELETE" autocomplete="off" required>
+                    </label>
+                    <div id="profileDeleteErr" class="cad-error-msg" hidden></div>
+                    <div class="cad-modal-actions">
+                        <button type="submit" class="cad-btn cad-btn-danger">Delete My Account</button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="profilePaneFeedback" class="cad-modal-body" hidden>
+                <form id="profileFeedbackForm" class="cad-form-stack">
+                    <label class="cad-field-label">Category
+                        <select id="profileFeedbackCategory" class="cad-select">
+                            <option value="general">General Feedback</option>
+                            <option value="feature">Feature Request</option>
+                            <option value="bug">Bug Report</option>
+                            <option value="support">Account / Support</option>
+                        </select>
+                    </label>
+                    <label class="cad-field-label">Message
+                        <textarea id="profileFeedbackMessage" class="cad-textarea" rows="5" maxlength="2000" placeholder="Share ideas, issues, or feature requests..." required></textarea>
+                    </label>
+                    <div id="profileFeedbackMsg" class="cad-success-msg" hidden></div>
+                    <div id="profileFeedbackErr" class="cad-error-msg" hidden></div>
+                    <div class="cad-modal-actions">
+                        <button type="submit" class="cad-btn cad-btn-primary">Submit Feedback</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -510,6 +630,6 @@ TX1	22	White/Blue"></textarea>
 
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
 
-    <script src="/static/editor.js?v=41"></script>
+    <script src="/static/editor.js?v=43"></script>
 </body>
 </html>

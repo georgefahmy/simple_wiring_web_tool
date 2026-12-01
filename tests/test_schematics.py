@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "1.5.1"
+    assert mod.APP_VERSION == "1.6.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -84,7 +84,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v1.5.1" in r_root.data
+    assert b"v1.6.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -96,19 +96,27 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"toggleDimWiresBtn" in r_root.data
     assert b"addCustomBoxBtn" in r_root.data
     assert b"triple-dsub" in r_root.data
-    assert b'id="exportSvgBtn" class="cad-btn" title="Download clean vector SVG" hidden' in r_root.data
-    assert b'id="exportJsonBtn" class="cad-btn" title="Download project JSON" hidden' in r_root.data
+    assert b'id="userAccountMenu" class="cad-user-menu" role="menu" hidden' in r_root.data
+    assert b"profileModal" in r_root.data
+    assert b"userMenuProfileBtn" in r_root.data
+    assert b"userMenuFeedbackBtn" in r_root.data
+    assert b'href="/privacy"' in r_root.data
+    assert b'href="/terms"' in r_root.data
+    assert b"exportSvgBtn" in r_root.data
+    assert b"exportJsonBtn" in r_root.data
+    assert b"userMenuProjectsBtn" in r_root.data
+    assert b"userMenuSignOutBtn" in r_root.data
     assert b'id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden' in r_root.data
     assert b"toggleRouteModeBtn" not in r_root.data
     assert b"newSheetRouting" not in r_root.data
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v1.5.1" in r_terms.data
+    assert b"v1.6.0" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v1.5.1" in r_privacy.data
+    assert b"v1.6.0" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -118,7 +126,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "1.5.1"
+    assert r_health.get_json()["version"] == "1.6.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -299,6 +307,12 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "freeform-conn",
         "buildConnectorLabelPosButtons",
         "Sign In to Save",
+        "toggleUserAccountMenu",
+        "closeUserAccountMenu",
+        "performSignOut",
+        "openProfileModal",
+        "switchProfileTab",
+        "refreshProfileData",
     ):
         assert symbol in js
     assert "Save / Sign In" not in js
@@ -307,6 +321,9 @@ def test_wire_label_formatting_and_hover_expansion_present():
     assert ".cad-wire-group-ring" in css
     assert ".cad-wire-group.dimmed" in css
     assert ".cad-box-group.freeform-box:not(.connectors-locked)" in css
+    assert ".cad-user-menu" in css
+    assert ".cad-danger-box" in css
+    assert ".cad-profile-stats" in css
     assert ".cad-conn-body.cad-conn-female" not in css
     assert ".cad-pin-circle.cad-pin-female" not in css
     assert "cad-conn-female{stroke-dasharray" not in js
@@ -584,6 +601,8 @@ def test_activity_logging_and_view_server_logs_script(tmp_path):
     ):
         assert expected in log_text
 
+    import subprocess
+
     script_path = os.path.join(PROJECT_DIR, "view_server_logs.sh")
     assert os.path.exists(script_path)
     subprocess.run(["bash", "-n", script_path], check=True)
@@ -631,4 +650,130 @@ def test_activity_logging_and_view_server_logs_script(tmp_path):
         check=True,
     )
     assert "203.0.113.42" in res_ips.stdout
+
+
+def test_profile_password_feedback_and_account_deletion(tmp_path):
+    mod = _load_module("simple_wiring_app", "app.py")
+    db_mod = _load_module("simple_wiring_db", "db.py")
+    test_app = mod.create_app(
+        {"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True}
+    )
+
+    anon = test_app.test_client()
+    assert anon.get("/api/account/profile").status_code == 401
+    assert anon.patch("/api/account/profile", json={"displayName": "Anon"}).status_code == 401
+    assert anon.post("/api/account/password", json={}).status_code == 401
+    assert anon.delete("/api/account", json={}).status_code == 401
+    assert anon.post("/api/feedback", json={"message": "hello"}).status_code == 401
+
+    client = test_app.test_client()
+    r_reg = client.post("/api/auth/register", json={
+        "email": "profile.tester@example.com",
+        "password": "StartPass!123",
+        "displayName": "Profile Tester",
+        "termsAccepted": True,
+    })
+    assert r_reg.status_code == 201
+    user_id = r_reg.get_json()["user"]["id"]
+
+    # Create an extra project and a saved connector preset to verify stats & cascade deletion
+    assert client.post("/api/projects", json={"name": "Secondary Project"}).status_code == 201
+    assert client.post("/api/connectors", json={
+        "name": "Aux 4p",
+        "shortName": "J-Aux",
+        "layout": "single",
+        "pins": [{"number": "1", "label": "VCC"}, {"number": "2", "label": "GND"}],
+    }).status_code == 201
+
+    r_prof = client.get("/api/account/profile")
+    assert r_prof.status_code == 200
+    prof = r_prof.get_json()
+    assert prof["user"]["email"] == "profile.tester@example.com"
+    assert prof["user"]["displayName"] == "Profile Tester"
+    assert prof["user"]["createdAt"]
+    assert prof["user"]["lastLoginAt"]
+    assert prof["stats"]["projectCount"] == 2
+    assert prof["stats"]["connectorCount"] == 1
+
+    # Update display name
+    r_patch = client.patch("/api/account/profile", json={"displayName": "Updated Pilot"})
+    assert r_patch.status_code == 200
+    assert r_patch.get_json()["user"]["displayName"] == "Updated Pilot"
+    assert client.get("/api/auth/me").get_json()["user"]["displayName"] == "Updated Pilot"
+
+    # Change password validation & flow
+    assert client.post("/api/account/password", json={
+        "currentPassword": "WrongPass!123",
+        "newPassword": "NextPass!456",
+    }).status_code == 401
+    assert client.post("/api/account/password", json={
+        "currentPassword": "StartPass!123",
+        "newPassword": "short",
+    }).status_code == 400
+    assert client.post("/api/account/password", json={
+        "currentPassword": "StartPass!123",
+        "newPassword": "NextPass!456",
+    }).status_code == 200
+
+    assert client.post("/api/auth/logout").status_code == 200
+    assert client.post("/api/auth/login", json={
+        "email": "profile.tester@example.com",
+        "password": "StartPass!123",
+    }).status_code == 401
+    assert client.post("/api/auth/login", json={
+        "email": "profile.tester@example.com",
+        "password": "NextPass!456",
+    }).status_code == 200
+
+    # Feedback validation & persistence
+    assert client.post("/api/feedback", json={"category": "feature", "message": "   "}).status_code == 400
+    assert client.post("/api/feedback", json={"category": "invalid", "message": "hi"}).status_code == 400
+    r_fb = client.post("/api/feedback", json={"category": "feature", "message": "Love the freeform box!"})
+    assert r_fb.status_code == 201
+    db_path = os.path.join(str(tmp_path), "simple_wiring.db")
+    fb_rows = db_mod.list_feedback(db_path)
+    assert len(fb_rows) == 1
+    assert fb_rows[0]["email"] == "profile.tester@example.com"
+    assert fb_rows[0]["category"] == "feature"
+
+    import subprocess
+
+    script_path = os.path.join(PROJECT_DIR, "view_server_logs.sh")
+    subprocess.run(["bash", "-n", script_path], check=True)
+    fb_env = dict(os.environ)
+    fb_env["LOCAL_DB"] = db_path
+    fb_env["DEPLOY_ENV_FILE"] = os.path.join(str(tmp_path), "nonexistent_deploy.env")
+    res_fb = subprocess.run(
+        [script_path, "--local", "-F"],
+        capture_output=True,
+        text=True,
+        env=fb_env,
+        check=True,
+    )
+    assert "Simple Wiring User Feedback" in res_fb.stdout
+    assert "profile.tester@example.com" in res_fb.stdout
+    assert "feature" in res_fb.stdout
+    assert "Love the freeform box!" in res_fb.stdout
+
+    # Delete account validation & cascade cleanup
+    assert client.delete("/api/account", json={
+        "currentPassword": "NextPass!456",
+        "confirm": "NOPE",
+    }).status_code == 400
+    assert client.delete("/api/account", json={
+        "currentPassword": "WrongPass!123",
+        "confirm": "DELETE",
+    }).status_code == 401
+    r_del = client.delete("/api/account", json={
+        "currentPassword": "NextPass!456",
+        "confirm": "DELETE",
+    })
+    assert r_del.status_code == 200
+    assert r_del.get_json()["authenticated"] is False
+
+    assert client.get("/api/auth/me").get_json()["authenticated"] is False
+    assert db_mod.get_user_by_id(db_path, user_id) is None
+    assert db_mod.list_user_projects(db_path, user_id) == []
+    assert db_mod.list_user_connector_presets(db_path, user_id) == []
+    assert len(db_mod.list_feedback(db_path)) == 1
 

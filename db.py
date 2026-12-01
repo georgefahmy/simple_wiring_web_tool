@@ -67,6 +67,19 @@ def init_db(db_path: str) -> None:
 
             CREATE INDEX IF NOT EXISTS idx_connector_presets_user_updated
                 ON connector_presets(user_id, updated_at DESC);
+
+            CREATE TABLE IF NOT EXISTS feedback (
+                id TEXT PRIMARY KEY,
+                user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+                email TEXT NOT NULL DEFAULT '',
+                category TEXT NOT NULL DEFAULT 'general',
+                message TEXT NOT NULL,
+                app_version TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_feedback_created
+                ON feedback(created_at DESC);
             """
         )
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(connector_presets)").fetchall()}
@@ -155,6 +168,34 @@ def touch_user_login(db_path: str, user_id: str) -> None:
     now = _utc_now()
     with _connect(db_path) as conn:
         conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, user_id))
+
+
+def update_user_display_name(
+    db_path: str, user_id: str, display_name: str
+) -> Optional[Dict[str, Any]]:
+    clean_name = (display_name or "").strip()[:80]
+    with _connect(db_path) as conn:
+        cur = conn.execute(
+            "UPDATE users SET display_name = ? WHERE id = ?", (clean_name, user_id)
+        )
+        if cur.rowcount == 0:
+            return None
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    return _row_to_user(row)
+
+
+def update_user_password(db_path: str, user_id: str, password_hash: str) -> bool:
+    with _connect(db_path) as conn:
+        cur = conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, user_id)
+        )
+    return cur.rowcount > 0
+
+
+def delete_user_account(db_path: str, user_id: str) -> bool:
+    with _connect(db_path) as conn:
+        cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    return cur.rowcount > 0
 
 
 def list_user_projects(db_path: str, user_id: str) -> List[Dict[str, Any]]:
@@ -396,3 +437,64 @@ def delete_user_connector_preset(db_path: str, user_id: str, preset_id: str) -> 
             (preset_id, user_id),
         )
     return cur.rowcount > 0
+
+
+def create_feedback(
+    db_path: str,
+    user_id: Optional[str],
+    email: str,
+    category: str,
+    message: str,
+    app_version: str = "",
+) -> Dict[str, Any]:
+    now = _utc_now()
+    fb_id = f"fb-{uuid.uuid4().hex[:12]}"
+    clean_email = (email or "").strip().lower()[:160]
+    clean_cat = (category or "general").strip()[:32]
+    clean_msg = (message or "").strip()[:2000]
+    clean_ver = (app_version or "").strip()[:32]
+    with _connect(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO feedback (id, user_id, email, category, message, app_version, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (fb_id, user_id, clean_email, clean_cat, clean_msg, clean_ver, now),
+        )
+        row = conn.execute("SELECT * FROM feedback WHERE id = ?", (fb_id,)).fetchone()
+    if row is None:
+        return {}
+    return {
+        "id": row["id"],
+        "userId": row["user_id"],
+        "email": row["email"],
+        "category": row["category"],
+        "message": row["message"],
+        "appVersion": row["app_version"],
+        "createdAt": row["created_at"],
+    }
+
+
+def list_feedback(db_path: str, limit: int = 50) -> List[Dict[str, Any]]:
+    capped = max(1, min(200, int(limit or 50)))
+    with _connect(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM feedback
+            ORDER BY created_at DESC, rowid DESC
+            LIMIT ?
+            """,
+            (capped,),
+        ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "userId": r["user_id"],
+            "email": r["email"],
+            "category": r["category"],
+            "message": r["message"],
+            "appVersion": r["app_version"],
+            "createdAt": r["created_at"],
+        }
+        for r in rows
+    ]

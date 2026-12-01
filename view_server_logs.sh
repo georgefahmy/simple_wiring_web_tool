@@ -35,6 +35,7 @@ User & Account Monitoring Views:
   -U, --users, --accounts   List all registered users, saved projects, connectors & activity
   --user <EMAIL|NAME|ID>    Detailed report, projects, saved connectors & log history for a user
   --user-stats              Top active users/sessions ranked by requests, unique IPs & last seen
+  -F, --feedback            Read submitted user feedback entries (newest first; use -n N for limit)
 
 Application Log Options:
   -u, --ips, --stats        List unique IP addresses and request counts
@@ -55,6 +56,7 @@ Configuration:
 
 Examples:
   ./$(basename "$0") -U                    # List all registered users & activity counts
+  ./$(basename "$0") -F                    # Read submitted user feedback from server database
   ./$(basename "$0") --user alice@example  # Full project & connector breakdown for a user
   ./$(basename "$0") --user-stats          # Top active users and sessions from access logs
   ./$(basename "$0") -u                    # List unique visitor IPs and request shares
@@ -91,6 +93,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --user-stats)
       USER_ACTION="stats"
+      shift
+      ;;
+    -F|--feedback)
+      USER_ACTION="feedback"
       shift
       ;;
     --auth|--logins)
@@ -596,6 +602,83 @@ EOF
         echo "📡 Analyzing user traffic on server ($SERVER)..."
         ENCODED_PY="$(encode_b64 "$PY_STATS")"
         ssh "$SERVER" "python3 -c \"import base64; exec(base64.b64decode('$ENCODED_PY').decode())\" '$REMOTE_LOG'"
+      fi
+      exit 0
+      ;;
+    feedback)
+      read -r -d '' PY_FEEDBACK <<'EOF' || true
+import datetime as dt
+import os
+import sqlite3
+import sys
+
+db_path = sys.argv[1]
+limit = max(1, min(500, int(sys.argv[2] or 50)))
+
+if not os.path.exists(db_path):
+    print("Database not found at:", db_path)
+    sys.exit(1)
+
+def fmt_ts(val):
+    if not val:
+        return "-"
+    s = str(val).strip()
+    try:
+        parsed = dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone()
+        return parsed.strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        return s[:19].replace("T", " ")
+
+conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+cur = conn.cursor()
+cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='feedback'")
+if not cur.fetchone():
+    print("=" * 96)
+    print("  Simple Wiring User Feedback (0 Total)")
+    print("=" * 96)
+    print("  No feedback table exists yet.")
+    print("=" * 96)
+    sys.exit(0)
+
+cur.execute("SELECT COUNT(*) FROM feedback")
+total = int((cur.fetchone() or [0])[0] or 0)
+cur.execute(
+    """
+    SELECT id, COALESCE(email, ''), COALESCE(category, 'general'), COALESCE(message, ''),
+           COALESCE(app_version, ''), created_at
+    FROM feedback
+    ORDER BY created_at DESC, rowid DESC
+    LIMIT ?
+    """,
+    (limit,),
+)
+rows = cur.fetchall()
+
+print("=" * 96)
+print(f"  Simple Wiring User Feedback ({len(rows)} shown / {total} total)")
+print("=" * 96)
+if not rows:
+    print("  No user feedback submitted yet.")
+else:
+    for idx, (fb_id, email, category, message, app_ver, created_at) in enumerate(rows):
+        if idx > 0:
+            print("  " + "-" * 92)
+        ver_str = f"v{app_ver}" if app_ver else "-"
+        who = email or "unknown"
+        print(f"  {fmt_ts(created_at)}  [{category}]  {who}  ({ver_str})  [{fb_id}]")
+        for line in (message or "").splitlines() or [""]:
+            print(f"    {line}")
+print("=" * 96)
+EOF
+      if [[ "$USE_LOCAL" = true ]]; then
+        echo "💬 Reading user feedback from local database ($LOCAL_DB)..."
+        python3 -c "$PY_FEEDBACK" "$LOCAL_DB" "$LINES"
+      else
+        echo "📡 Querying user feedback from server ($SERVER)..."
+        ENCODED_PY="$(encode_b64 "$PY_FEEDBACK")"
+        ssh "$SERVER" "python3 -c \"import base64; exec(base64.b64decode('$ENCODED_PY').decode())\" '$REMOTE_DB' '$LINES'"
       fi
       exit 0
       ;;

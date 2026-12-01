@@ -34,12 +34,13 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "1.5.1"
+APP_VERSION = "1.6.0"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
 VALID_CONNECTOR_LAYOUTS = {"single", "dual-dsub", "triple-dsub", "circular"}
 VALID_CONNECTOR_GENDERS = {"", "male", "female"}
+VALID_FEEDBACK_CATEGORIES = {"feature", "bug", "general", "support"}
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -178,6 +179,9 @@ def _public_user(user: Dict[str, Any] | None) -> Optional[Dict[str, Any]]:
         "id": user["id"],
         "email": user["email"],
         "displayName": user.get("displayName") or "",
+        "createdAt": user.get("createdAt") or "",
+        "lastLoginAt": user.get("lastLoginAt") or "",
+        "termsVersion": user.get("termsVersion") or "",
     }
 
 
@@ -467,6 +471,134 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             activity_log.info("[AUTH] LOGOUT | IP: %s | User: %s", get_client_ip(), user["email"])
         session.clear()
         return jsonify({"ok": True, "authenticated": False})
+
+    @app.route("/api/account/profile", methods=["GET", "PATCH"])
+    def account_profile():
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        if request.method == "GET":
+            return jsonify(
+                {
+                    "user": _public_user(user),
+                    "stats": {
+                        "projectCount": db.count_user_projects(db_path, user["id"]),
+                        "maxProjects": MAX_PROJECTS_PER_USER,
+                        "connectorCount": db.count_user_connector_presets(db_path, user["id"]),
+                        "maxConnectors": MAX_CONNECTOR_PRESETS_PER_USER,
+                    },
+                }
+            )
+
+        payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Invalid profile payload."}), 400
+        display_name = str(payload.get("displayName") or "").strip()[:80]
+        updated = db.update_user_display_name(db_path, user["id"], display_name)
+        if not updated:
+            return jsonify({"error": "Account not found."}), 404
+        activity_log.info(
+            "[ACCOUNT] PROFILE_UPDATED | IP: %s | User: %s | Name: %s",
+            get_client_ip(),
+            user["email"],
+            updated.get("displayName") or "-",
+        )
+        return jsonify({"ok": True, "user": _public_user(updated)})
+
+    @app.route("/api/account/password", methods=["POST"])
+    def account_change_password():
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        ip = get_client_ip()
+        if is_rate_limited("change_pw", f"{user['id']}:{ip}", max_requests=10, window_seconds=3600):
+            return jsonify({"error": "Too many password change attempts. Please try again later."}), 429
+
+        payload = request.get_json(silent=True) or {}
+        current_pw = str(payload.get("currentPassword") or "")
+        new_pw = str(payload.get("newPassword") or "")
+        if not current_pw:
+            return jsonify({"error": "Current password is required."}), 400
+        if not check_password_hash(user["passwordHash"], current_pw):
+            return jsonify({"error": "Current password is incorrect."}), 401
+
+        ok_pw, pw_err = validate_password_strength(new_pw)
+        if not ok_pw:
+            return jsonify({"error": pw_err}), 400
+
+        pw_hash = generate_password_hash(new_pw, method="scrypt")
+        db.update_user_password(db_path, user["id"], pw_hash)
+        activity_log.info("[AUTH] PASSWORD_CHANGED | IP: %s | User: %s", ip, user["email"])
+        return jsonify({"ok": True})
+
+    @app.route("/api/account", methods=["DELETE"])
+    def account_delete():
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        ip = get_client_ip()
+        if is_rate_limited("delete_account", f"{user['id']}:{ip}", max_requests=5, window_seconds=3600):
+            return jsonify({"error": "Too many account deletion attempts. Please wait a bit."}), 429
+
+        payload = request.get_json(silent=True) or {}
+        confirm = str(payload.get("confirm") or "").strip()
+        current_pw = str(payload.get("currentPassword") or "")
+        if confirm != "DELETE":
+            return jsonify({"error": "Type DELETE to confirm permanent account deletion."}), 400
+        if not current_pw or not check_password_hash(user["passwordHash"], current_pw):
+            return jsonify({"error": "Password is incorrect."}), 401
+
+        user_email = user["email"]
+        deleted = db.delete_user_account(db_path, user["id"])
+        session.clear()
+        if deleted:
+            activity_log.info("[AUTH] ACCOUNT_DELETED | IP: %s | User: %s", ip, user_email)
+        return jsonify({"ok": True, "authenticated": False})
+
+    @app.route("/api/feedback", methods=["POST"])
+    def submit_feedback():
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+
+        ip = get_client_ip()
+        if is_rate_limited("feedback", f"{user['id']}:{ip}", max_requests=10, window_seconds=3600):
+            return jsonify({"error": "Too many feedback submissions. Please try again later."}), 429
+
+        payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Invalid feedback payload."}), 400
+
+        raw_cat = payload.get("category")
+        category = str(raw_cat).strip().lower() if raw_cat is not None and str(raw_cat).strip() else "general"
+        if category not in VALID_FEEDBACK_CATEGORIES:
+            return jsonify({"error": "Invalid feedback category."}), 400
+
+        message = str(payload.get("message") or "").strip()
+        if not message:
+            return jsonify({"error": "Please enter your feedback message."}), 400
+        if len(message) > 2000:
+            return jsonify({"error": "Feedback message must be 2000 characters or fewer."}), 400
+
+        rec = db.create_feedback(
+            db_path,
+            user_id=user["id"],
+            email=user["email"],
+            category=category,
+            message=message,
+            app_version=APP_VERSION,
+        )
+        activity_log.info(
+            "[FEEDBACK] SUBMITTED | IP: %s | User: %s | category=%s | id=%s",
+            ip,
+            user["email"],
+            category,
+            rec.get("id") or "-",
+        )
+        return jsonify({"ok": True, "id": rec.get("id")}), 201
 
     @app.route("/api/catalog")
     def get_catalog():
