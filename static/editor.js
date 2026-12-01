@@ -2744,6 +2744,7 @@
             wireIds: uniqueIds,
             shielded: opts.shielded !== undefined ? Boolean(opts.shielded) : true,
             twisted: Boolean(opts.twisted),
+            showLabel: Boolean(opts.showLabel),
             drainMode: ["gnd", "none", "label"].includes(opts.drainMode) ? opts.drainMode : "gnd",
             drainNote: String(opts.drainNote || "").trim().slice(0, 40),
             sourceConnectorId: opts.sourceConnectorId || null,
@@ -3074,28 +3075,30 @@
                 }, [document.createTextNode(txt)]));
             }
 
-            const baseLbl = formatWireGroupDefaultName(group);
-            const prefix = group.shielded ? "🛡 " : "";
-            const suffix = group.twisted ? " · TP" : "";
-            const badgeText = `${prefix}${baseLbl}${suffix}`;
-            const badgeW = Math.max(44, badgeText.length * 5.1 + 12);
-            const badgeH = 14;
-            const badgeX = vis.cx - badgeW / 2;
-            const badgeY = vis.y - badgeH - 4;
-            g.appendChild(svgEl("rect", {
-                class: "cad-wire-group-badge-bg",
-                x: badgeX.toFixed(1),
-                y: badgeY.toFixed(1),
-                width: badgeW.toFixed(1),
-                height: badgeH,
-                rx: 3.5,
-            }));
-            g.appendChild(svgEl("text", {
-                class: "cad-wire-group-badge-txt",
-                x: vis.cx.toFixed(1),
-                y: (badgeY + 10).toFixed(1),
-                "text-anchor": "middle",
-            }, [document.createTextNode(badgeText)]));
+            if (group.showLabel === true) {
+                const baseLbl = formatWireGroupDefaultName(group);
+                const prefix = group.shielded ? "🛡 " : "";
+                const suffix = group.twisted ? " · TP" : "";
+                const badgeText = `${prefix}${baseLbl}${suffix}`;
+                const badgeW = Math.max(44, badgeText.length * 5.1 + 12);
+                const badgeH = 14;
+                const badgeX = vis.cx - badgeW / 2;
+                const badgeY = vis.y - badgeH - 4;
+                g.appendChild(svgEl("rect", {
+                    class: "cad-wire-group-badge-bg",
+                    x: badgeX.toFixed(1),
+                    y: badgeY.toFixed(1),
+                    width: badgeW.toFixed(1),
+                    height: badgeH,
+                    rx: 3.5,
+                }));
+                g.appendChild(svgEl("text", {
+                    class: "cad-wire-group-badge-txt",
+                    x: vis.cx.toFixed(1),
+                    y: (badgeY + 10).toFixed(1),
+                    "text-anchor": "middle",
+                }, [document.createTextNode(badgeText)]));
+            }
 
             nodes.push(g);
         }
@@ -4200,6 +4203,7 @@
         const nameEl = document.getElementById("wireGroupNameInput");
         const shieldedEl = document.getElementById("wireGroupShieldedCheck");
         const twistedEl = document.getElementById("wireGroupTwistedCheck");
+        const showLabelEl = document.getElementById("wireGroupShowLabelCheck");
         const drainEl = document.getElementById("wireGroupDrainMode");
         const drainNoteEl = document.getElementById("wireGroupDrainNoteInput");
         const checklistEl = document.getElementById("wireGroupChecklist");
@@ -4302,6 +4306,7 @@
         if (nameEl) nameEl.value = editingGroup ? (editingGroup.name || "") : (opts.name || "");
         if (shieldedEl) shieldedEl.checked = editingGroup ? Boolean(editingGroup.shielded) : (opts.shielded !== undefined ? Boolean(opts.shielded) : true);
         if (twistedEl) twistedEl.checked = editingGroup ? Boolean(editingGroup.twisted) : Boolean(opts.twisted);
+        if (showLabelEl) showLabelEl.checked = editingGroup ? Boolean(editingGroup.showLabel) : Boolean(opts.showLabel);
         if (drainEl) drainEl.value = editingGroup ? (editingGroup.drainMode || "gnd") : (opts.drainMode || "gnd");
         if (drainNoteEl) drainNoteEl.value = editingGroup ? (editingGroup.drainNote || "") : (opts.drainNote || "");
         syncWireGroupModalDrainUi();
@@ -5644,6 +5649,19 @@
                         }),
                         domEl("span", { textContent: "Twisted Conductors" }),
                     ]),
+                    domEl("label", { className: "cad-check-label" }, [
+                        domEl("input", {
+                            type: "checkbox",
+                            checked: Boolean(grp.showLabel),
+                            disabled,
+                            onChange: (e) => {
+                                pushUndo();
+                                grp.showLabel = e.target.checked;
+                                renderAll({ skipInspector: true });
+                            },
+                        }),
+                        domEl("span", { textContent: "Show label on canvas" }),
+                    ]),
                     domEl("button", {
                         type: "button",
                         className: "cad-btn cad-btn-sm",
@@ -6528,6 +6546,18 @@
                     pushUndo();
                     group.shielded = !group.shielded;
                     if (group.shielded && !group.drainMode) group.drainMode = "gnd";
+                    renderAll();
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                disabled,
+                textContent: group.showLabel ? "Hide Label on Canvas" : "Show Label on Canvas",
+                onClick: () => {
+                    closeConnectorMenu();
+                    pushUndo();
+                    group.showLabel = !group.showLabel;
                     renderAll();
                 },
             }),
@@ -8505,6 +8535,7 @@
             const name = (document.getElementById("wireGroupNameInput")?.value || "").trim().slice(0, 80);
             const shielded = Boolean(document.getElementById("wireGroupShieldedCheck")?.checked);
             const twisted = Boolean(document.getElementById("wireGroupTwistedCheck")?.checked);
+            const showLabel = Boolean(document.getElementById("wireGroupShowLabelCheck")?.checked);
             const drainMode = document.getElementById("wireGroupDrainMode")?.value || "gnd";
             const drainNote = (document.getElementById("wireGroupDrainNoteInput")?.value || "").trim().slice(0, 40);
             const modalState = state.wireGroupModalState || {};
@@ -8522,6 +8553,7 @@
                     grp.name = name;
                     grp.shielded = shielded;
                     grp.twisted = twisted;
+                    grp.showLabel = showLabel;
                     grp.drainMode = ["gnd", "none", "label"].includes(drainMode) ? drainMode : "gnd";
                     grp.drainNote = drainNote;
                     grp.wireIds = checkedIds;
@@ -8539,6 +8571,7 @@
                 name,
                 shielded,
                 twisted,
+                showLabel,
                 drainMode,
                 drainNote,
                 sourceConnectorId: modalState.connId || null,
