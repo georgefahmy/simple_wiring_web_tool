@@ -1155,6 +1155,23 @@ a.cad-ctx-item {
     font-weight: 800;
 }
 
+.cad-page-tab[draggable="true"] {
+    cursor: grab;
+}
+
+.cad-page-tab.dragging {
+    opacity: 0.45;
+    cursor: grabbing;
+}
+
+.cad-page-tab.drag-over-left {
+    box-shadow: -3px 0 0 0 var(--accent);
+}
+
+.cad-page-tab.drag-over-right {
+    box-shadow: 3px 0 0 0 var(--accent);
+}
+
 .cad-footer-stats {
     font-family: var(--mono);
     font-size: 0.74rem;

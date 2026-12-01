@@ -32,6 +32,7 @@
         expandedConnectorId: null,
         selectedConnector: null, // { boxId, connId }
         pendingAutoConnect: null, // { boxId, connId }
+        draggingPageId: null,
         dimUnselectedWires: (() => {
             try { return localStorage.getItem("sw_dim_unselected_wires") !== "0"; } catch (_) { return true; }
         })(),
@@ -4841,16 +4842,48 @@
         });
     }
 
+    function reorderProjectPages(fromIndex, toIndex) {
+        const pages = state.project?.pages;
+        if (!Array.isArray(pages) || pages.length < 2) return false;
+        if (fromIndex < 0 || fromIndex >= pages.length || toIndex < 0 || toIndex >= pages.length) return false;
+        if (fromIndex === toIndex) return false;
+        pushUndo();
+        const [moved] = pages.splice(fromIndex, 1);
+        pages.splice(toIndex, 0, moved);
+        renderPageTabs();
+        renderInspector();
+        return true;
+    }
+
+    function movePageByDelta(pageId, delta) {
+        const pages = state.project?.pages;
+        if (!Array.isArray(pages) || !canEdit()) return false;
+        const idx = pages.findIndex((p) => p.id === pageId);
+        if (idx < 0) return false;
+        return reorderProjectPages(idx, idx + delta);
+    }
+
     function renderPageTabs() {
         const host = document.getElementById("pageTabsList");
         if (!host || !state.project) return;
+        const pages = state.project.pages || [];
+        const canDrag = canEdit() && pages.length > 1;
+        const clearDropClasses = () => {
+            host.querySelectorAll(".cad-page-tab").forEach((el) => {
+                el.classList.remove("dragging", "drag-over-left", "drag-over-right");
+            });
+        };
         host.replaceChildren(
-            ...state.project.pages.map((p) =>
+            ...pages.map((p) =>
                 domEl("button", {
                     type: "button",
                     className: `cad-page-tab ${p.id === state.activePageId ? "active" : ""}`,
+                    "data-page-id": p.id,
+                    draggable: canDrag ? "true" : undefined,
                     textContent: `${p.mode === "system" ? "🧩" : "🔌"} ${p.name}`,
-                    title: "Click to switch · Double-click to rename",
+                    title: canDrag
+                        ? "Click to switch · Double-click to rename · Drag to reorder"
+                        : "Click to switch · Double-click to rename",
                     onClick: () => {
                         state.activePageId = p.id;
                         state.selection = null;
@@ -4869,6 +4902,57 @@
                             renderPageTabs();
                         }
                     },
+                    onDragstart: canDrag
+                        ? (e) => {
+                              state.draggingPageId = p.id;
+                              e.currentTarget.classList.add("dragging");
+                              if (e.dataTransfer) {
+                                  e.dataTransfer.effectAllowed = "move";
+                                  e.dataTransfer.setData("text/plain", p.id);
+                              }
+                          }
+                        : null,
+                    onDragover: canDrag
+                        ? (e) => {
+                              const dragId = state.draggingPageId || e.dataTransfer?.getData("text/plain");
+                              if (!dragId || dragId === p.id) return;
+                              e.preventDefault();
+                              if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              const placeAfter = e.clientX > rect.left + rect.width / 2;
+                              e.currentTarget.classList.toggle("drag-over-right", placeAfter);
+                              e.currentTarget.classList.toggle("drag-over-left", !placeAfter);
+                          }
+                        : null,
+                    onDragleave: canDrag
+                        ? (e) => {
+                              e.currentTarget.classList.remove("drag-over-left", "drag-over-right");
+                          }
+                        : null,
+                    onDrop: canDrag
+                        ? (e) => {
+                              e.preventDefault();
+                              const dragId = state.draggingPageId || e.dataTransfer?.getData("text/plain");
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              const placeAfter = e.clientX > rect.left + rect.width / 2;
+                              clearDropClasses();
+                              state.draggingPageId = null;
+                              if (!dragId || dragId === p.id) return;
+                              const curPages = state.project?.pages || [];
+                              const fromIdx = curPages.findIndex((x) => x.id === dragId);
+                              const targetIdx = curPages.findIndex((x) => x.id === p.id);
+                              if (fromIdx < 0 || targetIdx < 0) return;
+                              let insertIdx = placeAfter ? targetIdx + 1 : targetIdx;
+                              if (fromIdx < insertIdx) insertIdx -= 1;
+                              reorderProjectPages(fromIdx, insertIdx);
+                          }
+                        : null,
+                    onDragend: canDrag
+                        ? () => {
+                              clearDropClasses();
+                              state.draggingPageId = null;
+                          }
+                        : null,
                 })
             )
         );
@@ -4951,6 +5035,8 @@
             }
             const svHidden = svNetConns.filter((x) => x.conn.hideWireLabels).length;
 
+            const pages = state.project?.pages || [];
+            const pageIdx = pages.findIndex((p) => p.id === page.id);
             const sheetCards = [
                 domEl("div", { className: "cad-section-title", textContent: `Sheet: ${page.name}` }),
                 domEl("div", { className: "cad-insp-card" }, [
@@ -4983,6 +5069,27 @@
                             domEl("option", { value: "system", textContent: "High-Level System Diagram", selected: page.mode === "system" }),
                         ]),
                     ]),
+                    pages.length > 1 && pageIdx >= 0
+                        ? domEl("div", { className: "cad-field-label" }, [
+                              domEl("span", { textContent: `Sheet Order (${pageIdx + 1} of ${pages.length})` }),
+                              domEl("div", { className: "cad-ctx-order-grid" }, [
+                                  domEl("button", {
+                                      type: "button",
+                                      className: "cad-ctx-side-btn",
+                                      textContent: "◀ Move Left",
+                                      disabled: disabled || pageIdx <= 0,
+                                      onClick: () => movePageByDelta(page.id, -1),
+                                  }),
+                                  domEl("button", {
+                                      type: "button",
+                                      className: "cad-ctx-side-btn",
+                                      textContent: "Move Right ▶",
+                                      disabled: disabled || pageIdx >= pages.length - 1,
+                                      onClick: () => movePageByDelta(page.id, 1),
+                                  }),
+                              ]),
+                          ])
+                        : null,
                 ]),
                 domEl("div", { className: "cad-insp-card" }, [
                     domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: "Wire Routing & Spacing" }),
