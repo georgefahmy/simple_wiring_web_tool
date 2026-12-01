@@ -217,6 +217,78 @@
     // =========================================================================
     // CONNECTOR & PIN GEOMETRY + AUTO-FIT
     // =========================================================================
+    const FREEFORM_PAD_X = 12;
+    const FREEFORM_PAD_TOP = HEADER_H + 12;
+    const FREEFORM_PAD_BOTTOM = 12;
+    const FREEFORM_LABEL_H = 18;
+
+    function isFreeformBox(box) {
+        return box?.layoutMode === "freeform";
+    }
+
+    function isFreeformConnectorsLocked(box) {
+        return isFreeformBox(box) && Boolean(box.lockConnectors);
+    }
+
+    function normalizeConnLabelPos(pos) {
+        return pos === "top" ? "top" : "bottom";
+    }
+
+    function getFreeformConnBounds(box, conn, dims) {
+        const lblPos = normalizeConnLabelPos(conn?.labelPos);
+        const minRx = FREEFORM_PAD_X;
+        const maxRx = Math.max(minRx, (box?.width || 160) - dims.cw - FREEFORM_PAD_X);
+        const minRy = lblPos === "top" ? HEADER_H + FREEFORM_LABEL_H + 6 : FREEFORM_PAD_TOP;
+        const botClear = lblPos === "bottom" ? FREEFORM_LABEL_H + 6 : FREEFORM_PAD_BOTTOM;
+        const maxRy = Math.max(minRy, (box?.height || 120) - dims.ch - botClear);
+        return { minRx, maxRx, minRy, maxRy };
+    }
+
+    function findFreeConnectorSlot(box, dims, excludeConnId = null) {
+        const existing = (box?.connectors || []).filter((c) => c.id !== excludeConnId);
+        const gapX = 16;
+        const gapY = 14;
+        const occupied = existing.map((c) => {
+            const d = measureConnector(c);
+            const rx = Number.isFinite(c.rx) ? c.rx : FREEFORM_PAD_X;
+            const ry = Number.isFinite(c.ry) ? c.ry : FREEFORM_PAD_TOP;
+            const lblPos = normalizeConnLabelPos(c.labelPos);
+            const topPad = lblPos === "top" ? FREEFORM_LABEL_H : 0;
+            const botPad = lblPos === "bottom" ? FREEFORM_LABEL_H : 0;
+            return {
+                x1: rx - gapX / 2,
+                y1: ry - topPad - gapY / 2,
+                x2: rx + d.cw + gapX / 2,
+                y2: ry + d.ch + botPad + gapY / 2,
+            };
+        });
+        const boxW = Math.max(box?.width || 420, dims.cw + FREEFORM_PAD_X * 2);
+        const boxH = Math.max(box?.height || 320, FREEFORM_PAD_TOP + dims.ch + FREEFORM_LABEL_H + 6);
+        const maxTryX = Math.max(FREEFORM_PAD_X, boxW - dims.cw - FREEFORM_PAD_X);
+        const maxTryY = Math.max(FREEFORM_PAD_TOP, boxH - dims.ch - FREEFORM_LABEL_H - 6);
+        for (let ry = FREEFORM_PAD_TOP; ry <= maxTryY; ry += GRID_SIZE) {
+            for (let rx = FREEFORM_PAD_X; rx <= maxTryX; rx += GRID_SIZE) {
+                const sRx = Math.max(FREEFORM_PAD_X, Math.min(maxTryX, snap(rx)));
+                const sRy = Math.max(FREEFORM_PAD_TOP, Math.min(maxTryY, snap(ry)));
+                const cand = {
+                    x1: sRx - gapX / 2,
+                    y1: sRy - gapY / 2,
+                    x2: sRx + dims.cw + gapX / 2,
+                    y2: sRy + dims.ch + FREEFORM_LABEL_H + gapY / 2,
+                };
+                const hits = occupied.some(
+                    (r) => cand.x1 < r.x2 && cand.x2 > r.x1 && cand.y1 < r.y2 && cand.y2 > r.y1
+                );
+                if (!hits) return { rx: sRx, ry: sRy };
+            }
+        }
+        const maxBottom = occupied.reduce((m, r) => Math.max(m, r.y2), FREEFORM_PAD_TOP);
+        return {
+            rx: FREEFORM_PAD_X,
+            ry: Math.max(FREEFORM_PAD_TOP, snap(maxBottom + 6)),
+        };
+    }
+
     const VALID_CONNECTOR_ORIENTATIONS = new Set(["", "horizontal", "vertical"]);
 
     function normalizeConnOrientation(o) {
@@ -305,6 +377,34 @@
     }
 
     function ensureBoxFitsConnectors(box) {
+        if (isFreeformBox(box)) {
+            const conns = box.connectors || [];
+            if (conns.length === 0) {
+                box.width = Math.max(box.width || 420, 160);
+                box.height = Math.max(box.height || 320, 120);
+                return;
+            }
+            let maxRight = 160;
+            let maxBottom = 120;
+            for (const c of conns) {
+                const dims = measureConnector(c);
+                const lblPos = normalizeConnLabelPos(c.labelPos);
+                const topClear = lblPos === "top" ? HEADER_H + FREEFORM_LABEL_H + 6 : FREEFORM_PAD_TOP;
+                const botClear = lblPos === "bottom" ? FREEFORM_LABEL_H + 6 : FREEFORM_PAD_BOTTOM;
+                if (!Number.isFinite(c.rx) || !Number.isFinite(c.ry)) {
+                    const slot = findFreeConnectorSlot(box, dims, c.id);
+                    c.rx = slot.rx;
+                    c.ry = slot.ry;
+                }
+                c.rx = Math.max(FREEFORM_PAD_X, c.rx);
+                c.ry = Math.max(topClear, c.ry);
+                maxRight = Math.max(maxRight, c.rx + dims.cw + FREEFORM_PAD_X);
+                maxBottom = Math.max(maxBottom, c.ry + dims.ch + botClear);
+            }
+            box.width = Math.max(box.width || 420, 160, Math.ceil(maxRight));
+            box.height = Math.max(box.height || 320, 120, Math.ceil(maxBottom));
+            return;
+        }
         const conns = box.connectors || [];
         if (conns.length === 0) return;
 
@@ -414,6 +514,36 @@
                         if (isConnectorHorizontal(conn) === wantHoriz) return;
                         pushUndo();
                         conn.orientation = opt.value;
+                        ensureBoxFitsConnectors(box);
+                        const page = activePage();
+                        if (page) recomputePagePinIndex(page);
+                        renderAll();
+                        onChanged?.();
+                    },
+                })
+            )
+        );
+    }
+
+    function buildConnectorLabelPosButtons(box, conn, disabled, onChanged) {
+        const current = normalizeConnLabelPos(conn.labelPos);
+        const options = [
+            { value: "bottom", label: "Below" },
+            { value: "top", label: "Above" },
+        ];
+        return domEl(
+            "div",
+            { className: "cad-ctx-order-grid" },
+            options.map((opt) =>
+                domEl("button", {
+                    type: "button",
+                    className: `cad-ctx-side-btn${current === opt.value ? " active" : ""}`,
+                    textContent: opt.label,
+                    disabled,
+                    onClick: () => {
+                        if (!canEdit() || normalizeConnLabelPos(conn.labelPos) === opt.value) return;
+                        pushUndo();
+                        conn.labelPos = opt.value;
                         ensureBoxFitsConnectors(box);
                         const page = activePage();
                         if (page) recomputePagePinIndex(page);
@@ -537,6 +667,16 @@
     }
 
     function computeBoxConnectorsLayout(box) {
+        if (isFreeformBox(box)) {
+            const results = new Map();
+            for (const conn of box.connectors || []) {
+                const dims = measureConnector(conn);
+                const rx = Number.isFinite(conn.rx) ? conn.rx : FREEFORM_PAD_X;
+                const ry = Number.isFinite(conn.ry) ? conn.ry : FREEFORM_PAD_TOP;
+                results.set(conn.id, buildPinCoords(conn, box.x + rx, box.y + ry, dims));
+            }
+            return results;
+        }
         const bySide = { top: [], bottom: [], left: [], right: [] };
         for (const conn of box.connectors || []) {
             const side = bySide[conn.side] ? conn.side : "bottom";
@@ -727,6 +867,7 @@
 
     function resolvePinExitSide(box, conn, layout, pinX, pinY) {
         const side = conn.side || "bottom";
+        if (isFreeformBox(box)) return side;
         if (layout.isCircular) return side;
         if (layout.horizontal) {
             if (side === "top" || side === "bottom") return side;
@@ -871,6 +1012,8 @@
                 if (!layout) continue;
                 const connKey = `${box.id}::${conn.id}`;
                 const connSide = conn.side || "bottom";
+                const freeform = isFreeformBox(box);
+                const lblPos = freeform ? normalizeConnLabelPos(conn.labelPos) : null;
                 const connRect = {
                     key: connKey,
                     x1: layout.cx,
@@ -881,6 +1024,10 @@
                     boxId: box.id,
                     connId: conn.id,
                 };
+                const obsX1 = layout.cx - CONN_PAD;
+                const obsY1 = layout.cy - (freeform ? (lblPos === "top" ? LABEL_PAD : CONN_PAD) : (connSide === "top" ? CONN_PAD : LABEL_PAD));
+                const obsX2 = layout.cx + layout.cw + CONN_PAD;
+                const obsY2 = layout.cy + layout.ch + (freeform ? (lblPos === "bottom" ? LABEL_PAD : CONN_PAD) : (connSide === "top" ? LABEL_PAD : CONN_PAD));
                 connObstacles.push({
                     key: connKey,
                     boxId: box.id,
@@ -890,14 +1037,14 @@
                     rawY1: layout.cy,
                     rawX2: layout.cx + layout.cw,
                     rawY2: layout.cy + layout.ch,
-                    x1: layout.cx - CONN_PAD,
-                    y1: layout.cy - (connSide === "top" ? CONN_PAD : LABEL_PAD),
-                    x2: layout.cx + layout.cw + CONN_PAD,
-                    y2: layout.cy + layout.ch + (connSide === "top" ? LABEL_PAD : CONN_PAD),
-                    boxX1: box.x - 8,
-                    boxY1: box.y - 8,
-                    boxX2: box.x + box.width + 8,
-                    boxY2: box.y + box.height + 8,
+                    x1: obsX1,
+                    y1: obsY1,
+                    x2: obsX2,
+                    y2: obsY2,
+                    boxX1: freeform ? obsX1 : box.x - 8,
+                    boxY1: freeform ? obsY1 : box.y - 8,
+                    boxX2: freeform ? obsX2 : box.x + box.width + 8,
+                    boxY2: freeform ? obsY2 : box.y + box.height + 8,
                 });
                 for (const item of layout.pinCoords) {
                     state.pinPositions.set(pinKey(box.id, conn.id, item.pin.id), {
@@ -2155,8 +2302,9 @@
             const isSel = state.selection && state.selection.type === "box" && state.selection.id === box.id;
             const isMulti = state.multiSelectedIds.has(box.id);
             const isHit = state.searchHits.has(box.id);
+            const connsLocked = isFreeformConnectorsLocked(box);
             const g = svgEl("g", {
-                class: `cad-box-group ${isSel ? "selected" : ""} ${isMulti ? "multi-selected" : ""} ${isHit ? "search-hit" : ""}`,
+                class: `cad-box-group ${isFreeformBox(box) ? "freeform-box " : ""}${connsLocked ? "connectors-locked " : ""}${isSel ? "selected" : ""} ${isMulti ? "multi-selected" : ""} ${isHit ? "search-hit" : ""}`,
                 "data-box-id": box.id,
             });
 
@@ -2180,6 +2328,14 @@
                     x: box.x + 10,
                     y: box.y + 25,
                 }, [document.createTextNode(box.subtitle)]));
+            }
+            if (connsLocked) {
+                g.appendChild(svgEl("text", {
+                    x: box.x + box.width - 10,
+                    y: box.y + 19,
+                    "text-anchor": "end",
+                    style: "font-size:11px;pointer-events:none;",
+                }, [document.createTextNode("🔒")]));
             }
 
             const connLayouts = computeBoxConnectorsLayout(box);
@@ -2220,12 +2376,21 @@
                     }));
                 }
 
-                const isTopOrBot = conn.side === "top" || conn.side === "bottom";
-                const lblX = isTopOrBot
-                    ? layout.cx + layout.cw / 2
-                    : (conn.side === "right" ? layout.cx + layout.cw : layout.cx);
-                const lblY = conn.side === "top" ? layout.cy + layout.ch + 12 : layout.cy - 5;
-                const lblAnchor = isTopOrBot ? "middle" : (conn.side === "right" ? "end" : "start");
+                const freeform = isFreeformBox(box);
+                let lblX, lblY, lblAnchor;
+                if (freeform) {
+                    const lblPos = normalizeConnLabelPos(conn.labelPos);
+                    lblX = layout.cx + layout.cw / 2;
+                    lblY = lblPos === "top" ? layout.cy - 5 : layout.cy + layout.ch + 12;
+                    lblAnchor = "middle";
+                } else {
+                    const isTopOrBot = conn.side === "top" || conn.side === "bottom";
+                    lblX = isTopOrBot
+                        ? layout.cx + layout.cw / 2
+                        : (conn.side === "right" ? layout.cx + layout.cw : layout.cx);
+                    lblY = conn.side === "top" ? layout.cy + layout.ch + 12 : layout.cy - 5;
+                    lblAnchor = isTopOrBot ? "middle" : (conn.side === "right" ? "end" : "start");
+                }
                 g.appendChild(svgEl("text", {
                     class: "cad-conn-label",
                     x: lblX, y: lblY, "text-anchor": lblAnchor,
@@ -3691,6 +3856,12 @@
                 hideWireLabels: false,
                 pins: makePinsFromPreset(preset),
             };
+            if (isFreeformBox(selectedBox)) {
+                const slot = findFreeConnectorSlot(selectedBox, measureConnector(newConn));
+                newConn.rx = slot.rx;
+                newConn.ry = slot.ry;
+                newConn.labelPos = "bottom";
+            }
             selectedBox.connectors.push(newConn);
             ensureBoxFitsConnectors(selectedBox);
             state.expandedConnectorId = newConn.id;
@@ -4623,21 +4794,26 @@
         requestAnimationFrame(() => nameEl?.focus());
     }
 
-    function addBlankBox(isSystemBlock) {
+    function addBlankBox(mode = false) {
         if (!canEdit()) return openAuthModal();
         const page = activePage();
         if (!page) return;
         pushUndo();
+        const isSystemBlock = mode === true || mode === "system";
+        const isFreeform = mode === "freeform";
+        const w = isFreeform ? 420 : 190;
+        const h = isFreeform ? 320 : 110;
         const c = centerWorldCoords();
         const box = {
             id: uid("box"),
-            label: isSystemBlock ? "Avionics System" : "New Avionics Box",
-            subtitle: isSystemBlock ? "System Block" : "",
-            x: snap(c.x - 95),
-            y: snap(c.y - 55),
-            width: 190,
-            height: 110,
-            color: isSystemBlock ? "#0284c7" : "#1e293b",
+            label: isFreeform ? "Custom Interface Board" : (isSystemBlock ? "Avionics System" : "New Avionics Box"),
+            subtitle: isFreeform ? "Freeform Layout" : (isSystemBlock ? "System Block" : ""),
+            x: snap(c.x - w / 2),
+            y: snap(c.y - h / 2),
+            width: w,
+            height: h,
+            color: isFreeform ? "#334155" : (isSystemBlock ? "#0284c7" : "#1e293b"),
+            ...(isFreeform ? { layoutMode: "freeform" } : {}),
             connectors: isSystemBlock
                 ? [
                       {
@@ -4938,6 +5114,8 @@
                 addConnSelect.value = "";
             });
 
+            const isFreeform = isFreeformBox(box);
+            const connectorsLocked = isFreeformConnectorsLocked(box);
             const connCards = (box.connectors || []).map((conn) => {
                 const isExp = state.expandedConnectorId === conn.id;
                 return domEl("div", {
@@ -4961,6 +5139,7 @@
                             className: "cad-select cad-select-sm",
                             style: { width: "86px" },
                             disabled,
+                            title: isFreeform ? "Wire exit / facing direction" : "Box edge",
                             onChange: (e) => {
                                 pushUndo();
                                 conn.side = e.target.value;
@@ -5167,11 +5346,51 @@
                         domEl("span", { textContent: "Orientation" }),
                         buildConnectorOrientationButtons(box, conn, disabled),
                     ]),
-                    domEl("div", { className: "cad-field-label" }, [
-                        domEl("span", { textContent: "Edge Alignment" }),
-                        buildEdgeAlignButtons(box, conn.side || "bottom", disabled),
-                        buildEdgeOrderButtons(box, conn, disabled, null, false),
-                    ]),
+                    isFreeform
+                        ? domEl("div", { className: "cad-field-label" }, [
+                              domEl("span", { textContent: "Position (X, Y)" }),
+                              domEl("div", { className: "cad-row-inline" }, [
+                                  domEl("input", {
+                                      type: "number",
+                                      className: "cad-input cad-input-sm",
+                                      "data-inspector-conn-rx": conn.id,
+                                      value: String(Math.round(Number.isFinite(conn.rx) ? conn.rx : FREEFORM_PAD_X)),
+                                      disabled: disabled || connectorsLocked,
+                                      title: connectorsLocked ? "Unlock connector positions in Box Properties to move" : "Connector X offset inside box",
+                                      onChange: (e) => {
+                                          pushUndo();
+                                          const parsed = parseInt(e.target.value, 10);
+                                          conn.rx = Math.max(FREEFORM_PAD_X, Number.isFinite(parsed) ? parsed : FREEFORM_PAD_X);
+                                          ensureBoxFitsConnectors(box);
+                                          renderAll();
+                                      },
+                                  }),
+                                  domEl("input", {
+                                      type: "number",
+                                      className: "cad-input cad-input-sm",
+                                      "data-inspector-conn-ry": conn.id,
+                                      value: String(Math.round(Number.isFinite(conn.ry) ? conn.ry : FREEFORM_PAD_TOP)),
+                                      disabled: disabled || connectorsLocked,
+                                      title: connectorsLocked ? "Unlock connector positions in Box Properties to move" : "Connector Y offset inside box",
+                                      onChange: (e) => {
+                                          pushUndo();
+                                          const lblPos = normalizeConnLabelPos(conn.labelPos);
+                                          const minRy = lblPos === "top" ? HEADER_H + FREEFORM_LABEL_H + 6 : FREEFORM_PAD_TOP;
+                                          const parsed = parseInt(e.target.value, 10);
+                                          conn.ry = Math.max(minRy, Number.isFinite(parsed) ? parsed : minRy);
+                                          ensureBoxFitsConnectors(box);
+                                          renderAll();
+                                      },
+                                  }),
+                              ]),
+                              domEl("span", { textContent: "Label Position", style: { marginTop: "0.25rem" } }),
+                              buildConnectorLabelPosButtons(box, conn, disabled),
+                          ])
+                        : domEl("div", { className: "cad-field-label" }, [
+                              domEl("span", { textContent: "Edge Alignment" }),
+                              buildEdgeAlignButtons(box, conn.side || "bottom", disabled),
+                              buildEdgeOrderButtons(box, conn, disabled, null, false),
+                          ]),
                     isExp
                         ? domEl("div", { className: "cad-pin-editor-list", "data-pin-list-conn-id": conn.id }, [
                               ...conn.pins.map((p, pIdx) =>
@@ -5261,6 +5480,29 @@
             body.replaceChildren(
                 domEl("div", { className: "cad-section-title", textContent: "Box Properties" }),
                 domEl("div", { className: "cad-insp-card" }, [
+                    isFreeform
+                        ? domEl("p", {
+                              className: "cad-micro-note",
+                              textContent: "Freeform Layout — drag connectors anywhere inside this box, or drag the header/background to move the box.",
+                          })
+                        : null,
+                    isFreeform
+                        ? domEl("button", {
+                              type: "button",
+                              className: connectorsLocked ? "cad-btn cad-btn-sm cad-btn-primary" : "cad-btn cad-btn-sm",
+                              style: { width: "100%" },
+                              disabled,
+                              textContent: connectorsLocked
+                                  ? "🔒 Connector Positions Locked (Unlock)"
+                                  : "🔓 Lock Connector Positions",
+                              title: "Prevent accidentally dragging connectors inside this Custom Layout Box",
+                              onClick: () => {
+                                  pushUndo();
+                                  box.lockConnectors = !box.lockConnectors;
+                                  renderAll();
+                              },
+                          })
+                        : null,
                     domEl("label", { className: "cad-field-label" }, [
                         domEl("span", { textContent: "Box Label" }),
                         domEl("input", {
@@ -5299,7 +5541,8 @@
                                 disabled,
                                 onChange: (e) => {
                                     pushUndo();
-                                    box.width = Math.max(90, parseInt(e.target.value, 10) || box.width);
+                                    box.width = Math.max(isFreeform ? 160 : 90, parseInt(e.target.value, 10) || box.width);
+                                    if (isFreeform) ensureBoxFitsConnectors(box);
                                     e.target.value = String(box.width);
                                     renderAll({ skipInspector: true });
                                 },
@@ -5314,7 +5557,8 @@
                                 disabled,
                                 onChange: (e) => {
                                     pushUndo();
-                                    box.height = Math.max(60, parseInt(e.target.value, 10) || box.height);
+                                    box.height = Math.max(isFreeform ? 120 : 60, parseInt(e.target.value, 10) || box.height);
+                                    if (isFreeform) ensureBoxFitsConnectors(box);
                                     e.target.value = String(box.height);
                                     renderAll({ skipInspector: true });
                                 },
@@ -6242,15 +6486,31 @@
         });
 
         const refreshMenu = () => openConnectorMenu(page, box, conn, clientX, clientY);
-        const orderRow = buildEdgeOrderButtons(box, conn, disabled, refreshMenu, true);
+        const freeform = isFreeformBox(box);
+        const connectorsLocked = isFreeformConnectorsLocked(box);
+        const orderRow = freeform ? null : buildEdgeOrderButtons(box, conn, disabled, refreshMenu, true);
 
         const menuItems = [
             domEl("div", {
                 className: "cad-ctx-header",
                 textContent: `${box.label} · ${conn.label || "Connector"}`,
             }),
+            freeform
+                ? domEl("button", {
+                      type: "button",
+                      className: connectorsLocked ? "cad-ctx-item primary" : "cad-ctx-item",
+                      disabled,
+                      textContent: connectorsLocked ? "🔓 Unlock Connector Positions" : "🔒 Lock Connector Positions",
+                      onClick: () => {
+                          pushUndo();
+                          box.lockConnectors = !box.lockConnectors;
+                          renderAll();
+                          refreshMenu();
+                      },
+                  })
+                : null,
             domEl("div", { className: "cad-ctx-section" }, [
-                domEl("span", { className: "cad-ctx-label", textContent: "Move to Edge" }),
+                domEl("span", { className: "cad-ctx-label", textContent: freeform ? "Wire Exit / Facing" : "Move to Edge" }),
                 domEl("div", { className: "cad-ctx-side-grid" }, sideButtons.map((b) => b.button)),
             ]),
             domEl("div", { className: "cad-ctx-section" }, [
@@ -6261,10 +6521,15 @@
                 domEl("span", { className: "cad-ctx-label", textContent: "Orientation" }),
                 buildConnectorOrientationButtons(box, conn, disabled, refreshMenu),
             ]),
-            domEl("div", { className: "cad-ctx-section" }, [
-                domEl("span", { className: "cad-ctx-label", textContent: "Edge Alignment" }),
-                buildEdgeAlignButtons(box, conn.side || "bottom", disabled, refreshMenu),
-            ]),
+            freeform
+                ? domEl("div", { className: "cad-ctx-section" }, [
+                      domEl("span", { className: "cad-ctx-label", textContent: "Label Position" }),
+                      buildConnectorLabelPosButtons(box, conn, disabled, refreshMenu),
+                  ])
+                : domEl("div", { className: "cad-ctx-section" }, [
+                      domEl("span", { className: "cad-ctx-label", textContent: "Edge Alignment" }),
+                      buildEdgeAlignButtons(box, conn.side || "bottom", disabled, refreshMenu),
+                  ]),
             orderRow
                 ? domEl("div", { className: "cad-ctx-section" }, [
                       domEl("span", { className: "cad-ctx-label", textContent: "Order on Edge" }),
@@ -7253,6 +7518,30 @@
                         state.selectedConnector = null;
                     }
 
+                    if (isFreeformBox(box) && !isFreeformConnectorsLocked(box) && clickedConnId && !e.shiftKey && canEdit()) {
+                        const clickedConn = (box.connectors || []).find((c) => c.id === clickedConnId);
+                        if (clickedConn) {
+                            state.drag = {
+                                kind: "freeform-conn",
+                                box,
+                                conn: clickedConn,
+                                origRx: Number.isFinite(clickedConn.rx) ? clickedConn.rx : FREEFORM_PAD_X,
+                                origRy: Number.isFinite(clickedConn.ry) ? clickedConn.ry : FREEFORM_PAD_TOP,
+                                startWorld: worldPt,
+                                startClientX: e.clientX,
+                                startClientY: e.clientY,
+                                moved: false,
+                            };
+                            svg.setPointerCapture(e.pointerId);
+                            renderAll();
+                            requestAnimationFrame(() => {
+                                document.querySelector(`[data-inspector-conn-id="${clickedConnId}"]`)
+                                    ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                            });
+                            return;
+                        }
+                    }
+
                     const movingIds = new Set([bid, ...state.multiSelectedIds]);
                     const movingBoxes = page.boxes.filter((b) => movingIds.has(b.id));
                     const movingTerms = page.terminations.filter((t) => movingIds.has(t.id));
@@ -7450,6 +7739,36 @@
                         (w.from.type === "pin" && w.from.boxId === box.id) ||
                         (w.to.type === "pin" && w.to.boxId === box.id)
                 );
+            } else if (state.drag.kind === "freeform-conn") {
+                const drag = state.drag;
+                if (!drag.moved && Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) < 3) {
+                    return;
+                }
+                const { box, conn } = drag;
+                const dims = measureConnector(conn);
+                const bounds = getFreeformConnBounds(box, conn, dims);
+                const rawRx = drag.origRx + (worldPt.x - drag.startWorld.x);
+                const rawRy = drag.origRy + (worldPt.y - drag.startWorld.y);
+                const nextRx = Math.max(bounds.minRx, Math.min(bounds.maxRx, snap(rawRx)));
+                const nextRy = Math.max(bounds.minRy, Math.min(bounds.maxRy, snap(rawRy)));
+                if (!drag.moved) {
+                    pushUndo();
+                    drag.moved = true;
+                }
+                if (nextRx !== conn.rx || nextRy !== conn.ry) {
+                    conn.rx = nextRx;
+                    conn.ry = nextRy;
+                    renderBoxesLayer(page);
+                    renderPinsLayer(page);
+                    updateConnectedWiresFast(
+                        page,
+                        (w) =>
+                            (w.from.type === "pin" && w.from.boxId === box.id && w.from.connectorId === conn.id) ||
+                            (w.to.type === "pin" && w.to.boxId === box.id && w.to.connectorId === conn.id)
+                    );
+                }
+                hud.textContent = `${box.label} · ${conn.label || "Connector"} — X: ${Math.round(conn.rx)}, Y: ${Math.round(conn.ry)}`;
+                hud.hidden = false;
             } else if (state.drag.kind === "wire-seg") {
                 const drag = state.drag;
                 if (!drag.moved && Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) < 4) {
@@ -7607,6 +7926,14 @@
                     }
                 }
                 renderAll();
+            } else if (drag.kind === "freeform-conn") {
+                hud.hidden = true;
+                if (drag.moved && page) {
+                    for (const w of page.wires || []) {
+                        if (w.waypoints && w.waypoints.length > 0) syncWireWaypointsToCleanPts(page, w);
+                    }
+                    renderAll();
+                }
             } else if (drag.kind === "waypoint" || drag.kind === "wire-seg") {
                 if (page && drag.wire) syncWireWaypointsToCleanPts(page, drag.wire);
                 renderAll();
@@ -8410,6 +8737,7 @@
         document.getElementById("saveBtn")?.addEventListener("click", saveProjectToServer);
         document.getElementById("addBlankBoxBtn")?.addEventListener("click", () => addBlankBox(false));
         document.getElementById("addSystemBlockBtn")?.addEventListener("click", () => addBlankBox(true));
+        document.getElementById("addCustomBoxBtn")?.addEventListener("click", () => addBlankBox("freeform"));
         document.getElementById("addTextNoteBtn")?.addEventListener("click", addTextNote);
         document.getElementById("addCustomConnBtn")?.addEventListener("click", () => {
             const count = Math.max(1, Math.min(80, parseInt(document.getElementById("customPinCountInput")?.value || "12", 10)));

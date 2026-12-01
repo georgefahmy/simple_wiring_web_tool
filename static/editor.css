@@ -509,6 +509,14 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
     stroke-width: 2;
 }
 
+.cad-box-group.freeform-box:not(.connectors-locked) .cad-conn-body {
+    cursor: grab;
+}
+
+.cad-box-group.freeform-box:not(.connectors-locked) .cad-conn-body:active {
+    cursor: grabbing;
+}
+
 .cad-conn-label {
     fill: var(--text);
     font-size: 9.5px;

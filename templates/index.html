@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=27">
+    <link rel="stylesheet" href="/static/editor.css?v=29">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -78,6 +78,9 @@
                         </button>
                         <button type="button" id="addSystemBlockBtn" class="cad-palette-btn">
                             <span>🧩</span><span>+ System Diagram Block</span>
+                        </button>
+                        <button type="button" id="addCustomBoxBtn" class="cad-palette-btn" title="Box where connectors can be dragged and placed anywhere inside">
+                            <span>🎛️</span><span>+ Custom Layout Box</span>
                         </button>
                         <button type="button" id="addTextNoteBtn" class="cad-palette-btn">
                             <span>📝</span><span>+ Text Note</span>
@@ -522,6 +525,6 @@ TX1	22	White/Blue"></textarea>
 
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
 
-    <script src="/static/editor.js?v=37"></script>
+    <script src="/static/editor.js?v=39"></script>
 </body>
 </html>
