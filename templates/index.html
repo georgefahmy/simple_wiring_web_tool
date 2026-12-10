@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=42">
+    <link rel="stylesheet" href="/static/editor.css?v=46">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -15,7 +15,6 @@
                 <div class="cad-brand">
                     <img src="/static/logo.svg?v=15" alt="Simple Wiring logo" class="cad-brand-logo" width="26" height="26">
                     <span class="cad-brand-name">Simple Wiring</span>
-                    <span class="cad-version-badge" title="Simple Wiring version {{ app_version }}">v{{ app_version }}</span>
                 </div>
                 <button type="button" id="projectsBtn" class="cad-btn cad-project-btn" title="Open or manage saved wiring projects">
                     <span>📁</span>
@@ -25,20 +24,36 @@
                 <span id="saveStatusPill" class="cad-pill cad-pill-ok">Saved</span>
             </div>
 
-            <div class="cad-toolbar-group" role="group" aria-label="Editor tools">
-                <button type="button" class="cad-btn tool-btn active" data-tool="select" title="Select & Move (V)">↖ Select</button>
-                <button type="button" class="cad-btn tool-btn" data-tool="pan" title="Pan Canvas (H or Space+Drag)">✋ Pan</button>
-                <button type="button" class="cad-btn tool-btn" data-tool="wire" title="Wire Pin-to-Pin (W)">🔌 Wire</button>
-                <button type="button" class="cad-btn tool-btn" data-tool="term" title="Place Termination (T)">⏚ Term</button>
+            <div class="cad-tool-strip" role="group" aria-label="Editor tools">
+                <button type="button" class="cad-tool-btn tool-btn active" data-tool="select" title="Select &amp; Move (V)">↖ Select</button>
+                <button type="button" class="cad-tool-btn tool-btn" data-tool="pan" title="Pan Canvas (H or Space+Drag)">✋ Pan</button>
+                <button type="button" class="cad-tool-btn tool-btn" data-tool="wire" title="Wire Pin-to-Pin (W)">🔌 Wire</button>
+                <button type="button" class="cad-tool-btn tool-btn" data-tool="term" title="Place Termination (T)">⏚ Term</button>
             </div>
 
-            <div class="cad-toolbar-group" role="group" aria-label="View options">
-                <button type="button" id="toggleWireLabelsBtn" class="cad-btn active" title="Toggle all wire labels on this page">🏷 Wire Labels</button>
-                <button type="button" id="togglePinLabelsBtn" class="cad-btn active" title="Toggle inline pin labels">📍 Pin Labels</button>
-                <button type="button" id="toggleDimWiresBtn" class="cad-btn active" title="Dim unselected wires when a wire, group, or connector is selected">🔦 Focus</button>
-                <button type="button" id="toggleGridSnapBtn" class="cad-btn active" title="Toggle 10px grid snapping">⊞ Snap</button>
-                <button type="button" id="deconflictNowBtn" class="cad-btn" title="Auto-deconflict all overlapping wires on this sheet">✨ Deconflict</button>
-                <button type="button" id="toggleComponentsTabBtn" class="cad-btn" title="Open Components &amp; Pins list/table">📋 Components</button>
+            <div id="workspaceViewSwitch" class="cad-view-switch cad-topbar-view-switch" role="group" aria-label="Workspace view">
+                <button type="button" id="viewModeSchematicBtn" class="cad-view-switch-btn active" title="Show schematic canvas for the selected sheet">🗺 Schematic</button>
+                <button type="button" id="viewModeComponentsBtn" class="cad-view-switch-btn" title="Show searchable &amp; editable Components &amp; Pins directory">📋 Components</button>
+            </div>
+
+            <div id="viewOptionsMenuWrap" class="cad-menu-wrap">
+                <button type="button" id="viewOptionsMenuBtn" class="cad-btn" aria-haspopup="menu" aria-expanded="false" title="Display &amp; routing options">👁 View <span class="cad-caret">▾</span></button>
+                <div id="viewOptionsMenu" class="cad-dropdown-menu cad-dropdown-left" role="menu" hidden>
+                    <button type="button" id="toggleWireLabelsBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Toggle all wire labels on this page">
+                        <span class="cad-menu-check">✓</span><span>🏷 Wire Labels</span>
+                    </button>
+                    <button type="button" id="togglePinLabelsBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Toggle inline pin labels">
+                        <span class="cad-menu-check">✓</span><span>📍 Pin Labels</span>
+                    </button>
+                    <button type="button" id="toggleDimWiresBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Dim unselected wires when a wire, group, or connector is selected">
+                        <span class="cad-menu-check">✓</span><span>🔦 Focus Selected</span>
+                    </button>
+                    <button type="button" id="toggleGridSnapBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Toggle 10px grid snapping">
+                        <span class="cad-menu-check">✓</span><span>⊞ Grid Snap (10px)</span>
+                    </button>
+                    <div class="cad-ctx-divider"></div>
+                    <button type="button" id="deconflictNowBtn" class="cad-ctx-item" role="menuitem" title="Auto-deconflict all overlapping wires on this sheet">✨ Auto-Deconflict Wires</button>
+                </div>
             </div>
 
             <div class="cad-search-wrap">
@@ -193,22 +208,28 @@
             </aside>
         </div>
 
-        <!-- BOTTOM PAGE TABS & VIEW SWITCHER -->
+        <!-- BOTTOM SHEET BAR & VERSION -->
         <footer class="cad-footer">
-            <div class="cad-footer-sheets">
-                <div id="pageTabsList" class="cad-page-tabs" aria-label="Schematic sheets"></div>
-                <div class="cad-footer-actions">
-                    <button type="button" id="addPageBtn" class="cad-btn cad-btn-sm">+ New Sheet</button>
-                    <button type="button" id="dupPageBtn" class="cad-btn cad-btn-sm">Duplicate Sheet</button>
-                    <button type="button" id="delPageBtn" class="cad-btn cad-btn-sm">Delete Sheet</button>
+            <div class="cad-footer-controls">
+                <div id="sheetsListMenuWrap" class="cad-menu-wrap">
+                    <button type="button" id="sheetsListMenuBtn" class="cad-btn cad-btn-sm cad-footer-icon-btn" aria-haspopup="menu" aria-expanded="false" title="Browse all sheets">☰</button>
+                    <div id="sheetsListMenu" class="cad-dropdown-menu cad-dropdown-up cad-dropdown-left cad-sheets-menu-list" role="menu" hidden></div>
+                </div>
+                <button type="button" id="addPageBtn" class="cad-btn cad-btn-sm cad-footer-icon-btn" title="New sheet">+</button>
+                <div id="sheetActionsMenuWrap" class="cad-menu-wrap">
+                    <button type="button" id="sheetActionsMenuBtn" class="cad-btn cad-btn-sm cad-footer-icon-btn" aria-haspopup="menu" aria-expanded="false" title="Sheet actions">⋯</button>
+                    <div id="sheetActionsMenu" class="cad-dropdown-menu cad-dropdown-up cad-dropdown-left" role="menu" hidden>
+                        <button type="button" id="renamePageBtn" class="cad-ctx-item" role="menuitem">✎ Rename Sheet</button>
+                        <button type="button" id="dupPageBtn" class="cad-ctx-item" role="menuitem">⧉ Duplicate Sheet</button>
+                        <div class="cad-ctx-divider"></div>
+                        <button type="button" id="delPageBtn" class="cad-ctx-item danger" role="menuitem">🗑 Delete Sheet</button>
+                    </div>
                 </div>
             </div>
+            <div id="pageTabsList" class="cad-page-tabs" aria-label="Schematic sheets"></div>
             <div class="cad-footer-right">
-                <div id="workspaceViewSwitch" class="cad-view-switch" role="group" aria-label="Workspace view">
-                    <button type="button" id="viewModeSchematicBtn" class="cad-view-switch-btn active" title="Show schematic canvas for the selected sheet">🗺 Schematic</button>
-                    <button type="button" id="viewModeComponentsBtn" class="cad-view-switch-btn" title="Show searchable &amp; editable Components &amp; Pins directory">📋 Components &amp; Pins</button>
-                </div>
                 <div id="footerStats" class="cad-footer-stats"></div>
+                <span class="cad-version-badge cad-footer-version" title="Simple Wiring version {{ app_version }}">v{{ app_version }}</span>
             </div>
         </footer>
     </div>
@@ -642,6 +663,6 @@ TX1	22	White/Blue"></textarea>
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=58"></script>
+    <script src="/static/editor.js?v=62"></script>
 </body>
 </html>

@@ -162,7 +162,13 @@
         }
         const svg = document.getElementById("schematicSvg");
         if (svg) {
-            svg.classList.toggle("zoom-far", state.view.zoom < 0.30);
+            const wasZoomFar = svg.classList.contains("zoom-far");
+            const isZoomFar = state.view.zoom < 0.30;
+            svg.classList.toggle("zoom-far", isZoomFar);
+            if (wasZoomFar && !isZoomFar && !state.drag) {
+                const page = activePage();
+                if (page) renderWiresLayer(page);
+            }
         }
         const pctBtn = document.getElementById("zoomPctBtn");
         if (pctBtn) pctBtn.textContent = `${Math.round(state.view.zoom * 100)}%`;
@@ -233,17 +239,21 @@
             if (!state.auth.authenticated) {
                 if (isDirty) {
                     pill.className = "cad-pill cad-pill-warn";
-                    pill.textContent = "Unsaved (Sign in to save)";
+                    pill.textContent = "Unsaved";
+                    pill.title = "Unsaved changes — sign in to save";
                 } else {
                     pill.className = "cad-pill cad-pill-ok";
                     pill.textContent = "Demo Mode";
+                    pill.title = "Demo Mode — sign in to save your schematics";
                 }
             } else if (isDirty) {
                 pill.className = "cad-pill cad-pill-warn";
-                pill.textContent = "Unsaved changes";
+                pill.textContent = "Unsaved";
+                pill.title = "Unsaved changes — press Cmd/Ctrl+S to save";
             } else {
                 pill.className = "cad-pill cad-pill-ok";
                 pill.textContent = "Saved";
+                pill.title = "All changes saved";
             }
         }
         syncSignedOutAuthBtn();
@@ -2783,6 +2793,20 @@
         return `translate(${placement.x.toFixed(1)}, ${placement.y.toFixed(1)})`;
     }
 
+    let postLayoutRefreshToken = 0;
+    function schedulePostLayoutSvgRefresh(refit = false) {
+        const token = ++postLayoutRefreshToken;
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                if (token !== postLayoutRefreshToken) return;
+                const page = activePage();
+                if (!page || state.drag || state.componentsView.open) return;
+                if (refit) fitViewToContent();
+                renderAll({ skipInspector: true, skipComponentsView: true });
+            });
+        });
+    }
+
     // =========================================================================
     // RENDERING
     // =========================================================================
@@ -3049,7 +3073,7 @@
                         }
                     }
                     const pinNumText = String(item.pin.number ?? "");
-                    const pinFontSize = pinNumText.length >= 4 ? "5.2px" : pinNumText.length === 3 ? "6.2px" : null;
+                    const pinFontSize = pinNumText.length >= 3 ? "6px" : null;
                     pinGroup.appendChild(svgEl("text", {
                         class: "cad-pin-num",
                         x: item.x, y: item.y + (pinNumText.length >= 4 ? 1.9 : 2.6), "text-anchor": "middle",
@@ -3321,11 +3345,11 @@
         g.appendChild(hit);
 
         const availPx = Math.max(46, Math.min(156, (geom.totalLen || 120) * 0.72));
-        const maxChars = Math.max(10, Math.floor((availPx - 12) / 5.2));
+        const maxChars = Math.max(10, Math.floor((availPx - 12) / 5.5));
         const fullText = computeAutoWireLabel(page, wire);
         let displayText = computeCompactWireLabel(page, wire, maxChars);
         const detailText = computeWireHoverDetail(page, wire);
-        const desiredW = Math.max(40, displayText.length * 5.2 + 12);
+        const desiredW = Math.max(40, displayText.length * 5.5 + 12);
         let lw = desiredW;
         const lh = 14;
         const placement = computeWireLabelPlacement(geom, desiredW, lh, placedRects, boxRects);
@@ -3335,9 +3359,9 @@
         let labelText = null;
         if (isWireLabelVisible(page, wire) && !placement.hidden) {
             if (placement.width < desiredW) {
-                const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.2));
+                const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.5));
                 displayText = computeCompactWireLabel(page, wire, fitChars);
-                lw = Math.min(placement.width, Math.max(24, displayText.length * 5.2 + 10));
+                lw = Math.min(placement.width, Math.max(24, displayText.length * 5.5 + 10));
             }
             if (placedRects && placement.rect) {
                 placedRects.push({
@@ -3366,6 +3390,8 @@
                 x: placement.x.toFixed(1),
                 y: (placement.y + 3).toFixed(1),
                 "text-anchor": "middle",
+                "font-size": "9",
+                "font-family": '"Helvetica Neue", Helvetica, Arial, sans-serif',
                 fill: labelFill,
             }, [document.createTextNode(displayText)]);
             labelNode.appendChild(labelRect);
@@ -3955,15 +3981,16 @@
         const placement = computeWireLabelPlacement(geom, desiredW, ph, null, boxRects);
         dom.labelPos = { x: placement.x, y: placement.y };
         if (dom.labelGroup) {
-            dom.labelGroup.style.display = placement.hidden ? "none" : "";
+            dom.labelGroup.style.visibility = placement.hidden ? "hidden" : "";
+            dom.labelGroup.style.pointerEvents = placement.hidden ? "none" : "";
         }
         if (!placement.hidden && dom.labelRect && dom.labelText) {
             let lw = desiredW;
-            let txt = computeCompactWireLabel(page, wire, Math.max(10, Math.floor((desiredW - 12) / 5.2)));
+            let txt = computeCompactWireLabel(page, wire, Math.max(10, Math.floor((desiredW - 12) / 5.5)));
             if (placement.width < desiredW) {
-                const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.2));
+                const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.5));
                 txt = computeCompactWireLabel(page, wire, fitChars);
-                lw = Math.min(placement.width, Math.max(24, txt.length * 5.2 + 10));
+                lw = Math.min(placement.width, Math.max(24, txt.length * 5.5 + 10));
             }
             dom.labelText.textContent = txt;
             dom.labelRect.setAttribute("width", lw);
@@ -5487,6 +5514,42 @@
         return reorderProjectPages(idx, idx + delta);
     }
 
+    function switchToSheet(pageId) {
+        if (!pageId || !state.project) return;
+        const page = (state.project.pages || []).find((p) => p.id === pageId);
+        if (!page) return;
+        state.activePageId = page.id;
+        state.selection = null;
+        state.selectedConnector = null;
+        state.pendingAutoConnect = null;
+        state.multiSelectedIds.clear();
+        state.componentsView.focusedBoxId = null;
+        state.componentsView.focusedConnId = null;
+        if (state.componentsView.open) {
+            state.componentsView.scope = "sheet";
+            closeCompWirePicker();
+        }
+        if (!state.componentsView.open) {
+            recomputePagePinIndex(page);
+            fitViewToContent();
+        }
+        renderAll();
+        if (!state.componentsView.open) {
+            schedulePostLayoutSvgRefresh(false);
+        }
+    }
+
+    function promptRenameSheet(page) {
+        if (!page || !canEdit()) return;
+        const nextName = prompt("Rename schematic sheet:", page.name);
+        if (nextName && nextName.trim()) {
+            pushUndo();
+            page.name = nextName.trim();
+            renderPageTabs();
+            if (state.componentsView.open) renderComponentsView();
+        }
+    }
+
     function renderPageTabs() {
         const host = document.getElementById("pageTabsList");
         if (!host || !state.project) return;
@@ -5513,33 +5576,8 @@
                     title: canDrag
                         ? "Click to switch sheet · Double-click to rename · Drag to reorder"
                         : "Click to switch sheet · Double-click to rename",
-                    onClick: () => {
-                        state.activePageId = p.id;
-                        state.selection = null;
-                        state.selectedConnector = null;
-                        state.pendingAutoConnect = null;
-                        state.multiSelectedIds.clear();
-                        state.componentsView.focusedBoxId = null;
-                        state.componentsView.focusedConnId = null;
-                        if (state.componentsView.open) {
-                            state.componentsView.scope = "sheet";
-                            closeCompWirePicker();
-                        }
-                        renderAll();
-                        if (!state.componentsView.open) {
-                            fitViewToContent();
-                        }
-                    },
-                    onDblclick: () => {
-                        if (!canEdit()) return;
-                        const nextName = prompt("Rename schematic sheet:", p.name);
-                        if (nextName && nextName.trim()) {
-                            pushUndo();
-                            p.name = nextName.trim();
-                            renderPageTabs();
-                            if (state.componentsView.open) renderComponentsView();
-                        }
-                    },
+                    onClick: () => switchToSheet(p.id),
+                    onDblclick: () => promptRenameSheet(p),
                     onDragstart: canDrag
                         ? (e) => {
                               state.draggingPageId = p.id;
@@ -5594,6 +5632,18 @@
                 });
             })
         );
+        const activeTab = host.querySelector(`[data-page-id="${state.activePageId}"]`);
+        if (activeTab && host.scrollWidth > host.clientWidth) {
+            const tabLeft = activeTab.offsetLeft;
+            const tabRight = tabLeft + activeTab.offsetWidth;
+            const viewLeft = host.scrollLeft;
+            const viewRight = viewLeft + host.clientWidth;
+            if (tabLeft < viewLeft + 8) {
+                host.scrollTo({ left: Math.max(0, tabLeft - 12), behavior: "smooth" });
+            } else if (tabRight > viewRight - 8) {
+                host.scrollTo({ left: tabRight - host.clientWidth + 12, behavior: "smooth" });
+            }
+        }
     }
 
     function renderFooterStats(page) {
@@ -5626,17 +5676,22 @@
         const pl = document.getElementById("togglePinLabelsBtn");
         const dw = document.getElementById("toggleDimWiresBtn");
         const gs = document.getElementById("toggleGridSnapBtn");
-        const cv = document.getElementById("toggleComponentsTabBtn");
         const vmSchem = document.getElementById("viewModeSchematicBtn");
         const vmComp = document.getElementById("viewModeComponentsBtn");
+        const delBtn = document.getElementById("delPageBtn");
         const isCompOpen = Boolean(state.componentsView.open);
-        if (wl) wl.classList.toggle("active", Boolean(page.showAllWireLabels));
-        if (pl) pl.classList.toggle("active", Boolean(page.showAllPinLabels));
-        if (dw) dw.classList.toggle("active", Boolean(state.dimUnselectedWires));
-        if (gs) gs.classList.toggle("active", state.gridSnap);
-        if (cv) cv.classList.toggle("active", isCompOpen);
+        const syncCheckBtn = (btn, active) => {
+            if (!btn) return;
+            btn.classList.toggle("active", Boolean(active));
+            btn.setAttribute("aria-checked", active ? "true" : "false");
+        };
+        syncCheckBtn(wl, Boolean(page.showAllWireLabels));
+        syncCheckBtn(pl, Boolean(page.showAllPinLabels));
+        syncCheckBtn(dw, Boolean(state.dimUnselectedWires));
+        syncCheckBtn(gs, state.gridSnap);
         if (vmSchem) vmSchem.classList.toggle("active", !isCompOpen);
         if (vmComp) vmComp.classList.toggle("active", isCompOpen);
+        if (delBtn) delBtn.disabled = (state.project?.pages?.length || 0) <= 1 || !canEdit();
     }
 
     // =========================================================================
@@ -9492,6 +9547,17 @@
             if (menu && !menu.hidden && wrap && !wrap.contains(e.target)) {
                 closeUserAccountMenu();
             }
+            [
+                ["viewOptionsMenu", "viewOptionsMenuWrap", "viewOptionsMenuBtn"],
+                ["sheetsListMenu", "sheetsListMenuWrap", "sheetsListMenuBtn"],
+                ["sheetActionsMenu", "sheetActionsMenuWrap", "sheetActionsMenuBtn"],
+            ].forEach(([mId, wId, bId]) => {
+                const m = document.getElementById(mId);
+                const w = document.getElementById(wId);
+                if (m && !m.hidden && w && !w.contains(e.target)) {
+                    closeDropdownMenu(mId, bId);
+                }
+            });
         });
 
         document.addEventListener("keydown", (e) => {
@@ -9499,6 +9565,14 @@
                 const userMenu = document.getElementById("userAccountMenu");
                 if (userMenu && !userMenu.hidden) {
                     closeUserAccountMenu();
+                    return;
+                }
+                const anyOpen = ["viewOptionsMenu", "sheetsListMenu", "sheetActionsMenu"].some((id) => {
+                    const el = document.getElementById(id);
+                    return el && !el.hidden;
+                });
+                if (anyOpen) {
+                    closeTopbarAndFooterMenus();
                     return;
                 }
                 const pinPop = document.getElementById("pinColorPopover");
@@ -10873,6 +10947,7 @@
         if (state.activePageId) recomputePagePinIndex(activePage());
         fitViewToContent();
         renderAll();
+        schedulePostLayoutSvgRefresh(true);
     }
 
     async function saveProjectToServer() {
@@ -10929,6 +11004,77 @@
         }
     }
 
+    function closeDropdownMenu(menuId, btnId) {
+        const menu = document.getElementById(menuId);
+        const btn = document.getElementById(btnId);
+        if (menu) menu.hidden = true;
+        if (btn) btn.setAttribute("aria-expanded", "false");
+    }
+
+    function closeTopbarAndFooterMenus() {
+        closeDropdownMenu("viewOptionsMenu", "viewOptionsMenuBtn");
+        closeDropdownMenu("sheetsListMenu", "sheetsListMenuBtn");
+        closeDropdownMenu("sheetActionsMenu", "sheetActionsMenuBtn");
+    }
+
+    function toggleDropdownMenu(menuId, btnId) {
+        const menu = document.getElementById(menuId);
+        const btn = document.getElementById(btnId);
+        if (!menu) return false;
+        const willOpen = Boolean(menu.hidden);
+        closeTopbarAndFooterMenus();
+        closeUserAccountMenu();
+        menu.hidden = !willOpen;
+        if (btn) btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        return willOpen;
+    }
+
+    function toggleViewOptionsMenu() {
+        toggleDropdownMenu("viewOptionsMenu", "viewOptionsMenuBtn");
+    }
+
+    function toggleSheetActionsMenu() {
+        toggleDropdownMenu("sheetActionsMenu", "sheetActionsMenuBtn");
+    }
+
+    function toggleSheetsListMenu() {
+        const willOpen = toggleDropdownMenu("sheetsListMenu", "sheetsListMenuBtn");
+        if (!willOpen) return;
+        const menu = document.getElementById("sheetsListMenu");
+        if (!menu || !state.project) return;
+        const pages = state.project.pages || [];
+        menu.replaceChildren(
+            domEl("div", { className: "cad-ctx-header", textContent: `All Sheets (${pages.length})` }),
+            ...pages.map((p) => {
+                const isAct = p.id === state.activePageId;
+                return domEl(
+                    "button",
+                    {
+                        type: "button",
+                        className: `cad-ctx-item cad-menu-check-item cad-sheet-menu-item${isAct ? " active" : ""}`,
+                        role: "menuitemcheckbox",
+                        "aria-checked": isAct ? "true" : "false",
+                        onClick: () => {
+                            closeTopbarAndFooterMenus();
+                            switchToSheet(p.id);
+                        },
+                    },
+                    [
+                        domEl("span", { className: "cad-sheet-menu-left" }, [
+                            domEl("span", { className: "cad-menu-check", textContent: "✓" }),
+                            domEl("span", { textContent: p.mode === "system" ? "🧩" : "🔌" }),
+                            domEl("span", { className: "cad-sheet-menu-name", textContent: p.name }),
+                        ]),
+                        domEl("span", {
+                            className: "cad-sheet-menu-meta",
+                            textContent: `${(p.boxes || []).length}b · ${(p.wires || []).length}w`,
+                        }),
+                    ]
+                );
+            })
+        );
+    }
+
     function closeUserAccountMenu() {
         const menu = document.getElementById("userAccountMenu");
         const btn = document.getElementById("authBtn");
@@ -10942,6 +11088,7 @@
         const btn = document.getElementById("authBtn");
         if (!menu) return;
         const willOpen = Boolean(menu.hidden);
+        if (willOpen) closeTopbarAndFooterMenus();
         menu.hidden = !willOpen;
         if (btn) btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
     }
@@ -11060,6 +11207,7 @@
         if (state.activePageId) recomputePagePinIndex(activePage());
         fitViewToContent();
         renderAll();
+        schedulePostLayoutSvgRefresh(true);
         closeProjectsModal();
     }
 
@@ -11381,6 +11529,7 @@
         if (initialPage) recomputePagePinIndex(initialPage);
         fitViewToContent();
         renderAll();
+        schedulePostLayoutSvgRefresh(true);
 
         document.querySelectorAll(".tool-btn").forEach((b) => {
             b.addEventListener("click", () => setTool(b.dataset.tool));
@@ -11407,16 +11556,17 @@
             const p = activePage();
             if (p) updateToolbarButtons(p);
         });
+        document.getElementById("viewOptionsMenuBtn")?.addEventListener("click", toggleViewOptionsMenu);
         document.getElementById("deconflictNowBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
             deconflictAllWiresOnPage(activePage());
         });
-        document.getElementById("toggleComponentsTabBtn")?.addEventListener("click", () => {
-            toggleComponentsView();
-        });
         document.getElementById("viewModeSchematicBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
             toggleComponentsView(false);
         });
         document.getElementById("viewModeComponentsBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
             toggleComponentsView(true);
         });
 
@@ -11466,8 +11616,9 @@
                 state.selection = null;
                 state.multiSelectedIds.clear();
                 syncActiveProjectLabel();
-                renderAll();
+                if (state.activePageId) recomputePagePinIndex(activePage());
                 fitViewToContent();
+                renderAll();
             } catch (err) {
                 alert(`Import failed: ${err.message}`);
             }
@@ -11497,7 +11648,26 @@
             state.wireStyle.awg = e.target.value;
         });
 
-        document.getElementById("addPageBtn")?.addEventListener("click", openNewSheetModal);
+        document.getElementById("sheetsListMenuBtn")?.addEventListener("click", toggleSheetsListMenu);
+        document.getElementById("sheetActionsMenuBtn")?.addEventListener("click", toggleSheetActionsMenu);
+        document.getElementById("renamePageBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
+            promptRenameSheet(activePage());
+        });
+        document.getElementById("pageTabsList")?.addEventListener("wheel", (e) => {
+            const host = e.currentTarget;
+            if (host.scrollWidth <= host.clientWidth) return;
+            const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+            if (delta !== 0) {
+                e.preventDefault();
+                host.scrollLeft += delta;
+            }
+        }, { passive: false });
+
+        document.getElementById("addPageBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
+            openNewSheetModal();
+        });
         document.getElementById("closeNewSheetModalBtn")?.addEventListener("click", closeNewSheetModal);
         document.getElementById("cancelNewSheetBtn")?.addEventListener("click", closeNewSheetModal);
         document.getElementById("newSheetModal")?.addEventListener("click", (e) => {
@@ -11540,11 +11710,12 @@
             state.selection = null;
             state.multiSelectedIds.clear();
             closeNewSheetModal();
-            renderAll();
             fitViewToContent();
+            renderAll();
         });
 
         document.getElementById("dupPageBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
             if (!canEdit()) return openAuthModal();
             const cur = activePage();
             if (!cur) return;
@@ -11558,6 +11729,7 @@
         });
 
         document.getElementById("delPageBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
             if (!canEdit()) return openAuthModal();
             if (state.project.pages.length <= 1) return alert("Cannot delete the last remaining sheet.");
             const cur = activePage();
@@ -11567,8 +11739,9 @@
             state.activePageId = state.project.pages[0].id;
             state.selection = null;
             state.multiSelectedIds.clear();
-            renderAll();
+            if (state.activePageId) recomputePagePinIndex(activePage());
             fitViewToContent();
+            renderAll();
         });
 
         document.getElementById("projectsBtn")?.addEventListener("click", openProjectsModal);

@@ -24,6 +24,7 @@
     --label-stroke: #cbd5e1;
     --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --svg-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
 
 body.dark-mode {
@@ -138,6 +139,15 @@ html, body {
     white-space: nowrap;
 }
 
+#saveStatusPill {
+    width: 84px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    text-align: center;
+}
+
 .cad-pill-ok {
     background: rgba(16, 185, 129, 0.14);
     color: #059669;
@@ -217,8 +227,57 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
 }
 
 .cad-search-wrap {
-    flex: 1 1 170px;
-    max-width: 260px;
+    flex: 1 1 140px;
+    max-width: 205px;
+}
+
+.cad-tool-strip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    gap: 0.12rem;
+}
+
+.cad-tool-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.22rem 0.52rem;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.cad-tool-btn:hover {
+    color: var(--text);
+    background: var(--surface-hover);
+}
+
+.cad-tool-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+}
+
+.cad-topbar-view-switch {
+    padding: 0.14rem;
+    border-radius: 8px;
+}
+
+.cad-topbar-view-switch .cad-view-switch-btn {
+    font-size: 0.75rem;
+    padding: 0.22rem 0.56rem;
+    border-radius: 6px;
 }
 
 .cad-search-input,
@@ -459,6 +518,10 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
     touch-action: none;
 }
 
+.cad-svg text {
+    font-family: var(--svg-font);
+}
+
 .cad-grid-dot { fill: var(--grid-dot); }
 .cad-grid-line { stroke: var(--grid-line); }
 
@@ -491,7 +554,7 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
 
 .cad-box-subtitle {
     fill: rgba(255, 255, 255, 0.78);
-    font-size: 9.5px;
+    font-size: 9px;
     paint-order: stroke;
     stroke-width: 3.5px;
     stroke-linejoin: round;
@@ -525,7 +588,7 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
 
 .cad-conn-label {
     fill: var(--text);
-    font-size: 9.5px;
+    font-size: 10px;
     font-weight: 700;
     paint-order: stroke;
     stroke: var(--box-fill);
@@ -572,7 +635,7 @@ body.dark-mode .cad-pin-circle.has-wire {
 .cad-pin-num {
     fill: var(--text);
     font-family: var(--mono);
-    font-size: 7.5px;
+    font-size: 8px;
     font-weight: 700;
     pointer-events: none;
 }
@@ -627,7 +690,6 @@ body.dark-mode .cad-pin-circle.has-wire {
 }
 
 .cad-wire-group,
-.cad-wire-label-group,
 .cad-wire-group-item {
     transition: opacity 0.14s ease;
 }
@@ -644,7 +706,8 @@ body.dark-mode .cad-pin-circle.has-wire {
 }
 
 .cad-svg.zoom-far #wireLabelsLayer .cad-wire-label-group:not(.selected):not(.highlighted) {
-    display: none;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .cad-wire-label-bg {
@@ -660,7 +723,8 @@ body.dark-mode .cad-wire-label-bg {
 
 .cad-wire-label-txt {
     fill: var(--text);
-    font-size: 8.5px;
+    font-family: var(--svg-font);
+    font-size: 9px;
     font-weight: 600;
     pointer-events: none;
 }
@@ -683,7 +747,7 @@ body.dark-mode .cad-wire-label-bg {
 
 .cad-wire-label-expanded-sub {
     fill: var(--muted);
-    font-size: 8.5px;
+    font-size: 9px;
     font-weight: 500;
 }
 
@@ -957,13 +1021,15 @@ a.cad-ctx-item {
     text-decoration: none;
 }
 
-.cad-user-menu-wrap {
+.cad-user-menu-wrap,
+.cad-menu-wrap {
     position: relative;
     display: inline-flex;
     align-items: center;
 }
 
-.cad-user-menu {
+.cad-user-menu,
+.cad-dropdown-menu {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
@@ -977,6 +1043,69 @@ a.cad-ctx-item {
     display: flex;
     flex-direction: column;
     gap: 0.2rem;
+}
+
+.cad-dropdown-menu.cad-dropdown-left {
+    right: auto;
+    left: 0;
+}
+
+.cad-dropdown-menu.cad-dropdown-up {
+    top: auto;
+    bottom: calc(100% + 6px);
+}
+
+.cad-menu-check-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.cad-menu-check {
+    width: 14px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--accent);
+    opacity: 0;
+    flex-shrink: 0;
+}
+
+.cad-menu-check-item.active .cad-menu-check {
+    opacity: 1;
+}
+
+.cad-sheets-menu-list {
+    min-width: 245px;
+    max-width: 340px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.cad-sheet-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.cad-sheet-menu-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+}
+
+.cad-sheet-menu-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-sheet-menu-meta {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    flex-shrink: 0;
 }
 
 /* Right Inspector */
@@ -1130,43 +1259,67 @@ a.cad-ctx-item {
     cursor: default;
 }
 
-/* Footer Page Tabs & Workspace View Switch */
+/* Footer Sheet Bar & Version */
 .cad-footer {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem;
-    padding: 0.35rem 0.75rem;
+    gap: 0.5rem;
+    padding: 0.28rem 0.65rem;
+    min-height: 38px;
     background: var(--surface);
     border-top: 1px solid var(--border);
 }
 
-.cad-footer-sheets,
+.cad-footer-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.cad-footer-icon-btn {
+    min-width: 26px;
+    height: 26px;
+    padding: 0 0.4rem;
+    justify-content: center;
+    font-weight: 700;
+}
+
 .cad-footer-right {
     display: inline-flex;
     align-items: center;
-    gap: 0.65rem;
-    flex-wrap: wrap;
+    gap: 0.5rem;
+    flex-shrink: 0;
 }
 
-.cad-page-tabs,
-.cad-footer-actions {
-    display: inline-flex;
+.cad-page-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
     align-items: center;
-    gap: 0.35rem;
-    flex-wrap: wrap;
+    gap: 0.3rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.cad-page-tabs::-webkit-scrollbar {
+    display: none;
 }
 
 .cad-page-tab {
     appearance: none;
+    flex: 0 0 auto;
+    white-space: nowrap;
     border: 1px solid var(--border);
     background: var(--surface-alt);
     color: var(--text);
     font-family: var(--font);
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 600;
-    padding: 0.26rem 0.68rem;
+    padding: 0.22rem 0.6rem;
     border-radius: 7px;
     cursor: pointer;
 }
@@ -1238,8 +1391,14 @@ a.cad-ctx-item {
 
 .cad-footer-stats {
     font-family: var(--mono);
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     color: var(--muted);
+    white-space: nowrap;
+}
+
+.cad-footer-version {
+    font-size: 0.67rem;
+    padding: 0.1rem 0.42rem;
 }
 
 /* Modal */
@@ -1878,7 +2037,7 @@ body.dark-mode .cad-wire-group-gnd {
 }
 
 .cad-wire-group-badge-txt {
-    font-size: 8.5px;
+    font-size: 9px;
     font-weight: 700;
     fill: #334155;
     pointer-events: none;
