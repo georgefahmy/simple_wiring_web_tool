@@ -1339,12 +1339,80 @@
         return startEdge;
     }
 
+    function polylineLength(pts) {
+        if (!pts || pts.length < 2) return 0;
+        let len = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+            len += Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y);
+        }
+        return len;
+    }
+
+    function hasPolylineSelfIntersection(pts) {
+        if (!pts || pts.length < 3) return false;
+        const segs = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+            const dx = pts[i + 1].x - pts[i].x;
+            const dy = pts[i + 1].y - pts[i].y;
+            if (Math.hypot(dx, dy) <= 0.5) continue;
+            segs.push({ x0: pts[i].x, y0: pts[i].y, x1: pts[i + 1].x, y1: pts[i + 1].y, dx, dy });
+        }
+        if (segs.length < 2) return false;
+        const eps = 0.5;
+        for (let i = 0; i < segs.length; i++) {
+            const s1 = segs[i];
+            if (i + 1 < segs.length) {
+                const s2 = segs[i + 1];
+                if (s1.dx * s2.dx < -0.5 || s1.dy * s2.dy < -0.5) return true;
+            }
+            const h1 = Math.abs(s1.dy) <= 1;
+            const v1 = Math.abs(s1.dx) <= 1;
+            const minX1 = Math.min(s1.x0, s1.x1);
+            const maxX1 = Math.max(s1.x0, s1.x1);
+            const minY1 = Math.min(s1.y0, s1.y1);
+            const maxY1 = Math.max(s1.y0, s1.y1);
+            for (let j = i + 2; j < segs.length; j++) {
+                const s2 = segs[j];
+                const h2 = Math.abs(s2.dy) <= 1;
+                const v2 = Math.abs(s2.dx) <= 1;
+                const minX2 = Math.min(s2.x0, s2.x1);
+                const maxX2 = Math.max(s2.x0, s2.x1);
+                const minY2 = Math.min(s2.y0, s2.y1);
+                const maxY2 = Math.max(s2.y0, s2.y1);
+                if (maxX1 < minX2 - eps || maxX2 < minX1 - eps || maxY1 < minY2 - eps || maxY2 < minY1 - eps) {
+                    continue;
+                }
+                if (h1 && v2) {
+                    const y = (s1.y0 + s1.y1) / 2;
+                    const x = (s2.x0 + s2.x1) / 2;
+                    if (x >= minX1 - eps && x <= maxX1 + eps && y >= minY2 - eps && y <= maxY2 + eps) return true;
+                } else if (v1 && h2) {
+                    const x = (s1.x0 + s1.x1) / 2;
+                    const y = (s2.y0 + s2.y1) / 2;
+                    if (x >= minX2 - eps && x <= maxX2 + eps && y >= minY1 - eps && y <= maxY1 + eps) return true;
+                } else if (h1 && h2) {
+                    const y1 = (s1.y0 + s1.y1) / 2;
+                    const y2 = (s2.y0 + s2.y1) / 2;
+                    if (Math.abs(y1 - y2) <= 2 && Math.min(maxX1, maxX2) - Math.max(minX1, minX2) > eps) return true;
+                } else if (v1 && v2) {
+                    const x1 = (s1.x0 + s1.x1) / 2;
+                    const x2 = (s2.x0 + s2.x1) / 2;
+                    if (Math.abs(x1 - x2) <= 2 && Math.min(maxY1, maxY2) - Math.max(minY1, minY2) > eps) return true;
+                } else {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     function detourPolylineAroundConnectors(pts, a, b, connObstacles, occVert, occHoriz) {
         if (!pts || pts.length < 2) return null;
         let cur = pts.map((p) => ({ x: p.x, y: p.y }));
+        const origLen = polylineLength(cur);
         let modified = false;
 
-        for (let pass = 0; pass < 4; pass++) {
+        for (let pass = 0; pass < 2; pass++) {
             let changed = false;
             for (let i = 0; i < cur.length - 1; i++) {
                 const p0 = cur[i];
@@ -1444,18 +1512,26 @@
                 }
 
                 if (canShift) {
+                    const candPts = cur.map((pt) => ({ x: pt.x, y: pt.y }));
                     if (axis === "H") {
-                        cur[i] = { x: p0.x, y: bestCand };
-                        cur[i + 1] = { x: p1.x, y: bestCand };
+                        candPts[i] = { x: p0.x, y: bestCand };
+                        candPts[i + 1] = { x: p1.x, y: bestCand };
                     } else {
-                        cur[i] = { x: bestCand, y: p0.y };
-                        cur[i + 1] = { x: bestCand, y: p1.y };
+                        candPts[i] = { x: bestCand, y: p0.y };
+                        candPts[i + 1] = { x: bestCand, y: p1.y };
                     }
-                    cur = buildRoundedOrthogonalPath(cur).cleanPts || cur;
-                    modified = true;
-                    changed = true;
-                    break;
+                    const nextCur = buildRoundedOrthogonalPath(candPts).cleanPts || candPts;
+                    if (!hasPolylineSelfIntersection(nextCur)) {
+                        cur = nextCur;
+                        modified = true;
+                        changed = true;
+                        break;
+                    }
+                    canShift = false;
                 }
+
+                // Only splice a clean single jog onto simple routes; never nest jogs into loops
+                if (cur.length > 5) continue;
 
                 // Insert an orthogonal jog around the obstacle(s)
                 const forward = axis === "H" ? p1.x >= p0.x : p1.y >= p0.y;
@@ -1506,8 +1582,13 @@
                         { x: bestCand, y: secondEdge },
                         { x: coord, y: secondEdge },
                     ];
-                cur.splice(i + 1, 0, ...jog);
-                cur = buildRoundedOrthogonalPath(cur).cleanPts || cur;
+                const candSplice = cur.map((pt) => ({ x: pt.x, y: pt.y }));
+                candSplice.splice(i + 1, 0, ...jog);
+                const nextCur = buildRoundedOrthogonalPath(candSplice).cleanPts || candSplice;
+                if (hasPolylineSelfIntersection(nextCur) || (origLen > 0 && polylineLength(nextCur) > origLen * 1.65)) {
+                    continue;
+                }
+                cur = nextCur;
                 modified = true;
                 changed = true;
                 break;
@@ -1578,15 +1659,19 @@
                 if (bestPicked !== null && step >= 4) break;
             }
             if (bestPicked !== null) {
+                const candPts = cur.map((pt) => ({ x: pt.x, y: pt.y }));
                 if (axis === "H") {
-                    cur[i] = { x: p0.x, y: bestPicked };
-                    cur[i + 1] = { x: p1.x, y: bestPicked };
+                    candPts[i] = { x: p0.x, y: bestPicked };
+                    candPts[i + 1] = { x: p1.x, y: bestPicked };
                 } else {
-                    cur[i] = { x: bestPicked, y: p0.y };
-                    cur[i + 1] = { x: bestPicked, y: p1.y };
+                    candPts[i] = { x: bestPicked, y: p0.y };
+                    candPts[i + 1] = { x: bestPicked, y: p1.y };
                 }
-                cur = buildRoundedOrthogonalPath(cur).cleanPts || cur;
-                modified = true;
+                const nextCur = buildRoundedOrthogonalPath(candPts).cleanPts || candPts;
+                if (!hasPolylineSelfIntersection(nextCur)) {
+                    cur = nextCur;
+                    modified = true;
+                }
             }
         }
         return modified ? cur : null;
@@ -1726,10 +1811,11 @@
         const stubA = horizA ? { x: stubAVal, y: anchorA.y } : { x: anchorA.x, y: stubAVal };
         const stubB = horizB ? { x: stubBVal, y: anchorB.y } : { x: anchorB.x, y: stubBVal };
 
-        // Inflate all obstacles other than the two endpoint connectors so the full ribbon clears them.
+        // Inflate obstacles from OTHER boxes so endpoint stubs and adjacent box headers aren't swallowed into loops.
         const inflatedObs = [];
         for (const ob of connObstacles || []) {
             if (ob.key === keyA || ob.key === keyB) continue;
+            if (ob.boxId && (ob.boxId === metaA.box.id || ob.boxId === metaB.box.id)) continue;
             inflatedObs.push({
                 ...ob,
                 x1: ob.x1 - halfW,
@@ -1747,14 +1833,16 @@
         const spineRepB = { ...repB, x: anchorB.x, y: anchorB.y, side: sB };
         const hasBandConflict = buildRibbonBandConflictChecker(inflatedObs, occVert, occHoriz, halfW, new Set());
 
-        const pickClearLane = (axis, preferred, spanMin, spanMax, preferDir = 0) => {
+        const pickClearLane = (axis, preferred, spanMin, spanMax, preferDir = 0, outwardOnly = false) => {
             const base = snap(preferred);
             for (let step = 0; step <= 80; step++) {
                 const cands = step === 0
                     ? [base]
-                    : preferDir > 0
-                        ? [base + step * GRID_SIZE, base - step * GRID_SIZE]
-                        : [base - step * GRID_SIZE, base + step * GRID_SIZE];
+                    : outwardOnly
+                        ? [base + step * (preferDir >= 0 ? 1 : -1) * GRID_SIZE]
+                        : preferDir > 0
+                            ? [base + step * GRID_SIZE, base - step * GRID_SIZE]
+                            : [base - step * GRID_SIZE, base + step * GRID_SIZE];
                 for (const cand of cands) {
                     if (!hasBandConflict(axis, cand, spanMin, spanMax)) return cand;
                 }
@@ -1772,7 +1860,7 @@
                     ? Math.max(stubAVal, stubBVal)
                     : Math.min(stubAVal, stubBVal);
                 const dir = (sA === "bottom" || sA === "right") ? 1 : -1;
-                const lane = pickClearLane(midAxis, extreme, spanMin, spanMax, dir);
+                const lane = pickClearLane(midAxis, extreme, spanMin, spanMax, dir, true);
                 spinePts = horizA
                     ? [anchorA, { x: lane, y: anchorA.y }, { x: lane, y: anchorB.y }, anchorB]
                     : [anchorA, { x: anchorA.x, y: lane }, { x: anchorB.x, y: lane }, anchorB];
@@ -1831,23 +1919,23 @@
             if (isOutwardCoord(sA, anchorB.x, stubA.x) && isOutwardCoord(sB, anchorA.y, stubB.y)) {
                 spinePts = [anchorA, { x: anchorB.x, y: anchorA.y }, anchorB];
             } else {
-                const turnY = pickClearLane("H", stubB.y, Math.min(stubA.x, anchorB.x), Math.max(stubA.x, anchorB.x), sB === "bottom" ? 1 : -1);
-                spinePts = [anchorA, stubA, { x: stubA.x, y: turnY }, { x: anchorB.x, y: turnY }, anchorB];
+                const turnY = pickClearLane("H", stubBVal, Math.min(stubAVal, anchorB.x), Math.max(stubAVal, anchorB.x), sB === "bottom" ? 1 : -1, true);
+                const turnX = pickClearLane("V", stubAVal, Math.min(anchorA.y, turnY), Math.max(anchorA.y, turnY), sA === "right" ? 1 : -1, true);
+                spinePts = [anchorA, { x: turnX, y: anchorA.y }, { x: turnX, y: turnY }, { x: anchorB.x, y: turnY }, anchorB];
             }
         } else {
             if (isOutwardCoord(sA, anchorB.y, stubA.y) && isOutwardCoord(sB, anchorA.x, stubB.x)) {
                 spinePts = [anchorA, { x: anchorA.x, y: anchorB.y }, anchorB];
             } else {
-                const turnX = pickClearLane("V", stubB.x, Math.min(stubA.y, anchorB.y), Math.max(stubA.y, anchorB.y), sB === "right" ? 1 : -1);
-                spinePts = [anchorA, stubA, { x: turnX, y: stubA.y }, { x: turnX, y: anchorB.y }, anchorB];
+                const turnX = pickClearLane("V", stubBVal, Math.min(stubAVal, anchorB.y), Math.max(stubAVal, anchorB.y), sB === "right" ? 1 : -1, true);
+                const turnY = pickClearLane("H", stubAVal, Math.min(anchorA.x, turnX), Math.max(anchorA.x, turnX), sA === "bottom" ? 1 : -1, true);
+                spinePts = [anchorA, { x: anchorA.x, y: turnY }, { x: turnX, y: turnY }, { x: turnX, y: anchorB.y }, anchorB];
             }
         }
 
         let clean = buildRoundedOrthogonalPath(spinePts).cleanPts || spinePts;
-        const detoured = detourPolylineAroundConnectors(clean, spineRepA, spineRepB, inflatedObs, occVert, occHoriz);
-        if (detoured) clean = detoured;
         const nudged = nudgeInteriorSegmentsFromWires(clean, spineRepA, spineRepB, inflatedObs, occVert, occHoriz);
-        if (nudged) clean = nudged;
+        if (nudged && !hasPolylineSelfIntersection(nudged)) clean = nudged;
         return { spinePts: clean, sA, sB, outerA, outerB };
     }
 
@@ -1872,8 +1960,11 @@
             segDirs.push(segTangentAndNormal(cleanSpine[j], cleanSpine[j + 1]));
         }
 
-        const registerPts = (wireId, pts) => {
-            const clean = buildRoundedOrthogonalPath(pts).cleanPts || pts;
+        const registerPts = (wireId, pts, fallbackA, fallbackB) => {
+            let clean = buildRoundedOrthogonalPath(pts).cleanPts || pts;
+            if (hasPolylineSelfIntersection(clean) && fallbackA && fallbackB) {
+                clean = computeRouteFromEndpoints(fallbackA, fallbackB, "orthogonal", [], null).cleanPts || pts;
+            }
             state.wireAutoRoutePts.set(wireId, clean);
             for (const s of extractCleanSegments(clean)) {
                 if (s.axis === "V") occVert.push(s);
@@ -1951,7 +2042,7 @@
                 }
             }
 
-            registerPts(wire.id, pts);
+            registerPts(wire.id, pts, a, b);
         });
     }
 
