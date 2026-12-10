@@ -1074,6 +1074,25 @@
                     });
                 }
             }
+            connObstacles.push({
+                key: `header::${box.id}`,
+                boxId: box.id,
+                connId: null,
+                isHeader: true,
+                side: "top",
+                rawX1: box.x,
+                rawY1: box.y,
+                rawX2: box.x + box.width,
+                rawY2: box.y + HEADER_H,
+                x1: box.x - 4,
+                y1: box.y - 4,
+                x2: box.x + box.width + 4,
+                y2: box.y + HEADER_H + 4,
+                boxX1: box.x - 8,
+                boxY1: box.y - 8,
+                boxX2: box.x + box.width + 8,
+                boxY2: box.y + box.height + 8,
+            });
         }
 
         // Group parallel orthogonal wires into stable, crossing-minimizing, grid-aligned lanes.
@@ -1099,14 +1118,12 @@
                 const sameSide = sA === sB;
                 if (sameSide && sameSideGroups[sA]) {
                     let anchorCoord;
-                    if (sA === "right") {
-                        anchorCoord = Math.max(a.connRect ? a.connRect.x2 : a.x, b.connRect ? b.connRect.x2 : b.x);
-                    } else if (sA === "left") {
-                        anchorCoord = Math.min(a.connRect ? a.connRect.x1 : a.x, b.connRect ? b.connRect.x1 : b.x);
-                    } else if (sA === "bottom") {
-                        anchorCoord = Math.max(a.connRect ? a.connRect.y2 : a.y, b.connRect ? b.connRect.y2 : b.y);
+                    const edgeA = endpointOuterEdge(a, sA);
+                    const edgeB = endpointOuterEdge(b, sA);
+                    if (sA === "right" || sA === "bottom") {
+                        anchorCoord = Math.max(edgeA, edgeB);
                     } else {
-                        anchorCoord = Math.min(a.connRect ? a.connRect.y1 : a.y, b.connRect ? b.connRect.y1 : b.y);
+                        anchorCoord = Math.min(edgeA, edgeB);
                     }
                     const posA = horizA ? a.y : a.x;
                     const posB = horizA ? b.y : b.x;
@@ -1313,9 +1330,15 @@
                 const excludeKeys = new Set();
                 if (i === 0 && a && a.connRect && isSegmentOutwardFromEp(p0, p1, a)) {
                     excludeKeys.add(a.connRect.key);
+                    if (axis === "V" && a.side === "top" && a.box) {
+                        excludeKeys.add(`header::${a.box.id}`);
+                    }
                 }
                 if (i === cur.length - 2 && b && b.connRect && isSegmentOutwardFromEp(p1, p0, b)) {
                     excludeKeys.add(b.connRect.key);
+                    if (axis === "V" && b.side === "top" && b.box) {
+                        excludeKeys.add(`header::${b.box.id}`);
+                    }
                 }
 
                 const hits = findHitConnectorObstacles(axis, coord, minSpan, maxSpan, connObstacles, excludeKeys);
@@ -1371,8 +1394,16 @@
                     const perpAxis = axis === "H" ? "V" : "H";
                     const p0Along = axis === "H" ? p0.x : p0.y;
                     const p1Along = axis === "H" ? p1.x : p1.y;
-                    const exPrev = new Set(i - 1 === 0 && a && a.connRect ? [a.connRect.key] : []);
-                    const exNext = new Set(i + 1 === cur.length - 2 && b && b.connRect ? [b.connRect.key] : []);
+                    const exPrev = new Set(
+                        i - 1 === 0 && a && a.connRect
+                            ? (perpAxis === "V" && a.side === "top" && a.box ? [a.connRect.key, `header::${a.box.id}`] : [a.connRect.key])
+                            : []
+                    );
+                    const exNext = new Set(
+                        i + 1 === cur.length - 2 && b && b.connRect
+                            ? (perpAxis === "V" && b.side === "top" && b.box ? [b.connRect.key, `header::${b.box.id}`] : [b.connRect.key])
+                            : []
+                    );
                     if (
                         segmentHitsConnectorObstacle(perpAxis, p0Along, Math.min(prevCoord, bestCand), Math.max(prevCoord, bestCand), connObstacles, exPrev) ||
                         segmentHitsConnectorObstacle(perpAxis, p1Along, Math.min(nextCoord, bestCand), Math.max(nextCoord, bestCand), connObstacles, exNext)
@@ -1896,14 +1927,37 @@
         return Math.round(val / GRID_SIZE) * GRID_SIZE;
     }
 
+    function endpointOuterEdge(ep, side) {
+        if (!ep) return 0;
+        const useBox = Boolean(ep.box && !isFreeformBox(ep.box));
+        if (side === "right") {
+            const c = ep.connRect ? ep.connRect.x2 : ep.x;
+            return useBox ? Math.max(c, ep.box.x + ep.box.width) : c;
+        }
+        if (side === "left") {
+            const c = ep.connRect ? ep.connRect.x1 : ep.x;
+            return useBox ? Math.min(c, ep.box.x) : c;
+        }
+        if (side === "bottom") {
+            const c = ep.connRect ? ep.connRect.y2 : ep.y;
+            return useBox ? Math.max(c, ep.box.y + ep.box.height) : c;
+        }
+        if (side === "top") {
+            const c = ep.connRect ? ep.connRect.y1 : ep.y;
+            return useBox ? Math.min(c, ep.box.y) : c;
+        }
+        return 0;
+    }
+
     function minStubFor(ep, side, slot) {
         const base = 20 + slot * 10;
         if (!ep || !ep.connRect || !side) return base;
         const pad = 12 + slot * 10;
-        if (side === "right") return Math.max(base, (ep.connRect.x2 - ep.x) + pad);
-        if (side === "left") return Math.max(base, (ep.x - ep.connRect.x1) + pad);
-        if (side === "bottom") return Math.max(base, (ep.connRect.y2 - ep.y) + pad);
-        if (side === "top") return Math.max(base, (ep.y - ep.connRect.y1) + pad);
+        const edge = endpointOuterEdge(ep, side);
+        if (side === "right") return Math.max(base, (edge - ep.x) + pad);
+        if (side === "left") return Math.max(base, (ep.x - edge) + pad);
+        if (side === "bottom") return Math.max(base, (edge - ep.y) + pad);
+        if (side === "top") return Math.max(base, (ep.y - edge) + pad);
         return base;
     }
 
@@ -2013,6 +2067,11 @@
                     turnY = Math.abs(turnY - b.connRect.y1) <= Math.abs(turnY - b.connRect.y2)
                         ? Math.floor((b.connRect.y1 - 12) / GRID_SIZE) * GRID_SIZE
                         : Math.ceil((b.connRect.y2 + 12) / GRID_SIZE) * GRID_SIZE;
+                }
+                if (b.box && !isFreeformBox(b.box) && turnY > b.box.y - 8 && turnY < b.box.y + HEADER_H + 8) {
+                    turnY = Math.abs(turnY - b.box.y) <= Math.abs(turnY - (b.box.y + HEADER_H))
+                        ? Math.floor((b.box.y - 12) / GRID_SIZE) * GRID_SIZE
+                        : Math.ceil((b.box.y + HEADER_H + 12) / GRID_SIZE) * GRID_SIZE;
                 }
                 pts = [a, outSA, { x: outSA.x, y: turnY }, { x: b.x, y: turnY }, b];
             }
@@ -2314,26 +2373,6 @@
                 fill: box.color || "#1e293b",
                 "data-box-header": box.id,
             }));
-            g.appendChild(svgEl("text", {
-                class: "cad-box-title",
-                x: box.x + 10,
-                y: box.y + (box.subtitle ? 14 : 19),
-            }, [document.createTextNode(box.label)]));
-            if (box.subtitle) {
-                g.appendChild(svgEl("text", {
-                    class: "cad-box-subtitle",
-                    x: box.x + 10,
-                    y: box.y + 25,
-                }, [document.createTextNode(box.subtitle)]));
-            }
-            if (connsLocked) {
-                g.appendChild(svgEl("text", {
-                    x: box.x + box.width - 10,
-                    y: box.y + 19,
-                    "text-anchor": "end",
-                    style: "font-size:11px;pointer-events:none;",
-                }, [document.createTextNode("🔒")]));
-            }
 
             const connLayouts = computeBoxConnectorsLayout(box);
             for (const conn of box.connectors || []) {
@@ -2372,28 +2411,6 @@
                         "data-conn-box-id": box.id,
                     }));
                 }
-
-                const freeform = isFreeformBox(box);
-                let lblX, lblY, lblAnchor;
-                if (freeform) {
-                    const lblPos = normalizeConnLabelPos(conn.labelPos);
-                    lblX = layout.cx + layout.cw / 2;
-                    lblY = lblPos === "top" ? layout.cy - 5 : layout.cy + layout.ch + 12;
-                    lblAnchor = "middle";
-                } else {
-                    const isTopOrBot = conn.side === "top" || conn.side === "bottom";
-                    lblX = isTopOrBot
-                        ? layout.cx + layout.cw / 2
-                        : (conn.side === "right" ? layout.cx + layout.cw : layout.cx);
-                    lblY = conn.side === "top" ? layout.cy + layout.ch + 12 : layout.cy - 5;
-                    lblAnchor = isTopOrBot ? "middle" : (conn.side === "right" ? "end" : "start");
-                }
-                g.appendChild(svgEl("text", {
-                    class: "cad-conn-label",
-                    x: lblX, y: lblY, "text-anchor": lblAnchor,
-                    "data-conn-id": conn.id,
-                    "data-conn-box-id": box.id,
-                }, [document.createTextNode(formatConnectorDisplayLabel(conn))]));
             }
 
             if (isSel && canEdit()) {
@@ -2457,10 +2474,54 @@
                 occluders.some((o) => px >= o.x && px <= o.x + o.width && py >= o.y && py <= o.y + o.height);
 
             const g = svgEl("g", { "data-pins-box-id": box.id });
+            const headerColor = box.color || "#1e293b";
+            g.appendChild(svgEl("text", {
+                class: "cad-box-title",
+                x: box.x + 10,
+                y: box.y + (box.subtitle ? 14 : 19),
+                stroke: headerColor,
+            }, [document.createTextNode(box.label)]));
+            if (box.subtitle) {
+                g.appendChild(svgEl("text", {
+                    class: "cad-box-subtitle",
+                    x: box.x + 10,
+                    y: box.y + 25,
+                    stroke: headerColor,
+                }, [document.createTextNode(box.subtitle)]));
+            }
+            if (isFreeformConnectorsLocked(box)) {
+                g.appendChild(svgEl("text", {
+                    x: box.x + box.width - 10,
+                    y: box.y + 19,
+                    "text-anchor": "end",
+                    style: "font-size:11px;pointer-events:none;",
+                }, [document.createTextNode("🔒")]));
+            }
             const connLayouts = computeBoxConnectorsLayout(box);
             for (const conn of box.connectors || []) {
                 const layout = connLayouts.get(conn.id);
                 if (!layout) continue;
+                const freeform = isFreeformBox(box);
+                let lblX, lblY, lblAnchor;
+                if (freeform) {
+                    const lblPos = normalizeConnLabelPos(conn.labelPos);
+                    lblX = layout.cx + layout.cw / 2;
+                    lblY = lblPos === "top" ? layout.cy - 5 : layout.cy + layout.ch + 12;
+                    lblAnchor = "middle";
+                } else {
+                    const isTopOrBot = conn.side === "top" || conn.side === "bottom";
+                    lblX = isTopOrBot
+                        ? layout.cx + layout.cw / 2
+                        : (conn.side === "right" ? layout.cx + layout.cw : layout.cx);
+                    lblY = conn.side === "top" ? layout.cy + layout.ch + 12 : layout.cy - 5;
+                    lblAnchor = isTopOrBot ? "middle" : (conn.side === "right" ? "end" : "start");
+                }
+                g.appendChild(svgEl("text", {
+                    class: "cad-conn-label",
+                    x: lblX, y: lblY, "text-anchor": lblAnchor,
+                    "data-conn-id": conn.id,
+                    "data-conn-box-id": box.id,
+                }, [document.createTextNode(formatConnectorDisplayLabel(conn))]));
                 const isFemaleConn = normalizeConnGender(conn.gender) === "female";
                 for (const item of layout.pinCoords) {
                     const key = pinKey(box.id, conn.id, item.pin.id);
@@ -8286,10 +8347,10 @@
         const styleEl = svgEl("style", null, [
             document.createTextNode(
                 ".cad-box-body{fill:#ffffff;stroke:#475569;stroke-width:1.5;}" +
-                ".cad-box-title{fill:#ffffff;font-family:sans-serif;font-size:12px;font-weight:700;}" +
-                ".cad-box-subtitle{fill:rgba(255,255,255,0.8);font-family:sans-serif;font-size:9.5px;}" +
+                ".cad-box-title{fill:#ffffff;font-family:sans-serif;font-size:12px;font-weight:700;paint-order:stroke;stroke-width:3.5px;stroke-linejoin:round;}" +
+                ".cad-box-subtitle{fill:rgba(255,255,255,0.8);font-family:sans-serif;font-size:9.5px;paint-order:stroke;stroke-width:3.5px;stroke-linejoin:round;}" +
                 ".cad-conn-body{fill:#e2e8f0;stroke:#64748b;stroke-width:1.2;}" +
-                ".cad-conn-label{fill:#0f172a;font-family:sans-serif;font-size:9.5px;font-weight:700;}" +
+                ".cad-conn-label{fill:#0f172a;font-family:sans-serif;font-size:9.5px;font-weight:700;paint-order:stroke;stroke:#ffffff;stroke-width:3.5px;stroke-linejoin:round;}" +
                 ".cad-pin-circle{fill:#ffffff;stroke:#334155;stroke-width:1.5;}" +
                 ".cad-pin-circle.has-wire{fill:#bae6fd;stroke:#0284c7;}" +
                 ".cad-pin-num{fill:#0f172a;font-family:monospace;font-size:7.5px;font-weight:700;}" +
