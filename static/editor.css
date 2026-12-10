@@ -1011,6 +1011,11 @@ a.cad-ctx-item {
     box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.2);
 }
 
+.cad-insp-comp-switcher {
+    padding: 0.45rem 0.6rem;
+    gap: 0.25rem;
+}
+
 .cad-pin-editor-list {
     max-height: 280px;
     overflow-y: auto;
@@ -1125,16 +1130,24 @@ a.cad-ctx-item {
     cursor: default;
 }
 
-/* Footer Page Tabs */
+/* Footer Page Tabs & Workspace View Switch */
 .cad-footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.65rem;
     padding: 0.35rem 0.75rem;
     background: var(--surface);
     border-top: 1px solid var(--border);
+}
+
+.cad-footer-sheets,
+.cad-footer-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
 }
 
 .cad-page-tabs,
@@ -1163,6 +1176,47 @@ a.cad-ctx-item {
     border-color: #d97706;
     color: #0f172a;
     font-weight: 800;
+}
+
+.cad-page-tab.sheet-context {
+    border-color: #d97706;
+    color: var(--text);
+    background: rgba(245, 158, 11, 0.14);
+    font-weight: 700;
+}
+
+.cad-view-switch {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    gap: 0.16rem;
+}
+
+.cad-view-switch-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 0.77rem;
+    font-weight: 700;
+    padding: 0.24rem 0.7rem;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.cad-view-switch-btn:hover {
+    color: var(--text);
+    background: var(--surface-hover);
+}
+
+.cad-view-switch-btn.active {
+    background: var(--accent);
+    color: #ffffff;
 }
 
 .cad-page-tab[draggable="true"] {
@@ -1903,4 +1957,663 @@ body.dark-mode .cad-wire-group-badge-txt {
 .cad-group-pill:hover {
     border-color: var(--accent);
     color: var(--accent);
+}
+
+/* ========================================================================= */
+/* COMPONENTS & PINS DIRECTORY VIEW                                          */
+/* ========================================================================= */
+.cad-seg-btn.cad-scope-sheet-btn {
+    max-width: 185px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-components-view {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.cad-components-view[hidden] {
+    display: none !important;
+}
+
+.cad-comp-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.cad-comp-toolbar-left,
+.cad-comp-toolbar-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.cad-comp-title {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.cad-comp-stats {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.cad-comp-stat-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.16rem 0.5rem;
+    border-radius: 999px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+}
+
+.cad-seg-group {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--surface-alt);
+}
+
+.cad-seg-btn {
+    appearance: none;
+    border: none;
+    border-right: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.28rem 0.58rem;
+    cursor: pointer;
+}
+
+.cad-seg-btn:last-child {
+    border-right: none;
+}
+
+.cad-seg-btn:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+}
+
+.cad-seg-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+}
+
+.cad-comp-search {
+    width: 230px;
+}
+
+.cad-comp-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.9rem 1rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.cad-comp-empty {
+    margin: 2rem auto;
+    padding: 1.5rem 2rem;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.86rem;
+    text-align: center;
+}
+
+.cad-comp-card {
+    flex: 0 0 auto;
+    border: 1px solid var(--border);
+    border-left-width: 5px;
+    border-radius: 10px;
+    background: var(--surface);
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.cad-comp-card.focused-comp-card {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgba(2, 132, 199, 0.16);
+}
+
+.cad-comp-card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.6rem 0.85rem;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border-subtle);
+    cursor: pointer;
+}
+
+.cad-comp-card-title-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem;
+}
+
+.cad-comp-card-name {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.cad-comp-card-sub {
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.cad-comp-card-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cad-comp-conn-list {
+    flex: 0 0 auto;
+    padding: 0.55rem 0.85rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.cad-comp-conn-block {
+    flex: 0 0 auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--bg);
+}
+
+.cad-comp-conn-block.focused-conn-block {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.25);
+}
+
+.cad-comp-conn-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.42rem 0.65rem;
+    background: var(--surface-alt);
+    cursor: pointer;
+    user-select: none;
+}
+
+.cad-comp-conn-head:hover {
+    background: var(--surface-hover);
+}
+
+.cad-comp-conn-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.cad-comp-conn-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.cad-comp-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.1rem 0.42rem;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+}
+
+.cad-comp-badge.wired {
+    border-color: rgba(2, 132, 199, 0.35);
+    color: var(--accent);
+}
+
+.cad-comp-badge.unwired {
+    border-color: rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.1);
+    color: #b45309;
+}
+
+body.dark-mode .cad-comp-badge.unwired {
+    color: #fbbf24;
+}
+
+.cad-comp-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    overflow: auto;
+}
+
+.cad-comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+}
+
+.cad-comp-table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    text-align: left;
+    padding: 0.42rem 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.cad-comp-table th.sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.cad-comp-table th.sortable:hover {
+    color: var(--text);
+}
+
+.cad-comp-table td {
+    padding: 0.34rem 0.6rem;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text);
+    vertical-align: middle;
+}
+
+.cad-comp-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.cad-comp-table tbody tr:hover td {
+    background: var(--surface-hover);
+}
+
+.cad-comp-table tbody tr.focused-pin-row td {
+    background: rgba(2, 132, 199, 0.06);
+}
+
+.cad-comp-pin-num {
+    font-family: var(--mono);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.cad-comp-cell-input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.2rem 0.38rem;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: 1.3;
+    transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.cad-comp-cell-input::placeholder {
+    color: var(--muted);
+    opacity: 0.65;
+}
+
+.cad-comp-cell-input:hover {
+    border-color: var(--border);
+    background: var(--surface-alt);
+}
+
+.cad-comp-cell-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--surface);
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16);
+}
+
+.cad-comp-cell-input.pin-num {
+    width: 54px;
+    font-family: var(--mono);
+    font-weight: 700;
+}
+
+.cad-comp-cell-input.pin-label {
+    min-width: 150px;
+}
+
+.cad-comp-cell-input.pin-awg {
+    width: 64px;
+}
+
+.cad-comp-cell-input.pin-breaker {
+    width: 84px;
+}
+
+.cad-comp-conn-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.cad-comp-wire-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.14rem 0.42rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    font-size: 0.74rem;
+    line-height: 1.25;
+}
+
+.cad-comp-wire-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.35);
+    flex-shrink: 0;
+}
+
+.cad-comp-wire-del {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.85rem;
+    line-height: 1;
+    padding: 0 0.12rem;
+    margin-left: 0.05rem;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.cad-comp-wire-del:hover {
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.14);
+}
+
+.cad-comp-connect-btn {
+    appearance: none;
+    border: 1px dashed var(--border);
+    background: var(--surface-alt);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 0.16rem 0.48rem;
+    font-family: var(--font);
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+
+.cad-comp-connect-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--surface-hover);
+}
+
+.cad-comp-add-wire-btn {
+    appearance: none;
+    border: 1px dashed var(--border);
+    background: var(--surface-alt);
+    color: var(--muted);
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    padding: 0;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.cad-comp-add-wire-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--surface-hover);
+}
+
+.cad-comp-unwired {
+    color: var(--muted);
+    font-style: italic;
+}
+
+.cad-comp-wire-picker {
+    position: fixed;
+    z-index: 220;
+    width: 340px;
+    max-width: calc(100vw - 16px);
+    max-height: min(460px, calc(100vh - 16px));
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+}
+
+.cad-comp-wire-picker[hidden] {
+    display: none;
+}
+
+.cad-comp-picker-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.77rem;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.cad-comp-picker-hdr span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-comp-picker-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--surface);
+}
+
+.cad-comp-picker-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.cad-comp-picker-search {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cad-comp-picker-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.cad-comp-picker-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--border-subtle);
+    background: var(--bg);
+}
+
+.cad-comp-picker-list {
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-bottom: 0.35rem;
+}
+
+.cad-comp-picker-group-hdr {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    padding: 0.32rem 0.65rem;
+    background: var(--surface-alt);
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.71rem;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.cad-comp-picker-group-hdr:first-child {
+    border-top: none;
+}
+
+.cad-comp-picker-group-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.cad-comp-picker-pin-btn {
+    appearance: none;
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid var(--border-subtle);
+    background: transparent;
+    color: var(--text);
+    padding: 0.34rem 0.65rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    font-family: var(--font);
+    font-size: 0.76rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cad-comp-picker-pin-btn:hover {
+    background: var(--surface-hover);
+}
+
+.cad-comp-picker-pin-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-width: 0;
+}
+
+.cad-comp-picker-pin-num {
+    font-family: var(--mono);
+    font-size: 0.71rem;
+    font-weight: 700;
+    padding: 0.08rem 0.36rem;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    flex-shrink: 0;
+}
+
+.cad-comp-picker-pin-lbl {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-comp-picker-pin-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.cad-comp-picker-empty {
+    padding: 1rem 0.75rem;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.76rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.cad-comp-link-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+}
+
+.cad-comp-link-btn:hover {
+    text-decoration: underline;
 }

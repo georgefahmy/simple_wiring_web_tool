@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "1.8.0"
+    assert mod.APP_VERSION == "2.0.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -84,7 +84,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.status_code == 200
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v1.8.0" in r_root.data
+    assert b"v2.0.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -94,8 +94,15 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"wireGroupModal" in r_root.data
     assert b"wireGroupShowLabelCheck" in r_root.data
     assert b"toggleDimWiresBtn" in r_root.data
+    assert b"toggleComponentsTabBtn" in r_root.data
+    assert b"componentsView" in r_root.data
+    assert b"compWirePickerPopover" in r_root.data
+    assert b"workspaceViewSwitch" in r_root.data
+    assert b"viewModeSchematicBtn" in r_root.data
+    assert b"viewModeComponentsBtn" in r_root.data
     assert b"addCustomBoxBtn" in r_root.data
     assert b"triple-dsub" in r_root.data
+    assert b"dual-grid" in r_root.data
     assert b'id="userAccountMenu" class="cad-user-menu" role="menu" hidden' in r_root.data
     assert b"profileModal" in r_root.data
     assert b"userMenuProfileBtn" in r_root.data
@@ -112,11 +119,11 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v1.8.0" in r_terms.data
+    assert b"v2.0.0" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v1.8.0" in r_privacy.data
+    assert b"v2.0.0" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -151,7 +158,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "1.8.0"
+    assert r_health.get_json()["version"] == "2.0.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -163,6 +170,10 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert "lemo-6" in by_id
     assert by_id["lemo-6"]["pinCount"] == 6
     assert by_id["lemo-6"]["layout"] == "circular"
+    assert "dpdt-2x3" in by_id
+    assert by_id["dpdt-2x3"]["pinCount"] == 6
+    assert by_id["dpdt-2x3"]["layout"] == "dual-grid"
+    assert by_id["dpdt-2x3"]["orientation"] == "vertical"
     for hd_id, hd_pins in (("hdsub-15", 15), ("hdsub-26", 26), ("hdsub-44", 44)):
         assert hd_id in by_id
         assert by_id[hd_id]["pinCount"] == hd_pins
@@ -325,6 +336,7 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "computeFocusedWireIds",
         "dimUnselectedWires",
         "triple-dsub",
+        "dual-grid",
         "isFreeformBox",
         "isFreeformConnectorsLocked",
         "lockConnectors",
@@ -348,6 +360,23 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "detectFullyConnectedCableBundles",
         "buildCableSpinePolyline",
         "offsetSpineIntoRibbon",
+        "collectComponentsPinData",
+        "renderComponentsView",
+        "focusComponentOnCanvas",
+        "exportComponentsCsv",
+        "openComponentsInNewTab",
+        "openComponentInComponentsView",
+        "openCompWirePicker",
+        "closeCompWirePicker",
+        "connectPinFromComponentsView",
+        "disconnectWireFromComponentsView",
+        "pickerHideSelf",
+        "sw_comp_picker_hide_self",
+        "buildPinFieldCells",
+        "skipComponentsView",
+        "selectComponentFromComponentsView",
+        "buildInspectorComponentSwitcher",
+        "scrollContainerToElement",
     ):
         assert symbol in js
     assert "Save / Sign In" not in js
@@ -362,6 +391,13 @@ def test_wire_label_formatting_and_hover_expansion_present():
     assert ".cad-page-tab.drag-over-left" in css
     assert ".cad-page-tab.drag-over-right" in css
     assert "paint-order: stroke;" in css
+    assert ".cad-components-view" in css
+    assert ".cad-comp-table" in css
+    assert ".cad-comp-wire-picker" in css
+    assert ".cad-comp-connect-btn" in css
+    assert ".cad-comp-cell-input" in css
+    assert ".focused-conn-block" in css
+    assert ".cad-view-switch" in css
     assert ".cad-conn-body.cad-conn-female" not in css
     assert ".cad-pin-circle.cad-pin-female" not in css
     assert "cad-conn-female{stroke-dasharray" not in js

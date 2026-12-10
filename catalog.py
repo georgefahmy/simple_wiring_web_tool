@@ -78,6 +78,16 @@ CONNECTOR_CATALOG: List[Dict[str, Any]] = [
         "description": "6-pin rectangular power, switch, or harness connector",
     },
     {
+        "id": "dpdt-2x3",
+        "name": "DPDT Switch (2×3)",
+        "shortName": "DPDT",
+        "pinCount": 6,
+        "layout": "dual-grid",
+        "orientation": "vertical",
+        "category": "Switch",
+        "description": "6-lug 2×3 DPDT toggle switch (Pole A: 1-2-3, Pole B: 4-5-6)",
+    },
+    {
         "id": "lemo-6",
         "name": "LEMO 6-pin",
         "shortName": "LEMO6",

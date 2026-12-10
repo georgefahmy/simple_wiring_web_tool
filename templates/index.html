@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=33">
+    <link rel="stylesheet" href="/static/editor.css?v=42">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -38,6 +38,7 @@
                 <button type="button" id="toggleDimWiresBtn" class="cad-btn active" title="Dim unselected wires when a wire, group, or connector is selected">🔦 Focus</button>
                 <button type="button" id="toggleGridSnapBtn" class="cad-btn active" title="Toggle 10px grid snapping">⊞ Snap</button>
                 <button type="button" id="deconflictNowBtn" class="cad-btn" title="Auto-deconflict all overlapping wires on this sheet">✨ Deconflict</button>
+                <button type="button" id="toggleComponentsTabBtn" class="cad-btn" title="Open Components &amp; Pins list/table">📋 Components</button>
             </div>
 
             <div class="cad-search-wrap">
@@ -183,6 +184,7 @@
                 <!-- Floating Pin / Wire HUD -->
                 <div id="hoverHud" class="cad-hover-hud" hidden></div>
                 <div id="connContextMenu" class="cad-context-menu" role="menu" hidden></div>
+                <section id="componentsView" class="cad-components-view" aria-label="Components and Pins Directory" hidden></section>
             </main>
 
             <!-- RIGHT INSPECTOR -->
@@ -191,15 +193,23 @@
             </aside>
         </div>
 
-        <!-- BOTTOM PAGE TABS -->
+        <!-- BOTTOM PAGE TABS & VIEW SWITCHER -->
         <footer class="cad-footer">
-            <div id="pageTabsList" class="cad-page-tabs"></div>
-            <div class="cad-footer-actions">
-                <button type="button" id="addPageBtn" class="cad-btn cad-btn-sm">+ New Sheet</button>
-                <button type="button" id="dupPageBtn" class="cad-btn cad-btn-sm">Duplicate Sheet</button>
-                <button type="button" id="delPageBtn" class="cad-btn cad-btn-sm">Delete Sheet</button>
+            <div class="cad-footer-sheets">
+                <div id="pageTabsList" class="cad-page-tabs" aria-label="Schematic sheets"></div>
+                <div class="cad-footer-actions">
+                    <button type="button" id="addPageBtn" class="cad-btn cad-btn-sm">+ New Sheet</button>
+                    <button type="button" id="dupPageBtn" class="cad-btn cad-btn-sm">Duplicate Sheet</button>
+                    <button type="button" id="delPageBtn" class="cad-btn cad-btn-sm">Delete Sheet</button>
+                </div>
             </div>
-            <div id="footerStats" class="cad-footer-stats"></div>
+            <div class="cad-footer-right">
+                <div id="workspaceViewSwitch" class="cad-view-switch" role="group" aria-label="Workspace view">
+                    <button type="button" id="viewModeSchematicBtn" class="cad-view-switch-btn active" title="Show schematic canvas for the selected sheet">🗺 Schematic</button>
+                    <button type="button" id="viewModeComponentsBtn" class="cad-view-switch-btn" title="Show searchable &amp; editable Components &amp; Pins directory">📋 Components &amp; Pins</button>
+                </div>
+                <div id="footerStats" class="cad-footer-stats"></div>
+            </div>
         </footer>
     </div>
 
@@ -460,6 +470,7 @@
                         <select id="libConnLayout" class="cad-select">
                             <option value="single">Single Row</option>
                             <option value="dual-dsub" selected>2-Row D-Sub</option>
+                            <option value="dual-grid">2-Row Grid (2×N)</option>
                             <option value="triple-dsub">3-Row HD D-Sub</option>
                             <option value="circular">Circular (LEMO)</option>
                         </select>
@@ -629,7 +640,8 @@ TX1	22	White/Blue"></textarea>
     </div>
 
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
+    <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=47"></script>
+    <script src="/static/editor.js?v=57"></script>
 </body>
 </html>

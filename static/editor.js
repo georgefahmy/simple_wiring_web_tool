@@ -33,6 +33,25 @@
         selectedConnector: null, // { boxId, connId }
         pendingAutoConnect: null, // { boxId, connId }
         draggingPageId: null,
+        componentsView: {
+            open: false,
+            scope: "sheet", // "sheet" | "project"
+            layout: "grouped", // "grouped" | "table"
+            pinFilter: "all", // "all" | "wired" | "unwired"
+            query: "",
+            sortBy: "component", // "component" | "connector" | "pin" | "label" | "connected"
+            sortDir: "asc",
+            focusedBoxId: null,
+            focusedConnId: null,
+            collapsedKeys: new Set(),
+            pickerUnwiredOnly: (() => {
+                try { return localStorage.getItem("sw_comp_picker_unwired_only") !== "0"; } catch (_) { return true; }
+            })(),
+            pickerHideSelf: (() => {
+                try { return localStorage.getItem("sw_comp_picker_hide_self") !== "0"; } catch (_) { return true; }
+            })(),
+            lastTargetConnKey: null,
+        },
         dimUnselectedWires: (() => {
             try { return localStorage.getItem("sw_dim_unselected_wires") !== "0"; } catch (_) { return true; }
         })(),
@@ -338,7 +357,8 @@
             };
         }
         const isTriple = conn.layout === "triple-dsub" && n >= 3;
-        const isDual = !isTriple && conn.layout === "dual-dsub" && n > 6;
+        const isDualGrid = !isTriple && conn.layout === "dual-grid" && n >= 2;
+        const isDual = !isTriple && !isDualGrid && conn.layout === "dual-dsub" && n > 6;
         let pinSpan = 0;
         let stagger = 0;
         let crossLen = 22;
@@ -353,18 +373,20 @@
             );
             crossLen = 48;
         } else {
-            const row1Count = isDual ? Math.ceil(n / 2) : Math.max(1, n);
-            const row2Count = isDual ? n - row1Count : 0;
+            const twoRow = isDual || isDualGrid;
+            const row1Count = twoRow ? Math.ceil(n / 2) : Math.max(1, n);
+            const row2Count = twoRow ? n - row1Count : 0;
             stagger = isDual ? PIN_SPACING * 0.5 : 0;
             const evenDual = isDual && row2Count === row1Count;
             pinSpan = n <= 1 ? 0 : (row1Count - 1) * PIN_SPACING + (evenDual ? stagger : 0);
-            crossLen = isDual ? 34 : 22;
+            crossLen = twoRow ? 34 : 22;
         }
         const pad = 11;
         const mainLen = Math.max(26, Math.ceil(pinSpan + pad * 2));
         if (horizontal) {
             return {
                 isDual,
+                isDualGrid,
                 isTriple,
                 isCircular: false,
                 horizontal,
@@ -376,6 +398,7 @@
         }
         return {
             isDual,
+            isDualGrid,
             isTriple,
             isCircular: false,
             horizontal,
@@ -789,7 +812,7 @@
     function buildPinCoords(conn, cx, cy, dims) {
         const pins = conn.pins || [];
         const n = pins.length;
-        const { cw, ch, horizontal, isDual, isTriple, isCircular, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5 } = dims;
+        const { cw, ch, horizontal, isDual, isDualGrid, isTriple, isCircular, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5 } = dims;
         const isFemale = normalizeConnGender(conn.gender) === "female";
 
         const pinCoords = pins.map((pin, idx) => {
@@ -842,7 +865,7 @@
                     const innerX = row0OnLeft ? cx + cw - 9 : cx + 9;
                     px = [outerX, midX, innerX][row];
                 }
-            } else if (isDual) {
+            } else if (isDual || isDualGrid) {
                 const row1Count = Math.ceil(n / 2);
                 const row = idx < row1Count ? 0 : 1;
                 const col = row === 0 ? idx : idx - row1Count;
@@ -2692,6 +2715,9 @@
         }
         updateToolbarButtons(page);
         updateConnectorTargetHint();
+        if (!options.skipComponentsView) {
+            syncComponentsViewVisibility();
+        }
     }
 
     function renderNotesLayer(page) {
@@ -2953,7 +2979,10 @@
                 if (page.showAllPinLabels && (conn.side === "left" || conn.side === "right") && !layout.horizontal && !layout.isCircular) {
                     const hasOtherSideConns = box.connectors.some((oc) => oc.side === (conn.side === "left" ? "right" : "left"));
                     const maxChars = hasOtherSideConns ? 12 : 15;
-                    const isMultiRow = (conn.layout === "dual-dsub" && (conn.pins || []).length > 6) || (conn.layout === "triple-dsub" && (conn.pins || []).length >= 3);
+                    const isMultiRow =
+                        (conn.layout === "dual-dsub" && (conn.pins || []).length > 6) ||
+                        (conn.layout === "dual-grid" && (conn.pins || []).length >= 2) ||
+                        (conn.layout === "triple-dsub" && (conn.pins || []).length >= 3);
                     const tx = conn.side === "left" ? layout.cx + layout.cw + 8 : layout.cx - 8;
                     const labeled = layout.pinCoords
                         .filter((it) => it.pin.label && it.pin.label.trim())
@@ -4336,6 +4365,7 @@
                 side: "bottom",
                 offset: 0.5,
                 layout: preset.layout || "single",
+                orientation: normalizeConnOrientation(preset.orientation),
                 gender: normalizeConnGender(preset.gender),
                 hideWireLabels: false,
                 pins: makePinsFromPreset(preset),
@@ -4372,6 +4402,7 @@
                     side: "bottom",
                     offset: 0.5,
                     layout: preset.layout || "single",
+                    orientation: normalizeConnOrientation(preset.orientation),
                     gender: normalizeConnGender(preset.gender),
                     hideWireLabels: false,
                     pins,
@@ -5375,25 +5406,38 @@
                 el.classList.remove("dragging", "drag-over-left", "drag-over-right");
             });
         };
+        const allSheetsMode = state.componentsView.open && state.componentsView.scope === "project";
         host.replaceChildren(
-            ...pages.map((p) =>
-                domEl("button", {
+            ...pages.map((p) => {
+                const isActiveSheet = p.id === state.activePageId;
+                const tabCls = isActiveSheet
+                    ? (allSheetsMode ? "cad-page-tab sheet-context" : "cad-page-tab active")
+                    : "cad-page-tab";
+                return domEl("button", {
                     type: "button",
-                    className: `cad-page-tab ${p.id === state.activePageId ? "active" : ""}`,
+                    className: tabCls,
                     "data-page-id": p.id,
                     draggable: canDrag ? "true" : undefined,
                     textContent: `${p.mode === "system" ? "🧩" : "🔌"} ${p.name}`,
                     title: canDrag
-                        ? "Click to switch · Double-click to rename · Drag to reorder"
-                        : "Click to switch · Double-click to rename",
+                        ? "Click to switch sheet · Double-click to rename · Drag to reorder"
+                        : "Click to switch sheet · Double-click to rename",
                     onClick: () => {
                         state.activePageId = p.id;
                         state.selection = null;
                         state.selectedConnector = null;
                         state.pendingAutoConnect = null;
                         state.multiSelectedIds.clear();
+                        state.componentsView.focusedBoxId = null;
+                        state.componentsView.focusedConnId = null;
+                        if (state.componentsView.open) {
+                            state.componentsView.scope = "sheet";
+                            closeCompWirePicker();
+                        }
                         renderAll();
-                        fitViewToContent();
+                        if (!state.componentsView.open) {
+                            fitViewToContent();
+                        }
                     },
                     onDblclick: () => {
                         if (!canEdit()) return;
@@ -5402,6 +5446,7 @@
                             pushUndo();
                             p.name = nextName.trim();
                             renderPageTabs();
+                            if (state.componentsView.open) renderComponentsView();
                         }
                     },
                     onDragstart: canDrag
@@ -5455,8 +5500,8 @@
                               state.draggingPageId = null;
                           }
                         : null,
-                })
-            )
+                });
+            })
         );
     }
 
@@ -5490,15 +5535,1742 @@
         const pl = document.getElementById("togglePinLabelsBtn");
         const dw = document.getElementById("toggleDimWiresBtn");
         const gs = document.getElementById("toggleGridSnapBtn");
+        const cv = document.getElementById("toggleComponentsTabBtn");
+        const vmSchem = document.getElementById("viewModeSchematicBtn");
+        const vmComp = document.getElementById("viewModeComponentsBtn");
+        const isCompOpen = Boolean(state.componentsView.open);
         if (wl) wl.classList.toggle("active", Boolean(page.showAllWireLabels));
         if (pl) pl.classList.toggle("active", Boolean(page.showAllPinLabels));
         if (dw) dw.classList.toggle("active", Boolean(state.dimUnselectedWires));
         if (gs) gs.classList.toggle("active", state.gridSnap);
+        if (cv) cv.classList.toggle("active", isCompOpen);
+        if (vmSchem) vmSchem.classList.toggle("active", !isCompOpen);
+        if (vmComp) vmComp.classList.toggle("active", isCompOpen);
+    }
+
+    // =========================================================================
+    // COMPONENTS & PINS DIRECTORY TAB
+    // =========================================================================
+    function formatWireEndpointOnPage(page, ep) {
+        if (!ep) return "?";
+        if (ep.type === "termination") {
+            const t = (page.terminations || []).find((x) => x.id === ep.terminationId);
+            if (!t) return "Termination";
+            const base = (t.label || "").trim();
+            if (base) return base;
+            return (t.kind || "external").toUpperCase();
+        }
+        if (ep.type === "pin") {
+            const b = (page.boxes || []).find((x) => x.id === ep.boxId);
+            const c = b ? (b.connectors || []).find((x) => x.id === ep.connectorId) : null;
+            const p = c ? (c.pins || []).find((x) => x.id === ep.pinId) : null;
+            const bName = b?.label || "Box";
+            const cName = c ? formatConnectorDisplayLabel(c) : "";
+            const pNum = p?.number || "?";
+            const pLbl = p?.label ? ` (${p.label.trim()})` : "";
+            if (!cName || cName === bName || cName === "I/O" || cName === "PWR") {
+                return `${bName}.${pNum}${pLbl}`;
+            }
+            return `${bName} ${cName}.${pNum}${pLbl}`;
+        }
+        return "?";
+    }
+
+    function collectComponentsPinData(scope = "sheet") {
+        const targetPages = scope === "project"
+            ? (state.project?.pages || [])
+            : [activePage()].filter(Boolean);
+
+        const components = [];
+        const flatRows = [];
+        let connectorCount = 0;
+        let totalPins = 0;
+        let wiredPins = 0;
+
+        for (const pg of targetPages) {
+            const pinWireMap = new Map();
+            for (const w of pg.wires || []) {
+                if (w.from && w.from.type === "pin") {
+                    const k = pinKey(w.from.boxId, w.from.connectorId, w.from.pinId);
+                    if (!pinWireMap.has(k)) pinWireMap.set(k, []);
+                    pinWireMap.get(k).push({ wire: w, destText: formatWireEndpointOnPage(pg, w.to) });
+                }
+                if (w.to && w.to.type === "pin") {
+                    const k = pinKey(w.to.boxId, w.to.connectorId, w.to.pinId);
+                    if (!pinWireMap.has(k)) pinWireMap.set(k, []);
+                    pinWireMap.get(k).push({ wire: w, destText: formatWireEndpointOnPage(pg, w.from) });
+                }
+            }
+
+            // Strictly iterate page.boxes (never page.notes / text boxes)
+            for (const box of pg.boxes || []) {
+                const connectors = [];
+                for (const conn of box.connectors || []) {
+                    connectorCount += 1;
+                    const displayName = formatConnectorDisplayLabel(conn) || "Connector";
+                    const pins = [];
+                    let connWired = 0;
+                    for (let pIdx = 0; pIdx < (conn.pins || []).length; pIdx++) {
+                        const pin = conn.pins[pIdx];
+                        totalPins += 1;
+                        const k = pinKey(box.id, conn.id, pin.id);
+                        const connections = pinWireMap.get(k) || [];
+                        const isWired = connections.length > 0;
+                        if (isWired) {
+                            wiredPins += 1;
+                            connWired += 1;
+                        }
+                        const connectedSummary = connections.map((c) => c.destText).join(", ");
+                        const wireLabelsSummary = connections
+                            .map((c) => (c.wire.customLabel || "").trim())
+                            .filter(Boolean)
+                            .join(", ");
+                        const pinEntry = {
+                            pageId: pg.id,
+                            pageName: pg.name,
+                            box,
+                            conn,
+                            displayName,
+                            pinIndex: pIdx,
+                            pin,
+                            connections,
+                            isWired,
+                            connectedSummary,
+                            wireLabelsSummary,
+                        };
+                        pins.push(pinEntry);
+                        flatRows.push(pinEntry);
+                    }
+                    connectors.push({
+                        key: `${pg.id}::${box.id}::${conn.id}`,
+                        conn,
+                        displayName,
+                        wiredCount: connWired,
+                        totalPinCount: pins.length,
+                        pins,
+                    });
+                }
+                const totalBoxPins = connectors.reduce((s, c) => s + c.totalPinCount, 0);
+                const wiredBoxPins = connectors.reduce((s, c) => s + c.wiredCount, 0);
+                components.push({
+                    pageId: pg.id,
+                    pageName: pg.name,
+                    box,
+                    connectors,
+                    totalBoxPins,
+                    wiredBoxPins,
+                });
+            }
+        }
+
+        return {
+            components,
+            flatRows,
+            totals: {
+                componentCount: components.length,
+                connectorCount,
+                totalPins,
+                wiredPins,
+            },
+        };
+    }
+
+    function focusComponentOnCanvas(pageId, boxId, connId = null) {
+        closeCompWirePicker();
+        state.componentsView.open = false;
+        if (pageId && state.activePageId !== pageId) {
+            state.activePageId = pageId;
+        }
+        const page = activePage();
+        const box = page ? (page.boxes || []).find((b) => b.id === boxId) : null;
+        state.selection = box ? { type: "box", id: box.id } : null;
+        state.multiSelectedIds.clear();
+        state.expandedConnectorId = connId || null;
+        state.selectedConnector = box && connId ? { boxId: box.id, connId } : null;
+        renderAll();
+        if (box) {
+            const svg = document.getElementById("schematicSvg");
+            const rect = svg ? svg.getBoundingClientRect() : null;
+            if (rect && rect.width && rect.height) {
+                const cx = box.x + box.width / 2;
+                const cy = box.y + box.height / 2;
+                state.view.zoom = Math.max(0.85, state.view.zoom);
+                state.view.x = rect.width / 2 - cx * state.view.zoom;
+                state.view.y = rect.height / 2 - cy * state.view.zoom;
+                applyViewportTransform();
+            }
+        }
+    }
+
+    function filterComponentsPinData(data) {
+        const { pinFilter, query } = state.componentsView;
+        const q = (query || "").trim().toLowerCase();
+
+        const pinMatches = (row, box, pageName, connDisplay) => {
+            if (pinFilter === "wired" && !row.isWired) return false;
+            if (pinFilter === "unwired" && row.isWired) return false;
+            if (!q) return true;
+            const hay = [
+                pageName,
+                box.label,
+                box.subtitle || "",
+                connDisplay,
+                row.pin.number,
+                row.pin.label || "",
+                row.pin.awg || "",
+                row.pin.breaker || "",
+                row.pin.notes || "",
+                row.connectedSummary,
+                row.wireLabelsSummary,
+            ]
+                .join(" ")
+                .toLowerCase();
+            return hay.includes(q);
+        };
+
+        const filteredComponents = [];
+        const filteredRows = [];
+        let connectorCount = 0;
+        let totalPins = 0;
+        let wiredPins = 0;
+
+        for (const comp of data.components) {
+            const boxMatchesQuery =
+                !q ||
+                [comp.pageName, comp.box.label, comp.box.subtitle || ""]
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(q);
+
+            const nextConns = [];
+            for (const cEntry of comp.connectors) {
+                const matchedPins = cEntry.pins.filter((pRow) =>
+                    pinMatches(pRow, comp.box, comp.pageName, cEntry.displayName)
+                );
+                if (matchedPins.length > 0 || (cEntry.pins.length === 0 && pinFilter === "all" && boxMatchesQuery)) {
+                    connectorCount += 1;
+                    for (const pRow of matchedPins) {
+                        totalPins += 1;
+                        if (pRow.isWired) wiredPins += 1;
+                        filteredRows.push({
+                            pageId: comp.pageId,
+                            pageName: comp.pageName,
+                            box: comp.box,
+                            conn: cEntry.conn,
+                            displayName: cEntry.displayName,
+                            ...pRow,
+                        });
+                    }
+                    nextConns.push({
+                        ...cEntry,
+                        pins: matchedPins,
+                    });
+                }
+            }
+            if (nextConns.length > 0 || (comp.connectors.length === 0 && pinFilter === "all" && boxMatchesQuery)) {
+                filteredComponents.push({
+                    ...comp,
+                    connectors: nextConns,
+                });
+            }
+        }
+
+        return {
+            components: filteredComponents,
+            flatRows: filteredRows,
+            totals: {
+                componentCount: filteredComponents.length,
+                connectorCount,
+                totalPins,
+                wiredPins,
+            },
+        };
+    }
+
+    function exportComponentsCsv(filtered) {
+        const csvCell = (val) => {
+            const s = String(val ?? "");
+            if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+            return s;
+        };
+        const headers = [
+            "Sheet",
+            "Component",
+            "Subtitle",
+            "Connector",
+            "Pin #",
+            "Pin Label",
+            "AWG",
+            "Breaker",
+            "Connected To",
+            "Wire Label",
+            "Notes",
+        ];
+        const lines = [headers.map(csvCell).join(",")];
+        for (const row of filtered.flatRows) {
+            lines.push(
+                [
+                    row.pageName,
+                    row.box.label,
+                    row.box.subtitle || "",
+                    row.displayName,
+                    row.pin.number,
+                    row.pin.label || "",
+                    row.pin.awg || "",
+                    row.pin.breaker || "",
+                    row.connectedSummary || "Unwired",
+                    row.wireLabelsSummary || "",
+                    row.pin.notes || "",
+                ]
+                    .map(csvCell)
+                    .join(",")
+            );
+        }
+        const projName = (state.project?.name || "wiring_project").replace(/[^a-zA-Z0-9_-]+/g, "_");
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = domEl("a", { href: url, download: `${projName}_components_pins.csv` });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function openComponentsInNewTab(filtered) {
+        const esc = (s) =>
+            String(s ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        const projName = esc(state.project?.name || "Wiring Project");
+        const scopeLabel = state.componentsView.scope === "project"
+            ? "All Sheets"
+            : esc(activePage()?.name || "Current Sheet");
+
+        const rowsHtml = filtered.flatRows
+            .map((r) => {
+                const connStr = r.connectedSummary
+                    ? esc(r.connectedSummary)
+                    : '<span style="color:#64748b;font-style:italic;">Unwired</span>';
+                return `<tr>
+                    <td>${esc(r.pageName)}</td>
+                    <td><strong>${esc(r.box.label)}</strong>${r.box.subtitle ? `<div style="font-size:11px;color:#64748b;">${esc(r.box.subtitle)}</div>` : ""}</td>
+                    <td>${esc(r.displayName)}</td>
+                    <td style="font-family:monospace;font-weight:700;">${esc(r.pin.number)}</td>
+                    <td>${esc(r.pin.label || "—")}</td>
+                    <td>${esc(r.pin.awg || "—")}</td>
+                    <td>${esc(r.pin.breaker || "—")}</td>
+                    <td>${connStr}</td>
+                </tr>`;
+            })
+            .join("\n");
+
+        const htmlDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>${projName} — Components &amp; Pins (${scopeLabel})</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 24px; color: #0f172a; background: #ffffff; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; }
+  h1 { margin: 0; font-size: 20px; }
+  .meta { color: #475569; font-size: 13px; margin-top: 4px; }
+  .btn { border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; border-radius: 6px; padding: 6px 12px; font-weight: 600; cursor: pointer; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; background: #f1f5f9; border-bottom: 2px solid #cbd5e1; padding: 7px 9px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; position: sticky; top: 0; }
+  td { border-bottom: 1px solid #e2e8f0; padding: 6px 9px; vertical-align: top; }
+  tr:hover td { background: #f8fafc; }
+  @media print { .btn { display: none; } body { margin: 10px; } }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div>
+      <h1>${projName} — Components &amp; Pins</h1>
+      <div class="meta">Scope: ${scopeLabel} · ${filtered.totals.componentCount} components · ${filtered.totals.connectorCount} connectors · ${filtered.totals.wiredPins}/${filtered.totals.totalPins} pins wired</div>
+    </div>
+    <button class="btn" onclick="window.print()">🖨 Print / Save PDF</button>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Sheet</th><th>Component</th><th>Connector</th><th>Pin</th><th>Signal / Label</th><th>AWG</th><th>Breaker</th><th>Connected To</th></tr>
+    </thead>
+    <tbody>${rowsHtml || '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:20px;">No matching pins.</td></tr>'}</tbody>
+  </table>
+</body>
+</html>`;
+
+        const win = window.open("", "_blank");
+        if (win) {
+            win.document.open();
+            win.document.write(htmlDoc);
+            win.document.close();
+        }
+    }
+
+    let compWirePickerAnchor = null;
+
+    function closeCompWirePicker() {
+        const pop = document.getElementById("compWirePickerPopover");
+        if (pop) {
+            pop.hidden = true;
+            pop.replaceChildren();
+        }
+        compWirePickerAnchor = null;
+    }
+
+    function findPinOnPage(page, ep) {
+        if (!page || !ep || ep.type !== "pin") return null;
+        const box = (page.boxes || []).find((b) => b.id === ep.boxId);
+        if (!box) return null;
+        const conn = (box.connectors || []).find((c) => c.id === ep.connectorId);
+        if (!conn) return null;
+        const pin = (conn.pins || []).find((p) => p.id === ep.pinId);
+        if (!pin) return null;
+        return { box, conn, pin };
+    }
+
+    function resolveWireStyleBetweenEndpoints(page, fromEp, toEp) {
+        const fromPin = findPinOnPage(page, fromEp)?.pin || null;
+        const toPin = findPinOnPage(page, toEp)?.pin || null;
+        const awg = fromPin?.awg || toPin?.awg || state.wireStyle.awg;
+        const fromColor = normalizeHexColor(fromPin?.color);
+        if (fromColor) {
+            return { color: fromColor, stripeColor: normalizeHexColor(fromPin?.stripeColor), awg };
+        }
+        const toColor = normalizeHexColor(toPin?.color);
+        if (toColor) {
+            return { color: toColor, stripeColor: normalizeHexColor(toPin?.stripeColor), awg };
+        }
+        return {
+            color: state.wireStyle.color,
+            stripeColor: state.wireStyle.stripeColor,
+            awg,
+        };
+    }
+
+    function connectPinFromComponentsView(pageId, fromEp, toEp, targetConnKey = null) {
+        if (!canEdit()) return;
+        const page = (state.project?.pages || []).find((p) => p.id === pageId) || activePage();
+        if (!page || !fromEp || !toEp) return;
+        const fromK = endpointKey(fromEp);
+        const toK = endpointKey(toEp);
+        if (!fromK || !toK || fromK === toK) return;
+
+        const alreadyConnected = (page.wires || []).some(
+            (w) =>
+                w.from &&
+                w.to &&
+                ((endpointKey(w.from) === fromK && endpointKey(w.to) === toK) ||
+                    (endpointKey(w.from) === toK && endpointKey(w.to) === fromK))
+        );
+        if (alreadyConnected) {
+            closeCompWirePicker();
+            return;
+        }
+
+        pushUndo();
+        page.wires = page.wires || [];
+        const wireStyle = resolveWireStyleBetweenEndpoints(page, fromEp, toEp);
+        page.wires.push({
+            id: uid("wire"),
+            from: fromEp,
+            to: toEp,
+            color: wireStyle.color,
+            stripeColor: wireStyle.stripeColor,
+            shielded: state.wireStyle.shielded,
+            dashed: false,
+            awg: wireStyle.awg,
+            routing: "orthogonal",
+            waypoints: [],
+            midCoord: null,
+            showLabel: null,
+            customLabel: "",
+        });
+        if (targetConnKey) {
+            state.componentsView.lastTargetConnKey = targetConnKey;
+        }
+        closeCompWirePicker();
+        renderAll();
+    }
+
+    function createTerminationAndConnectFromComponentsView(pageId, boxId, connId, pinId, kind, defaultLabel) {
+        if (!canEdit()) return;
+        const page = (state.project?.pages || []).find((p) => p.id === pageId) || activePage();
+        if (!page) return;
+        const box = (page.boxes || []).find((b) => b.id === boxId);
+        const conn = box ? (box.connectors || []).find((c) => c.id === connId) : null;
+        const pin = conn ? (conn.pins || []).find((p) => p.id === pinId) : null;
+        if (!box || !conn || !pin) return;
+
+        let label = defaultLabel || (kind === "gnd" ? "GND" : "External");
+        if (kind === "external") {
+            const entered = prompt("External termination label:", label);
+            if (entered === null) return;
+            label = entered.trim() || "External";
+        }
+
+        let px = box.x + box.width / 2;
+        let py = box.y + box.height / 2;
+        const layouts = computeBoxConnectorsLayout(box);
+        const connLayout = layouts.get(conn.id);
+        if (connLayout) {
+            const foundPin = connLayout.pinCoords.find((pc) => pc.pin.id === pin.id);
+            if (foundPin) {
+                px = foundPin.x;
+                py = foundPin.y;
+            }
+        }
+        const side = conn.side || "bottom";
+        const offset = 60;
+        let tx = px + (side === "left" ? -offset : side === "right" ? offset : 0);
+        let ty = py + (side === "top" ? -offset : side === "bottom" ? offset : 0);
+        tx = snap(tx);
+        ty = snap(ty);
+
+        const existingTerms = page.terminations || [];
+        let attempts = 0;
+        while (attempts < 12 && existingTerms.some((t) => Math.hypot(t.x - tx, t.y - ty) < 18)) {
+            if (side === "left" || side === "right") ty = snap(ty + 24);
+            else tx = snap(tx + 24);
+            attempts += 1;
+        }
+
+        pushUndo();
+        page.terminations = page.terminations || [];
+        page.wires = page.wires || [];
+        const term = {
+            id: uid("term"),
+            kind: kind || "external",
+            label,
+            x: tx,
+            y: ty,
+        };
+        page.terminations.push(term);
+
+        const fromEp = { type: "pin", boxId: box.id, connectorId: conn.id, pinId: pin.id };
+        const toEp = { type: "termination", terminationId: term.id };
+        const wireStyle = resolveWireStyleBetweenEndpoints(page, fromEp, toEp);
+        page.wires.push({
+            id: uid("wire"),
+            from: fromEp,
+            to: toEp,
+            color: wireStyle.color,
+            stripeColor: wireStyle.stripeColor,
+            shielded: state.wireStyle.shielded,
+            dashed: false,
+            awg: wireStyle.awg,
+            routing: "orthogonal",
+            waypoints: [],
+            midCoord: null,
+            showLabel: null,
+            customLabel: "",
+        });
+        closeCompWirePicker();
+        renderAll();
+    }
+
+    function disconnectWireFromComponentsView(pageId, wireId) {
+        if (!canEdit()) return;
+        const page = (state.project?.pages || []).find((p) => p.id === pageId) || activePage();
+        if (!page || !wireId) return;
+        const idx = (page.wires || []).findIndex((w) => w.id === wireId);
+        if (idx === -1) return;
+
+        pushUndo();
+        page.wires = page.wires.filter((w) => w.id !== wireId);
+        pruneWireGroups(page);
+        if (state.selection && state.selection.type === "wire" && state.selection.id === wireId) {
+            state.selection = null;
+        }
+        state.multiSelectedIds.delete(wireId);
+        closeCompWirePicker();
+        renderAll();
+    }
+
+    function openCompWirePicker(anchorBtn, pinRow) {
+        const pop = document.getElementById("compWirePickerPopover");
+        if (!pop || !anchorBtn || !pinRow || !canEdit()) return;
+        if (compWirePickerAnchor === anchorBtn && !pop.hidden) {
+            closeCompWirePicker();
+            return;
+        }
+        compWirePickerAnchor = anchorBtn;
+
+        const page = (state.project?.pages || []).find((p) => p.id === pinRow.pageId) || activePage();
+        if (!page) return;
+
+        const sourceEp = {
+            type: "pin",
+            boxId: pinRow.box.id,
+            connectorId: pinRow.conn.id,
+            pinId: pinRow.pin.id,
+        };
+        const sourceKey = endpointKey(sourceEp);
+
+        const pinWireCounts = new Map();
+        const connectedToSource = new Set();
+        for (const w of page.wires || []) {
+            if (!w.from || !w.to) continue;
+            const fk = endpointKey(w.from);
+            const tk = endpointKey(w.to);
+            if (w.from.type === "pin") pinWireCounts.set(fk, (pinWireCounts.get(fk) || 0) + 1);
+            if (w.to.type === "pin") pinWireCounts.set(tk, (pinWireCounts.get(tk) || 0) + 1);
+            if (fk === sourceKey) connectedToSource.add(tk);
+            if (tk === sourceKey) connectedToSource.add(fk);
+        }
+
+        const searchInput = domEl("input", {
+            type: "search",
+            className: "cad-input cad-input-sm cad-comp-picker-search",
+            placeholder: "Search component, connector, pin...",
+        });
+        const unwiredCheckbox = domEl("input", {
+            type: "checkbox",
+            checked: state.componentsView.pickerUnwiredOnly !== false,
+        });
+        const hideSelfCheckbox = domEl("input", {
+            type: "checkbox",
+            checked: state.componentsView.pickerHideSelf !== false,
+        });
+        const listEl = domEl("div", { className: "cad-comp-picker-list" });
+
+        const renderPickerList = () => {
+            const q = (searchInput.value || "").trim().toLowerCase();
+            const unwiredOnly = unwiredCheckbox.checked;
+            const hideSelf = hideSelfCheckbox.checked;
+            const groups = [];
+
+            for (const box of page.boxes || []) {
+                if (hideSelf && box.id === pinRow.box.id) continue;
+                for (const conn of box.connectors || []) {
+                    const connDisplay = formatConnectorDisplayLabel(conn) || "Connector";
+                    const connKey = `${page.id}::${box.id}::${conn.id}`;
+                    const items = [];
+                    let totalUnwired = 0;
+
+                    for (const p of conn.pins || []) {
+                        const targetEp = {
+                            type: "pin",
+                            boxId: box.id,
+                            connectorId: conn.id,
+                            pinId: p.id,
+                        };
+                        const tk = endpointKey(targetEp);
+                        if (tk === sourceKey || connectedToSource.has(tk)) continue;
+                        const wCount = pinWireCounts.get(tk) || 0;
+                        if (wCount === 0) totalUnwired += 1;
+                        if (unwiredOnly && wCount > 0) continue;
+
+                        if (q) {
+                            const hay = [
+                                box.label,
+                                box.subtitle || "",
+                                connDisplay,
+                                p.number,
+                                p.label || "",
+                                p.awg || "",
+                                p.breaker || "",
+                            ]
+                                .join(" ")
+                                .toLowerCase();
+                            if (!hay.includes(q)) continue;
+                        }
+                        items.push({ targetEp, pin: p, wireCount: wCount });
+                    }
+
+                    if (items.length > 0) {
+                        groups.push({
+                            connKey,
+                            title: `${box.label} · ${connDisplay}`,
+                            isRecent: state.componentsView.lastTargetConnKey === connKey,
+                            totalUnwired,
+                            items,
+                        });
+                    }
+                }
+            }
+
+            groups.sort((a, b) => (a.isRecent === b.isRecent ? 0 : a.isRecent ? -1 : 1));
+
+            const termItems = [];
+            for (const term of page.terminations || []) {
+                const targetEp = { type: "termination", terminationId: term.id };
+                const tk = endpointKey(targetEp);
+                if (connectedToSource.has(tk)) continue;
+                const termLabel = (term.label || "").trim() || (term.kind || "external").toUpperCase();
+                if (q) {
+                    const hay = `${termLabel} ${term.kind || ""} termination`.toLowerCase();
+                    if (!hay.includes(q)) continue;
+                }
+                termItems.push({ targetEp, term, label: termLabel });
+            }
+
+            const nodes = [];
+            for (const grp of groups) {
+                nodes.push(
+                    domEl("div", { className: "cad-comp-picker-group-hdr" }, [
+                        domEl("span", { textContent: grp.title }),
+                        domEl("span", { className: "cad-comp-picker-group-badges" }, [
+                            grp.isRecent ? domEl("span", { className: "cad-comp-badge wired", textContent: "Recent" }) : null,
+                            domEl("span", {
+                                className: `cad-comp-badge ${grp.totalUnwired > 0 ? "unwired" : ""}`,
+                                textContent: unwiredOnly
+                                    ? `${grp.items.length} unwired`
+                                    : `${grp.totalUnwired} unwired · ${grp.items.length} shown`,
+                            }),
+                        ]),
+                    ])
+                );
+                for (const item of grp.items) {
+                    nodes.push(
+                        domEl(
+                            "button",
+                            {
+                                type: "button",
+                                className: "cad-comp-picker-pin-btn",
+                                onClick: () =>
+                                    connectPinFromComponentsView(page.id, sourceEp, item.targetEp, grp.connKey),
+                            },
+                            [
+                                domEl("span", { className: "cad-comp-picker-pin-left" }, [
+                                    domEl("span", { className: "cad-comp-picker-pin-num", textContent: String(item.pin.number || "?") }),
+                                    domEl("span", {
+                                        className: "cad-comp-picker-pin-lbl",
+                                        textContent: item.pin.label ? item.pin.label : "(Unlabeled pin)",
+                                    }),
+                                ]),
+                                domEl("span", { className: "cad-comp-picker-pin-meta" }, [
+                                    item.pin.awg
+                                        ? domEl("span", { className: "cad-comp-badge", textContent: `${item.pin.awg} AWG` })
+                                        : null,
+                                    item.wireCount > 0
+                                        ? domEl("span", { className: "cad-comp-badge wired", textContent: `${item.wireCount}w` })
+                                        : null,
+                                ]),
+                            ]
+                        )
+                    );
+                }
+            }
+
+            if (termItems.length > 0) {
+                nodes.push(
+                    domEl("div", { className: "cad-comp-picker-group-hdr" }, [
+                        domEl("span", { textContent: "Existing Terminations" }),
+                        domEl("span", { className: "cad-comp-badge", textContent: String(termItems.length) }),
+                    ])
+                );
+                for (const tItem of termItems) {
+                    nodes.push(
+                        domEl(
+                            "button",
+                            {
+                                type: "button",
+                                className: "cad-comp-picker-pin-btn",
+                                onClick: () => connectPinFromComponentsView(page.id, sourceEp, tItem.targetEp, null),
+                            },
+                            [
+                                domEl("span", { className: "cad-comp-picker-pin-left" }, [
+                                    domEl("span", {
+                                        className: "cad-comp-picker-pin-num",
+                                        textContent: (tItem.term.kind || "TERM").toUpperCase(),
+                                    }),
+                                    domEl("span", { className: "cad-comp-picker-pin-lbl", textContent: tItem.label }),
+                                ]),
+                            ]
+                        )
+                    );
+                }
+            }
+
+            if (nodes.length === 0) {
+                nodes.push(
+                    domEl("div", { className: "cad-comp-picker-empty" }, [
+                        domEl("span", {
+                            textContent: unwiredOnly
+                                ? "No matching unwired pins on this sheet."
+                                : "No matching pins or terminations on this sheet.",
+                        }),
+                        unwiredOnly
+                            ? domEl("button", {
+                                  type: "button",
+                                  className: "cad-btn cad-btn-sm",
+                                  textContent: "Show already-wired pins too",
+                                  onClick: () => {
+                                      unwiredCheckbox.checked = false;
+                                      state.componentsView.pickerUnwiredOnly = false;
+                                      try { localStorage.setItem("sw_comp_picker_unwired_only", "0"); } catch (_) {}
+                                      renderPickerList();
+                                  },
+                              })
+                            : null,
+                        hideSelf
+                            ? domEl("button", {
+                                  type: "button",
+                                  className: "cad-btn cad-btn-sm",
+                                  textContent: "Include same component",
+                                  onClick: () => {
+                                      hideSelfCheckbox.checked = false;
+                                      state.componentsView.pickerHideSelf = false;
+                                      try { localStorage.setItem("sw_comp_picker_hide_self", "0"); } catch (_) {}
+                                      renderPickerList();
+                                  },
+                              })
+                            : null,
+                    ])
+                );
+            }
+
+            listEl.replaceChildren(...nodes);
+        };
+
+        searchInput.addEventListener("input", renderPickerList);
+        unwiredCheckbox.addEventListener("change", () => {
+            state.componentsView.pickerUnwiredOnly = unwiredCheckbox.checked;
+            try { localStorage.setItem("sw_comp_picker_unwired_only", unwiredCheckbox.checked ? "1" : "0"); } catch (_) {}
+            renderPickerList();
+        });
+        hideSelfCheckbox.addEventListener("change", () => {
+            state.componentsView.pickerHideSelf = hideSelfCheckbox.checked;
+            try { localStorage.setItem("sw_comp_picker_hide_self", hideSelfCheckbox.checked ? "1" : "0"); } catch (_) {}
+            renderPickerList();
+        });
+
+        const hdrTitle = `Connect ${pinRow.box.label} · ${pinRow.displayName} · Pin ${pinRow.pin.number}${pinRow.pin.label ? " (" + pinRow.pin.label + ")" : ""}`;
+        pop.replaceChildren(
+            domEl("div", { className: "cad-comp-picker-hdr" }, [
+                domEl("span", { title: hdrTitle, textContent: hdrTitle }),
+                domEl("button", {
+                    type: "button",
+                    className: "cad-btn cad-btn-sm",
+                    textContent: "✕",
+                    title: "Close",
+                    onClick: closeCompWirePicker,
+                }),
+            ]),
+            domEl("div", { className: "cad-comp-picker-controls" }, [
+                searchInput,
+                domEl("div", { className: "cad-comp-picker-toggles" }, [
+                    domEl("label", { className: "cad-comp-picker-toggle" }, [
+                        unwiredCheckbox,
+                        domEl("span", { textContent: "Unwired only" }),
+                    ]),
+                    domEl("label", {
+                        className: "cad-comp-picker-toggle",
+                        title: "Exclude pins on the same component (uncheck for loopbacks/same-component jumpers)",
+                    }, [
+                        hideSelfCheckbox,
+                        domEl("span", { textContent: "Hide same component" }),
+                    ]),
+                ]),
+            ]),
+            domEl("div", { className: "cad-comp-picker-quick" }, [
+                domEl("button", {
+                    type: "button",
+                    className: "cad-btn cad-btn-sm",
+                    textContent: "⏚ + New GND",
+                    onClick: () =>
+                        createTerminationAndConnectFromComponentsView(
+                            page.id,
+                            pinRow.box.id,
+                            pinRow.conn.id,
+                            pinRow.pin.id,
+                            "gnd",
+                            "GND"
+                        ),
+                }),
+                domEl("button", {
+                    type: "button",
+                    className: "cad-btn cad-btn-sm",
+                    textContent: "⬦ + New External…",
+                    onClick: () =>
+                        createTerminationAndConnectFromComponentsView(
+                            page.id,
+                            pinRow.box.id,
+                            pinRow.conn.id,
+                            pinRow.pin.id,
+                            "external",
+                            "External"
+                        ),
+                }),
+            ]),
+            listEl
+        );
+
+        renderPickerList();
+        pop.hidden = false;
+
+        const rect = anchorBtn.getBoundingClientRect();
+        const popW = pop.offsetWidth || 340;
+        const popH = Math.min(pop.offsetHeight || 420, 460);
+        const left = Math.max(8, Math.min(window.innerWidth - popW - 8, rect.left));
+        const fitsBelow = rect.bottom + 6 + popH <= window.innerHeight - 8;
+        const top = fitsBelow
+            ? rect.bottom + 6
+            : Math.max(8, rect.top - popH - 6);
+        pop.style.left = `${left}px`;
+        pop.style.top = `${top}px`;
+
+        requestAnimationFrame(() => searchInput.focus());
+    }
+
+    function renderWireBadgesForPin(pinRow) {
+        const editable = canEdit();
+        if (!pinRow.isWired && !editable) {
+            return domEl("span", { className: "cad-comp-unwired", textContent: "Unwired" });
+        }
+
+        const chips = pinRow.connections.map((connItem) => {
+            const bg = connItem.wire.stripeColor
+                ? `linear-gradient(135deg, ${connItem.wire.color || "#334155"} 50%, ${connItem.wire.stripeColor} 50%)`
+                : (connItem.wire.color || "#334155");
+            const lbl = connItem.wire.customLabel ? ` [${connItem.wire.customLabel}]` : "";
+            return domEl("span", { className: "cad-comp-wire-chip" }, [
+                domEl("span", { className: "cad-comp-wire-dot", style: { background: bg } }),
+                domEl("span", { textContent: `${connItem.destText}${lbl}` }),
+                editable
+                    ? domEl("button", {
+                          type: "button",
+                          className: "cad-comp-wire-del",
+                          title: "Disconnect wire",
+                          "aria-label": "Disconnect wire",
+                          textContent: "×",
+                          onClick: (e) => {
+                              e.stopPropagation();
+                              disconnectWireFromComponentsView(pinRow.pageId, connItem.wire.id);
+                          },
+                      })
+                    : null,
+            ]);
+        });
+
+        const triggerBtn = editable
+            ? (!pinRow.isWired
+                  ? domEl("button", {
+                        type: "button",
+                        className: "cad-comp-connect-btn",
+                        textContent: "Unwired · Connect ▾",
+                        title: "Choose a pin or termination to connect",
+                        onClick: (e) => {
+                            e.stopPropagation();
+                            openCompWirePicker(e.currentTarget, pinRow);
+                        },
+                    })
+                  : domEl("button", {
+                        type: "button",
+                        className: "cad-comp-add-wire-btn",
+                        textContent: "+",
+                        title: "Add another connection (splice)",
+                        "aria-label": "Add another connection",
+                        onClick: (e) => {
+                            e.stopPropagation();
+                            openCompWirePicker(e.currentTarget, pinRow);
+                        },
+                    }))
+            : null;
+
+        return domEl("div", { className: "cad-comp-conn-cell" }, [...chips, triggerBtn]);
+    }
+
+    function buildPinFieldCells(pinRow) {
+        const pin = pinRow.pin;
+        if (!canEdit()) {
+            return [
+                domEl("td", { className: "cad-comp-pin-num", textContent: pin.number }),
+                domEl("td", { textContent: pin.label || "—" }),
+                domEl("td", { textContent: pin.awg || "—" }),
+                domEl("td", { textContent: pin.breaker || "—" }),
+            ];
+        }
+
+        const handleCellKeyDown = (fieldKey) => (e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            const tr = e.currentTarget.closest("tr");
+            const nextTr = tr ? tr.nextElementSibling : null;
+            const nextInput = nextTr ? nextTr.querySelector(`input[data-comp-field="${fieldKey}"]`) : null;
+            if (nextInput) {
+                nextInput.focus();
+                nextInput.select();
+            } else {
+                e.currentTarget.blur();
+            }
+        };
+
+        const numInput = domEl("input", {
+            type: "text",
+            className: "cad-comp-cell-input pin-num",
+            "data-comp-field": "number",
+            value: String(pin.number ?? ""),
+            maxlength: "12",
+            "aria-label": `Pin ${(pinRow.pinIndex ?? 0) + 1} number`,
+            onKeyDown: handleCellKeyDown("number"),
+            onChange: (e) => {
+                const nextNum = normalizePinNumberToken(e.target.value) || String((pinRow.pinIndex ?? 0) + 1);
+                e.target.value = nextNum;
+                if (nextNum === String(pin.number || "")) return;
+                pushUndo();
+                pin.number = nextNum;
+                renderAll({ skipComponentsView: true });
+            },
+        });
+
+        const labelInput = domEl("input", {
+            type: "text",
+            className: "cad-comp-cell-input pin-label",
+            "data-comp-field": "label",
+            placeholder: "—",
+            value: pin.label || "",
+            maxlength: "120",
+            "aria-label": `Pin ${pin.number} signal label`,
+            onKeyDown: handleCellKeyDown("label"),
+            onChange: (e) => {
+                const nextVal = e.target.value;
+                if (nextVal === (pin.label || "")) return;
+                pushUndo();
+                pin.label = nextVal;
+                renderAll({ skipComponentsView: true });
+            },
+            onPaste: (e) => {
+                const txt = e.clipboardData?.getData("text/plain") || "";
+                if (!txt.includes("\n") && !txt.includes("\t")) return;
+                const { pins: parsedPins } = parseBulkPinsText(txt);
+                if (parsedPins.length <= 1 && !txt.includes("\t")) return;
+                e.preventDefault();
+                pushUndo();
+                applyParsedPinsToPinArray(
+                    pinRow.conn.pins,
+                    parsedPins,
+                    pinRow.pinIndex ?? 0,
+                    true,
+                    (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+                );
+                ensureBoxFitsConnectors(pinRow.box);
+                renderAll();
+            },
+        });
+
+        const awgInput = domEl("input", {
+            type: "text",
+            className: "cad-comp-cell-input pin-awg",
+            "data-comp-field": "awg",
+            placeholder: "—",
+            value: pin.awg || "",
+            maxlength: "16",
+            "aria-label": `Pin ${pin.number} AWG`,
+            onKeyDown: handleCellKeyDown("awg"),
+            onChange: (e) => {
+                const nextVal = e.target.value;
+                if (nextVal === (pin.awg || "")) return;
+                pushUndo();
+                pin.awg = nextVal;
+                renderAll({ skipComponentsView: true });
+            },
+        });
+
+        const breakerInput = domEl("input", {
+            type: "text",
+            className: "cad-comp-cell-input pin-breaker",
+            "data-comp-field": "breaker",
+            placeholder: "—",
+            value: pin.breaker || "",
+            maxlength: "24",
+            "aria-label": `Pin ${pin.number} breaker`,
+            onKeyDown: handleCellKeyDown("breaker"),
+            onChange: (e) => {
+                const nextVal = e.target.value;
+                if (nextVal === (pin.breaker || "")) return;
+                pushUndo();
+                pin.breaker = nextVal;
+                renderAll({ skipComponentsView: true });
+            },
+        });
+
+        return [
+            domEl("td", { className: "cad-comp-pin-num" }, [numInput]),
+            domEl("td", {}, [labelInput]),
+            domEl("td", {}, [awgInput]),
+            domEl("td", {}, [breakerInput]),
+        ];
+    }
+
+    function renderComponentsViewBody(bodyEl, filtered) {
+        const { layout, scope, sortBy, sortDir, collapsedKeys } = state.componentsView;
+        if (filtered.components.length === 0 && filtered.flatRows.length === 0) {
+            bodyEl.replaceChildren(
+                domEl("div", {
+                    className: "cad-comp-empty",
+                    textContent: "No components or pins match your current filter.",
+                })
+            );
+            return;
+        }
+
+        if (layout === "table") {
+            const compareVal = (row) => {
+                if (sortBy === "connector") return row.displayName.toLowerCase();
+                if (sortBy === "pin") {
+                    const num = parseInt(row.pin.number, 10);
+                    return Number.isFinite(num) ? [0, num, row.pin.number] : [1, 0, String(row.pin.number)];
+                }
+                if (sortBy === "label") return (row.pin.label || "").toLowerCase();
+                if (sortBy === "connected") return (row.connectedSummary || "\uffff").toLowerCase();
+                return `${row.box.label}::${row.displayName}`.toLowerCase();
+            };
+            const sortedRows = filtered.flatRows.slice().sort((a, b) => {
+                const va = compareVal(a);
+                const vb = compareVal(b);
+                let cmp = 0;
+                if (Array.isArray(va) && Array.isArray(vb)) {
+                    cmp = va[0] - vb[0] || va[1] - vb[1] || va[2].localeCompare(vb[2]);
+                } else {
+                    cmp = String(va).localeCompare(String(vb));
+                }
+                if (cmp === 0) {
+                    const na = parseInt(a.pin.number, 10);
+                    const nb = parseInt(b.pin.number, 10);
+                    cmp = (Number.isFinite(na) && Number.isFinite(nb))
+                        ? na - nb
+                        : String(a.pin.number).localeCompare(String(b.pin.number));
+                }
+                return sortDir === "desc" ? -cmp : cmp;
+            });
+
+            const makeSortTh = (colKey, text) => {
+                const isAct = sortBy === colKey;
+                const arrow = isAct ? (sortDir === "asc" ? " ▲" : " ▼") : "";
+                return domEl("th", {
+                    className: "sortable",
+                    textContent: `${text}${arrow}`,
+                    onClick: () => {
+                        if (state.componentsView.sortBy === colKey) {
+                            state.componentsView.sortDir = state.componentsView.sortDir === "asc" ? "desc" : "asc";
+                        } else {
+                            state.componentsView.sortBy = colKey;
+                            state.componentsView.sortDir = "asc";
+                        }
+                        renderComponentsView();
+                    },
+                });
+            };
+
+            const table = domEl("table", { className: "cad-comp-table" }, [
+                domEl("thead", {}, [
+                    domEl("tr", {}, [
+                        scope === "project" ? domEl("th", { textContent: "Sheet" }) : null,
+                        makeSortTh("component", "Component"),
+                        makeSortTh("connector", "Connector"),
+                        makeSortTh("pin", "Pin #"),
+                        makeSortTh("label", "Signal / Label"),
+                        domEl("th", { textContent: "AWG" }),
+                        domEl("th", { textContent: "Breaker" }),
+                        makeSortTh("connected", "Connected To"),
+                    ]),
+                ]),
+                domEl(
+                    "tbody",
+                    {},
+                    sortedRows.map((row) =>
+                        domEl(
+                            "tr",
+                            {
+                                onPointerDown: (e) => {
+                                    const tbody = e.currentTarget.parentElement;
+                                    if (tbody) tbody.querySelectorAll("tr.focused-pin-row").forEach((r) => r.classList.remove("focused-pin-row"));
+                                    e.currentTarget.classList.add("focused-pin-row");
+                                    selectComponentFromComponentsView(row.pageId, row.box.id, row.conn.id, { scrollSidebar: false });
+                                },
+                                onFocusIn: (e) => {
+                                    const tbody = e.currentTarget.parentElement;
+                                    if (tbody) tbody.querySelectorAll("tr.focused-pin-row").forEach((r) => r.classList.remove("focused-pin-row"));
+                                    e.currentTarget.classList.add("focused-pin-row");
+                                    selectComponentFromComponentsView(row.pageId, row.box.id, row.conn.id, { scrollSidebar: false });
+                                },
+                            },
+                            [
+                                scope === "project" ? domEl("td", { textContent: row.pageName }) : null,
+                                domEl("td", {}, [
+                                    domEl("button", {
+                                        type: "button",
+                                        className: "cad-comp-link-btn",
+                                        textContent: row.box.label,
+                                        title: "Locate component on schematic",
+                                        onClick: () => focusComponentOnCanvas(row.pageId, row.box.id),
+                                    }),
+                                ]),
+                                domEl("td", {}, [
+                                    domEl("button", {
+                                        type: "button",
+                                        className: "cad-comp-link-btn",
+                                        textContent: row.displayName,
+                                        title: "Locate connector on schematic",
+                                        onClick: () => focusComponentOnCanvas(row.pageId, row.box.id, row.conn.id),
+                                    }),
+                                ]),
+                                ...buildPinFieldCells(row),
+                                domEl("td", {}, [renderWireBadgesForPin(row)]),
+                            ]
+                        )
+                    )
+                ),
+            ]);
+            bodyEl.replaceChildren(domEl("div", { className: "cad-comp-table-wrap" }, [table]));
+            return;
+        }
+
+        // Grouped List view: one card per component box -> collapsible connector blocks -> pin tables
+        const cards = filtered.components.map((comp) => {
+            const box = comp.box;
+            const totalBoxPins = comp.totalBoxPins ?? comp.connectors.reduce((s, c) => s + (c.totalPinCount ?? c.pins.length), 0);
+            const wiredBoxPins = comp.wiredBoxPins ?? comp.connectors.reduce((s, c) => s + c.wiredCount, 0);
+
+            const connBlocks = comp.connectors.length > 0
+                ? comp.connectors.map((cEntry) => {
+                      const isCollapsed = collapsedKeys.has(cEntry.key);
+                      const totalConnPins = cEntry.totalPinCount ?? cEntry.pins.length;
+                      const unwiredConnPins = Math.max(0, totalConnPins - cEntry.wiredCount);
+                      const head = domEl("div", {
+                          className: "cad-comp-conn-head",
+                          onClick: () => {
+                              if (collapsedKeys.has(cEntry.key)) collapsedKeys.delete(cEntry.key);
+                              else collapsedKeys.add(cEntry.key);
+                              selectComponentFromComponentsView(comp.pageId, box.id, cEntry.conn.id, { scrollSidebar: true });
+                              renderComponentsView();
+                          },
+                      }, [
+                          domEl("div", { className: "cad-comp-conn-left" }, [
+                              domEl("span", { textContent: isCollapsed ? "▸" : "▾" }),
+                              domEl("span", { className: "cad-comp-conn-name", textContent: cEntry.displayName }),
+                              domEl("span", {
+                                  className: "cad-comp-badge",
+                                  textContent: `${cEntry.conn.layout || "single"} · ${cEntry.conn.side || "bottom"}`,
+                              }),
+                              domEl("span", {
+                                  className: `cad-comp-badge ${cEntry.wiredCount > 0 ? "wired" : ""}`,
+                                  textContent: `${cEntry.wiredCount}/${totalConnPins} wired`,
+                              }),
+                              unwiredConnPins > 0
+                                  ? domEl("span", {
+                                        className: "cad-comp-badge unwired",
+                                        textContent: `${unwiredConnPins} unwired`,
+                                    })
+                                  : null,
+                          ]),
+                          domEl("button", {
+                              type: "button",
+                              className: "cad-btn cad-btn-sm",
+                              textContent: "🎯 Locate",
+                              onClick: (e) => {
+                                  e.stopPropagation();
+                                  focusComponentOnCanvas(comp.pageId, box.id, cEntry.conn.id);
+                              },
+                          }),
+                      ]);
+
+                      const children = [head];
+                      if (!isCollapsed && cEntry.pins.length > 0) {
+                          const pinTable = domEl(
+                              "table",
+                              {
+                                  className: "cad-comp-table",
+                                  onPointerDown: () =>
+                                      selectComponentFromComponentsView(comp.pageId, box.id, cEntry.conn.id, { scrollSidebar: false }),
+                                  onFocusIn: () =>
+                                      selectComponentFromComponentsView(comp.pageId, box.id, cEntry.conn.id, { scrollSidebar: false }),
+                              },
+                              [
+                                  domEl("thead", {}, [
+                                      domEl("tr", {}, [
+                                          domEl("th", { textContent: "Pin #" }),
+                                          domEl("th", { textContent: "Signal / Label" }),
+                                          domEl("th", { textContent: "AWG" }),
+                                          domEl("th", { textContent: "Breaker" }),
+                                          domEl("th", { textContent: "Connected To" }),
+                                      ]),
+                                  ]),
+                                  domEl(
+                                      "tbody",
+                                      {},
+                                      cEntry.pins.map((pRow) =>
+                                          domEl("tr", {}, [
+                                              ...buildPinFieldCells(pRow),
+                                              domEl("td", {}, [renderWireBadgesForPin(pRow)]),
+                                          ])
+                                      )
+                                  ),
+                              ]
+                          );
+                          children.push(pinTable);
+                      }
+                      const isFocusedConn = state.componentsView.focusedConnId === cEntry.conn.id;
+                      return domEl(
+                          "div",
+                          {
+                              className: `cad-comp-conn-block${isFocusedConn ? " focused-conn-block" : ""}`,
+                              "data-comp-conn-id": cEntry.conn.id,
+                          },
+                          children
+                      );
+                  })
+                : [domEl("p", { className: "cad-micro-note", style: { margin: 0 }, textContent: "No connectors on this component." })];
+
+            return domEl(
+                "article",
+                {
+                    className: `cad-comp-card${state.componentsView.focusedBoxId === box.id ? " focused-comp-card" : ""}`,
+                    "data-comp-box-id": box.id,
+                    style: { borderLeftColor: box.color || "#334155" },
+                },
+                [
+                    domEl(
+                        "div",
+                        {
+                            className: "cad-comp-card-header",
+                            onClick: (e) => {
+                                if (e.target && e.target.closest && e.target.closest("button")) return;
+                                selectComponentFromComponentsView(comp.pageId, box.id, null, { scrollSidebar: false });
+                            },
+                        },
+                        [
+                            domEl("div", { className: "cad-comp-card-title-wrap" }, [
+                                domEl("span", { className: "cad-comp-card-name", textContent: box.label }),
+                                box.subtitle ? domEl("span", { className: "cad-comp-card-sub", textContent: box.subtitle }) : null,
+                                scope === "project" ? domEl("span", { className: "cad-comp-badge", textContent: comp.pageName }) : null,
+                            ]),
+                            domEl("div", { className: "cad-comp-card-meta" }, [
+                                domEl("span", { className: "cad-comp-badge", textContent: `${comp.connectors.length} conn · ${wiredBoxPins}/${totalBoxPins} wired` }),
+                                domEl("button", {
+                                    type: "button",
+                                    className: "cad-btn cad-btn-sm",
+                                    textContent: "🎯 Locate",
+                                    onClick: () => focusComponentOnCanvas(comp.pageId, box.id),
+                                }),
+                            ]),
+                        ]
+                    ),
+                    domEl("div", { className: "cad-comp-conn-list" }, connBlocks),
+                ]
+            );
+        });
+
+        bodyEl.replaceChildren(...cards);
+    }
+
+    function renderComponentsView() {
+        const container = document.getElementById("componentsView");
+        if (!container || !state.componentsView.open) return;
+
+        const rawData = collectComponentsPinData(state.componentsView.scope);
+        const filtered = filterComponentsPinData(rawData);
+        const { scope, layout, pinFilter, query } = state.componentsView;
+
+        let toolbarEl = container.querySelector(".cad-comp-toolbar");
+        let bodyEl = container.querySelector("#componentsViewBody");
+
+        if (!toolbarEl || !bodyEl) {
+            const searchInput = domEl("input", {
+                type: "search",
+                id: "componentsSearchInput",
+                className: "cad-input cad-comp-search",
+                placeholder: "Filter components, connectors, pins...",
+                value: query,
+                onInput: (e) => {
+                    state.componentsView.query = e.target.value;
+                    renderComponentsView();
+                },
+            });
+
+            toolbarEl = domEl("div", { className: "cad-comp-toolbar" }, [
+                domEl("div", { className: "cad-comp-toolbar-left" }, [
+                    domEl("span", { className: "cad-comp-title", textContent: "Components & Pins" }),
+                    domEl("div", { id: "componentsStatsPills", className: "cad-comp-stats" }),
+                ]),
+                domEl("div", { className: "cad-comp-toolbar-right" }, [
+                    domEl("div", { className: "cad-seg-group", "data-seg": "scope" }, [
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-seg-btn cad-scope-sheet-btn",
+                            "data-val": "sheet",
+                            textContent: "Current Sheet",
+                            onClick: () => {
+                                state.componentsView.scope = "sheet";
+                                renderComponentsView();
+                                renderPageTabs();
+                            },
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-seg-btn",
+                            "data-val": "project",
+                            textContent: "All Sheets",
+                            onClick: () => {
+                                state.componentsView.scope = "project";
+                                renderComponentsView();
+                                renderPageTabs();
+                            },
+                        }),
+                    ]),
+                    domEl("div", { className: "cad-seg-group", "data-seg": "layout" }, [
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-seg-btn",
+                            "data-val": "grouped",
+                            textContent: "Grouped List",
+                            onClick: () => {
+                                state.componentsView.layout = "grouped";
+                                renderComponentsView();
+                            },
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-seg-btn",
+                            "data-val": "table",
+                            textContent: "Pin Table",
+                            onClick: () => {
+                                state.componentsView.layout = "table";
+                                renderComponentsView();
+                            },
+                        }),
+                    ]),
+                    domEl("div", { className: "cad-seg-group", "data-seg": "pinFilter" }, [
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-seg-btn",
+                            "data-val": "all",
+                            textContent: "All",
+                            onClick: () => {
+                                state.componentsView.pinFilter = "all";
+                                renderComponentsView();
+                            },
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-seg-btn",
+                            "data-val": "wired",
+                            textContent: "Wired",
+                            onClick: () => {
+                                state.componentsView.pinFilter = "wired";
+                                renderComponentsView();
+                            },
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-seg-btn",
+                            "data-val": "unwired",
+                            textContent: "Unwired",
+                            onClick: () => {
+                                state.componentsView.pinFilter = "unwired";
+                                renderComponentsView();
+                            },
+                        }),
+                    ]),
+                    searchInput,
+                    domEl("button", {
+                        type: "button",
+                        id: "componentsCollapseToggleBtn",
+                        className: "cad-btn cad-btn-sm",
+                        textContent: "Collapse All",
+                        onClick: () => {
+                            const cur = filterComponentsPinData(collectComponentsPinData(state.componentsView.scope));
+                            const allKeys = cur.components.flatMap((c) => c.connectors.map((cn) => cn.key));
+                            const allCollapsed = allKeys.length > 0 && allKeys.every((k) => state.componentsView.collapsedKeys.has(k));
+                            if (allCollapsed) {
+                                state.componentsView.collapsedKeys.clear();
+                            } else {
+                                allKeys.forEach((k) => state.componentsView.collapsedKeys.add(k));
+                            }
+                            renderComponentsView();
+                        },
+                    }),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        textContent: "⬇ CSV",
+                        title: "Download components & pins table as CSV",
+                        onClick: () => exportComponentsCsv(filterComponentsPinData(collectComponentsPinData(state.componentsView.scope))),
+                    }),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        textContent: "↗ New Tab",
+                        title: "Open printable table in a new browser tab",
+                        onClick: () => openComponentsInNewTab(filterComponentsPinData(collectComponentsPinData(state.componentsView.scope))),
+                    }),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        textContent: "🗺 Schematic",
+                        title: "Return to schematic canvas",
+                        onClick: () => toggleComponentsView(false),
+                    }),
+                ]),
+            ]);
+
+            bodyEl = domEl("div", { id: "componentsViewBody", className: "cad-comp-scroll" });
+            container.replaceChildren(toolbarEl, bodyEl);
+        }
+
+        const statsEl = toolbarEl.querySelector("#componentsStatsPills");
+        if (statsEl) {
+            statsEl.replaceChildren(
+                domEl("span", { className: "cad-comp-stat-pill", textContent: `${filtered.totals.componentCount} components` }),
+                domEl("span", { className: "cad-comp-stat-pill", textContent: `${filtered.totals.connectorCount} connectors` }),
+                domEl("span", { className: "cad-comp-stat-pill", textContent: `${filtered.totals.wiredPins}/${filtered.totals.totalPins} pins wired` })
+            );
+        }
+        const curSheetName = activePage()?.name || "Current Sheet";
+        const totalSheetCount = (state.project?.pages || []).length;
+        toolbarEl.querySelectorAll('.cad-seg-group[data-seg="scope"] .cad-seg-btn').forEach((b) => {
+            b.classList.toggle("active", b.dataset.val === scope);
+            if (b.dataset.val === "sheet") {
+                b.textContent = `📄 ${curSheetName}`;
+                b.title = `Show components only on active sheet: ${curSheetName}`;
+            } else if (b.dataset.val === "project") {
+                b.textContent = `All Sheets (${totalSheetCount})`;
+                b.title = `Show components across all ${totalSheetCount} sheets in project`;
+            }
+        });
+        toolbarEl.querySelectorAll('.cad-seg-group[data-seg="layout"] .cad-seg-btn').forEach((b) => {
+            b.classList.toggle("active", b.dataset.val === layout);
+        });
+        toolbarEl.querySelectorAll('.cad-seg-group[data-seg="pinFilter"] .cad-seg-btn').forEach((b) => {
+            b.classList.toggle("active", b.dataset.val === pinFilter);
+        });
+        const searchEl = toolbarEl.querySelector("#componentsSearchInput");
+        if (searchEl && document.activeElement !== searchEl) {
+            searchEl.value = query || "";
+        }
+        const collapseBtn = toolbarEl.querySelector("#componentsCollapseToggleBtn");
+        if (collapseBtn) {
+            collapseBtn.hidden = layout !== "grouped";
+            const allKeys = filtered.components.flatMap((c) => c.connectors.map((cn) => cn.key));
+            const allCollapsed = allKeys.length > 0 && allKeys.every((k) => state.componentsView.collapsedKeys.has(k));
+            collapseBtn.textContent = allCollapsed ? "Expand All" : "Collapse All";
+        }
+
+        const prevBodyScrollTop = bodyEl.scrollTop;
+        const prevTableWrap = bodyEl.querySelector(".cad-comp-table-wrap");
+        const prevTableTop = prevTableWrap ? prevTableWrap.scrollTop : 0;
+        const prevTableLeft = prevTableWrap ? prevTableWrap.scrollLeft : 0;
+
+        renderComponentsViewBody(bodyEl, filtered);
+
+        bodyEl.scrollTop = prevBodyScrollTop;
+        const nextTableWrap = bodyEl.querySelector(".cad-comp-table-wrap");
+        if (nextTableWrap) {
+            nextTableWrap.scrollTop = prevTableTop;
+            nextTableWrap.scrollLeft = prevTableLeft;
+        }
+    }
+
+    function syncComponentsViewVisibility() {
+        const container = document.getElementById("componentsView");
+        if (!container) return;
+        const isOpen = Boolean(state.componentsView.open);
+        container.hidden = !isOpen;
+        if (isOpen) {
+            renderComponentsView();
+        }
+    }
+
+    function scrollContainerToElement(container, el, pad = 12) {
+        if (!container || !el) return;
+        const cRect = container.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        if (!cRect.height) return;
+        const targetTop = Math.max(0, container.scrollTop + (elRect.top - cRect.top) - pad);
+        container.scrollTo({ top: targetTop, behavior: "smooth" });
+    }
+
+    function scrollComponentsViewToTarget(boxId, connId = null) {
+        const bodyEl = document.getElementById("componentsViewBody");
+        if (!bodyEl) return;
+        let targetEl = null;
+        if (connId) {
+            for (const el of bodyEl.querySelectorAll("[data-comp-conn-id]")) {
+                if (el.getAttribute("data-comp-conn-id") === connId) {
+                    targetEl = el;
+                    break;
+                }
+            }
+        }
+        if (!targetEl && boxId) {
+            for (const el of bodyEl.querySelectorAll("[data-comp-box-id]")) {
+                if (el.getAttribute("data-comp-box-id") === boxId) {
+                    targetEl = el;
+                    break;
+                }
+            }
+        }
+        scrollContainerToElement(bodyEl, targetEl, 12);
+    }
+
+    function scrollInspectorToConnector(connId) {
+        if (!connId) return;
+        const inspectorAside = document.getElementById("rightInspector");
+        if (!inspectorAside) return;
+        for (const card of inspectorAside.querySelectorAll("[data-inspector-conn-id]")) {
+            if (card.getAttribute("data-inspector-conn-id") === connId) {
+                scrollContainerToElement(inspectorAside, card, 12);
+                break;
+            }
+        }
+    }
+
+    function selectComponentFromComponentsView(pageId, boxId, connId = null, { scrollSidebar = true } = {}) {
+        if (!boxId) return;
+        const targetPageId = pageId || state.activePageId;
+        const pageChanged = Boolean(targetPageId && state.activePageId !== targetPageId);
+        if (pageChanged) {
+            state.activePageId = targetPageId;
+        }
+        const page = activePage();
+        const box = page ? (page.boxes || []).find((b) => b.id === boxId) : null;
+        if (!box) return;
+
+        const nextConnId = connId || null;
+        const nextSelConn = nextConnId
+            ? { boxId: box.id, connId: nextConnId }
+            : ((box.connectors || []).length === 1 ? { boxId: box.id, connId: box.connectors[0].id } : null);
+
+        const alreadySynced =
+            !pageChanged &&
+            state.selection &&
+            state.selection.type === "box" &&
+            state.selection.id === box.id &&
+            state.multiSelectedIds.size === 0 &&
+            state.componentsView.focusedBoxId === box.id &&
+            (state.componentsView.focusedConnId || null) === nextConnId &&
+            (state.selectedConnector?.connId || null) === (nextSelConn?.connId || null);
+
+        state.selection = { type: "box", id: box.id };
+        state.multiSelectedIds.clear();
+        state.selectedConnector = nextSelConn;
+        state.componentsView.focusedBoxId = box.id;
+        state.componentsView.focusedConnId = nextConnId;
+
+        const bodyEl = document.getElementById("componentsViewBody");
+        if (bodyEl) {
+            bodyEl.querySelectorAll("[data-comp-box-id]").forEach((card) => {
+                card.classList.toggle("focused-comp-card", card.getAttribute("data-comp-box-id") === box.id);
+            });
+            bodyEl.querySelectorAll("[data-comp-conn-id]").forEach((blk) => {
+                blk.classList.toggle("focused-conn-block", Boolean(nextConnId && blk.getAttribute("data-comp-conn-id") === nextConnId));
+            });
+        }
+
+        if (!alreadySynced) {
+            renderAll({ skipComponentsView: true });
+        }
+        if (nextConnId && scrollSidebar) {
+            requestAnimationFrame(() => scrollInspectorToConnector(nextConnId));
+        }
+    }
+
+    function toggleComponentsView(forceOpen = null) {
+        const next = forceOpen === null ? !state.componentsView.open : Boolean(forceOpen);
+        state.componentsView.open = next;
+        if (!next) {
+            state.componentsView.focusedBoxId = null;
+            state.componentsView.focusedConnId = null;
+            closeCompWirePicker();
+        } else if (state.selection && state.selection.type === "box") {
+            state.componentsView.focusedBoxId = state.selection.id;
+            state.componentsView.focusedConnId = state.selectedConnector?.connId || null;
+        }
+        renderPageTabs();
+        const page = activePage();
+        if (page) updateToolbarButtons(page);
+        syncComponentsViewVisibility();
+        renderInspector();
+    }
+
+    function openComponentInComponentsView(pageId, boxId) {
+        if (!boxId) return;
+        const targetPageId = pageId || state.activePageId;
+        if (targetPageId && state.activePageId !== targetPageId) {
+            state.activePageId = targetPageId;
+        }
+        const page = activePage();
+        const box = page ? (page.boxes || []).find((b) => b.id === boxId) : null;
+        if (box) {
+            state.selection = { type: "box", id: box.id };
+            state.multiSelectedIds.clear();
+            state.selectedConnector = (box.connectors || []).length === 1
+                ? { boxId: box.id, connId: box.connectors[0].id }
+                : null;
+        }
+        state.componentsView.open = true;
+        state.componentsView.scope = "sheet";
+        state.componentsView.layout = "grouped";
+        state.componentsView.pinFilter = "all";
+        state.componentsView.query = "";
+        state.componentsView.focusedBoxId = boxId;
+        state.componentsView.focusedConnId = null;
+        if (box) {
+            for (const c of box.connectors || []) {
+                state.componentsView.collapsedKeys.delete(`${page.id}::${box.id}::${c.id}`);
+            }
+        }
+        renderPageTabs();
+        if (page) updateToolbarButtons(page);
+        syncComponentsViewVisibility();
+        renderInspector();
+        requestAnimationFrame(() => scrollComponentsViewToTarget(boxId));
     }
 
     // =========================================================================
     // RIGHT INSPECTOR
     // =========================================================================
+    function buildInspectorComponentSwitcher(page) {
+        if (!state.componentsView.open || !page || !(page.boxes || []).length) return null;
+        const curBoxId = state.selection && state.selection.type === "box" ? state.selection.id : "";
+        const selectEl = domEl(
+            "select",
+            {
+                id: "inspectorCompSwitcher",
+                className: "cad-select cad-select-sm",
+                "aria-label": "Inspect component",
+                onChange: (e) => {
+                    const nextId = e.target.value;
+                    if (!nextId) return;
+                    const nextBox = (page.boxes || []).find((b) => b.id === nextId);
+                    if (!nextBox) return;
+                    state.selection = { type: "box", id: nextBox.id };
+                    state.multiSelectedIds.clear();
+                    state.selectedConnector =
+                        (nextBox.connectors || []).length === 1
+                            ? { boxId: nextBox.id, connId: nextBox.connectors[0].id }
+                            : null;
+                    state.componentsView.focusedBoxId = nextBox.id;
+                    state.componentsView.focusedConnId = null;
+                    renderAll();
+                    requestAnimationFrame(() => scrollComponentsViewToTarget(nextBox.id));
+                },
+            },
+            [
+                !curBoxId
+                    ? domEl("option", { value: "", textContent: "Select component to inspect…" })
+                    : null,
+                ...(page.boxes || []).map((b) =>
+                    domEl("option", {
+                        value: b.id,
+                        selected: b.id === curBoxId,
+                        textContent: `${b.label || "Component"} (${(b.connectors || []).length} conn)`,
+                    })
+                ),
+            ]
+        );
+        return domEl("div", { className: "cad-insp-card cad-insp-comp-switcher" }, [
+            domEl("label", { className: "cad-field-label" }, [
+                domEl("span", { textContent: "Inspect Component" }),
+                selectEl,
+            ]),
+        ]);
+    }
+
     function renderInspector() {
         const body = document.getElementById("inspectorBody");
         const page = activePage();
@@ -5664,7 +7436,7 @@
                     domEl("p", { className: "cad-micro-note", textContent: "• Shift+Click multiple boxes/terminations to drag them together." }),
                 ]),
             ];
-            body.replaceChildren(...sheetCards.filter(Boolean));
+            body.replaceChildren(...[buildInspectorComponentSwitcher(page), ...sheetCards].filter(Boolean));
             restoreInspectorScroll();
             return;
         }
@@ -5705,9 +7477,43 @@
             const connectorsLocked = isFreeformConnectorsLocked(box);
             const connCards = (box.connectors || []).map((conn) => {
                 const isExp = state.expandedConnectorId === conn.id;
+                const isSelConn = Boolean(
+                    state.selectedConnector &&
+                    state.selectedConnector.boxId === box.id &&
+                    state.selectedConnector.connId === conn.id
+                );
                 return domEl("div", {
-                    className: isExp ? "cad-insp-card active-conn-card" : "cad-insp-card",
+                    className: (isExp || isSelConn) ? "cad-insp-card active-conn-card" : "cad-insp-card",
                     "data-inspector-conn-id": conn.id,
+                    onPointerDown: () => {
+                        state.selectedConnector = { boxId: box.id, connId: conn.id };
+                        state.componentsView.focusedBoxId = box.id;
+                        state.componentsView.focusedConnId = conn.id;
+                        body.querySelectorAll("[data-inspector-conn-id]").forEach((cardEl) => {
+                            cardEl.classList.toggle(
+                                "active-conn-card",
+                                cardEl.getAttribute("data-inspector-conn-id") === conn.id
+                            );
+                        });
+                        if (state.componentsView.open) {
+                            const collapseKey = `${page.id}::${box.id}::${conn.id}`;
+                            if (state.componentsView.collapsedKeys.has(collapseKey)) {
+                                state.componentsView.collapsedKeys.delete(collapseKey);
+                                renderComponentsView();
+                            } else {
+                                const viewBody = document.getElementById("componentsViewBody");
+                                if (viewBody) {
+                                    viewBody.querySelectorAll("[data-comp-box-id]").forEach((c) => {
+                                        c.classList.toggle("focused-comp-card", c.getAttribute("data-comp-box-id") === box.id);
+                                    });
+                                    viewBody.querySelectorAll("[data-comp-conn-id]").forEach((b) => {
+                                        b.classList.toggle("focused-conn-block", b.getAttribute("data-comp-conn-id") === conn.id);
+                                    });
+                                }
+                            }
+                            requestAnimationFrame(() => scrollComponentsViewToTarget(box.id, conn.id));
+                        }
+                    },
                 }, [
                     domEl("div", { className: "cad-row-inline" }, [
                         domEl("input", {
@@ -5747,8 +7553,9 @@
                                 renderAll();
                             },
                         }, [
-                            domEl("option", { value: "single", textContent: "Single Row", selected: conn.layout !== "dual-dsub" && conn.layout !== "triple-dsub" && conn.layout !== "circular" }),
+                            domEl("option", { value: "single", textContent: "Single Row", selected: conn.layout !== "dual-dsub" && conn.layout !== "dual-grid" && conn.layout !== "triple-dsub" && conn.layout !== "circular" }),
                             domEl("option", { value: "dual-dsub", textContent: "2-Row D-Sub", selected: conn.layout === "dual-dsub" }),
+                            domEl("option", { value: "dual-grid", textContent: "2-Row Grid (2×N)", selected: conn.layout === "dual-grid" }),
                             domEl("option", { value: "triple-dsub", textContent: "3-Row HD D-Sub", selected: conn.layout === "triple-dsub" }),
                             domEl("option", { value: "circular", textContent: "Circular (LEMO)", selected: conn.layout === "circular" }),
                         ]),
@@ -6064,7 +7871,8 @@
                 ]);
             });
 
-            body.replaceChildren(
+            body.replaceChildren(...[
+                buildInspectorComponentSwitcher(page),
                 domEl("div", { className: "cad-section-title", textContent: "Box Properties" }),
                 domEl("div", { className: "cad-insp-card" }, [
                     isFreeform
@@ -6201,7 +8009,7 @@
                 domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: `Connectors (${box.connectors.length})` }),
                 addConnSelect,
                 ...connCards
-            );
+            ].filter(Boolean));
             restoreInspectorScroll();
             return;
         }
@@ -6856,6 +8664,10 @@
         state.selection = { type: "box", id: box.id };
         state.multiSelectedIds.clear();
         state.expandedConnectorId = conn.id;
+        if (state.componentsView.open) {
+            state.componentsView.open = false;
+            closeCompWirePicker();
+        }
         renderAll();
         const hud = document.getElementById("hoverHud");
         if (hud) {
@@ -7577,6 +9389,10 @@
             if (pinPop && !pinPop.hidden && !pinPop.contains(e.target) && !(pinColorPopoverAnchor && pinColorPopoverAnchor.contains(e.target))) {
                 closePinColorPopover();
             }
+            const compWirePop = document.getElementById("compWirePickerPopover");
+            if (compWirePop && !compWirePop.hidden && !compWirePop.contains(e.target) && !(compWirePickerAnchor && compWirePickerAnchor.contains(e.target))) {
+                closeCompWirePicker();
+            }
         });
 
         document.addEventListener("pointerdown", (e) => {
@@ -7597,6 +9413,11 @@
                 const pinPop = document.getElementById("pinColorPopover");
                 if (pinPop && !pinPop.hidden) {
                     closePinColorPopover();
+                    return;
+                }
+                const compWirePop = document.getElementById("compWirePickerPopover");
+                if (compWirePop && !compWirePop.hidden) {
+                    closeCompWirePicker();
                     return;
                 }
                 const wgModal = document.getElementById("wireGroupModal");
@@ -7645,6 +9466,10 @@
                     state.drag = null;
                     renderOverlayLayer();
                     hud.hidden = true;
+                    return;
+                }
+                if (state.componentsView.open) {
+                    toggleComponentsView(false);
                     return;
                 }
             }
@@ -7791,8 +9616,12 @@
             closeConnectorMenu();
         });
 
+        let lastBoxClick = null; // { pageId, boxId, time, clientX, clientY }
+
         svg.addEventListener("pointerdown", (e) => {
             closeConnectorMenu();
+            const prevBoxClick = lastBoxClick;
+            lastBoxClick = null;
             const page = activePage();
             if (!page) return;
             setHoveredWire(page, null);
@@ -8103,6 +9932,13 @@
                         renderAll();
                         return;
                     }
+                    const prevSelConnId = state.selectedConnector && state.selectedConnector.boxId === bid ? state.selectedConnector.connId : null;
+                    const prevExpandedConnId = state.expandedConnectorId;
+                    const alreadySoleSelected =
+                        state.selection &&
+                        state.selection.type === "box" &&
+                        state.selection.id === bid &&
+                        state.multiSelectedIds.size === 0;
                     if (!state.multiSelectedIds.has(bid)) {
                         state.multiSelectedIds.clear();
                     }
@@ -8116,6 +9952,12 @@
                     } else {
                         state.selectedConnector = null;
                     }
+                    const nextSelConnId = state.selectedConnector && state.selectedConnector.boxId === bid ? state.selectedConnector.connId : null;
+                    const selectionUnchanged =
+                        alreadySoleSelected &&
+                        nextSelConnId === prevSelConnId &&
+                        state.expandedConnectorId === prevExpandedConnId;
+                    const canBoxDblClick = !e.shiftKey && e.button === 0 && !clickedConnId && state.tool === "select";
 
                     if (isFreeformBox(box) && !isFreeformConnectorsLocked(box) && clickedConnId && !e.shiftKey && canEdit()) {
                         const clickedConn = (box.connectors || []).find((c) => c.id === clickedConnId);
@@ -8132,11 +9974,8 @@
                                 moved: false,
                             };
                             svg.setPointerCapture(e.pointerId);
-                            renderAll();
-                            requestAnimationFrame(() => {
-                                document.querySelector(`[data-inspector-conn-id="${clickedConnId}"]`)
-                                    ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                            });
+                            if (!selectionUnchanged) renderAll();
+                            requestAnimationFrame(() => scrollInspectorToConnector(clickedConnId));
                             return;
                         }
                     }
@@ -8153,16 +9992,27 @@
                             boxes: movingBoxes.map((b) => ({ item: b, origX: b.x, origY: b.y })),
                             terms: movingTerms.map((t) => ({ item: t, origX: t.x, origY: t.y })),
                             startWorld: worldPt,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            clickBoxId: canBoxDblClick ? box.id : null,
+                            prevBoxClick: canBoxDblClick ? prevBoxClick : null,
                             moved: false,
                         };
                         svg.setPointerCapture(e.pointerId);
+                    } else if (canBoxDblClick) {
+                        state.drag = {
+                            kind: "box-click",
+                            primaryBox: box,
+                            clickBoxId: box.id,
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            prevBoxClick,
+                            moved: false,
+                        };
                     }
-                    renderAll();
+                    if (!selectionUnchanged) renderAll();
                     if (clickedConnId) {
-                        requestAnimationFrame(() => {
-                            document.querySelector(`[data-inspector-conn-id="${clickedConnId}"]`)
-                                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                        });
+                        requestAnimationFrame(() => scrollInspectorToConnector(clickedConnId));
                     }
                     return;
                 }
@@ -8535,6 +10385,30 @@
                     }
                 }
                 renderAll();
+            } else if ((drag.kind === "group-move" || drag.kind === "box-click") && !drag.moved && drag.clickBoxId && page) {
+                const movedPx = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
+                if (movedPx <= 6) {
+                    const now = performance.now();
+                    const prev = drag.prevBoxClick;
+                    if (
+                        prev &&
+                        prev.pageId === page.id &&
+                        prev.boxId === drag.clickBoxId &&
+                        now - prev.time <= 420 &&
+                        Math.hypot(e.clientX - prev.clientX, e.clientY - prev.clientY) <= 8
+                    ) {
+                        lastBoxClick = null;
+                        openComponentInComponentsView(page.id, drag.clickBoxId);
+                    } else {
+                        lastBoxClick = {
+                            pageId: page.id,
+                            boxId: drag.clickBoxId,
+                            time: now,
+                            clientX: e.clientX,
+                            clientY: e.clientY,
+                        };
+                    }
+                }
             } else if (drag.kind === "freeform-conn") {
                 hud.hidden = true;
                 if (drag.moved && page) {
@@ -8571,10 +10445,11 @@
             state.expandedConnectorId = connId;
             renderAll();
             requestAnimationFrame(() => {
+                const inspectorAside = document.getElementById("rightInspector");
                 if (focusPinId) {
                     const pinInput = document.querySelector(`[data-inspector-pin-id="${focusPinId}"]`);
                     if (pinInput) {
-                        pinInput.scrollIntoView({ behavior: "smooth", block: "center" });
+                        scrollContainerToElement(inspectorAside, pinInput, 64);
                         if (canEdit()) {
                             pinInput.focus();
                             pinInput.select();
@@ -8582,8 +10457,7 @@
                         return;
                     }
                 }
-                const card = document.querySelector(`[data-inspector-conn-id="${connId}"]`);
-                if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                scrollInspectorToConnector(connId);
                 if (focusConnLabel && canEdit()) {
                     const connInput = document.querySelector(`[data-inspector-conn-label="${connId}"]`);
                     if (connInput) {
@@ -8594,8 +10468,9 @@
             });
         }
 
-        // Double-click: pin/connector -> open inspector editor; wire -> add bend; header -> rename box; termination -> rename term
+        // Double-click: pin/connector -> open inspector editor; wire -> add bend; termination -> rename term; note -> focus editor; box -> open in Components & Pins
         svg.addEventListener("dblclick", (e) => {
+            if (state.componentsView.open) return;
             const page = activePage();
             if (!page) return;
             const t = e.target;
@@ -8615,10 +10490,9 @@
                 return;
             }
 
-            if (!canEdit()) return;
-
             const wireId = t.getAttribute("data-wire-id");
             if (wireId) {
+                if (!canEdit()) return;
                 const wire = page.wires.find((w) => w.id === wireId);
                 if (!wire) return;
                 pushUndo();
@@ -8633,6 +10507,7 @@
 
             const termEl = t.closest ? t.closest("[data-term-id]") : null;
             if (termEl) {
+                if (!canEdit()) return;
                 const term = page.terminations.find((x) => x.id === termEl.getAttribute("data-term-id"));
                 if (term) {
                     const nextLbl = prompt("Termination label:", term.label || "");
@@ -8645,22 +10520,9 @@
                 return;
             }
 
-            const boxHeaderId = t.getAttribute("data-box-header");
-            if (boxHeaderId) {
-                const box = page.boxes.find((b) => b.id === boxHeaderId);
-                if (box) {
-                    const nextLbl = prompt("Rename box:", box.label);
-                    if (nextLbl && nextLbl.trim()) {
-                        pushUndo();
-                        box.label = nextLbl.trim();
-                        renderAll();
-                    }
-                }
-                return;
-            }
-
             const noteEl = t.closest ? t.closest("[data-note-id]") : null;
             if (noteEl) {
+                if (!canEdit()) return;
                 const nid = noteEl.getAttribute("data-note-id");
                 const note = (page.notes || []).find((n) => n.id === nid);
                 if (note) {
@@ -8675,6 +10537,45 @@
                         }
                     });
                 }
+                return;
+            }
+
+            let box = null;
+            const boxEl = t.closest ? t.closest("[data-box-id]") : null;
+            if (boxEl) {
+                const bid = boxEl.getAttribute("data-box-id");
+                box = (page.boxes || []).find((b) => b.id === bid) || null;
+            } else {
+                const pt = screenToWorld(e.clientX, e.clientY);
+                const boxes = page.boxes || [];
+                for (let i = boxes.length - 1; i >= 0; i--) {
+                    const candidate = boxes[i];
+                    if (
+                        pt.x >= candidate.x &&
+                        pt.x <= candidate.x + candidate.width &&
+                        pt.y >= candidate.y &&
+                        pt.y <= candidate.y + candidate.height
+                    ) {
+                        const layouts = computeBoxConnectorsLayout(candidate);
+                        let inConnector = false;
+                        for (const layout of layouts.values()) {
+                            if (
+                                pt.x >= layout.cx &&
+                                pt.x <= layout.cx + layout.cw &&
+                                pt.y >= layout.cy &&
+                                pt.y <= layout.cy + layout.ch
+                            ) {
+                                inConnector = true;
+                                break;
+                            }
+                        }
+                        if (!inConnector) box = candidate;
+                        break;
+                    }
+                }
+            }
+            if (box) {
+                openComponentInComponentsView(page.id, box.id);
             }
         });
     }
@@ -9417,6 +11318,15 @@
         });
         document.getElementById("deconflictNowBtn")?.addEventListener("click", () => {
             deconflictAllWiresOnPage(activePage());
+        });
+        document.getElementById("toggleComponentsTabBtn")?.addEventListener("click", () => {
+            toggleComponentsView();
+        });
+        document.getElementById("viewModeSchematicBtn")?.addEventListener("click", () => {
+            toggleComponentsView(false);
+        });
+        document.getElementById("viewModeComponentsBtn")?.addEventListener("click", () => {
+            toggleComponentsView(true);
         });
 
         document.getElementById("searchInput")?.addEventListener("keydown", (e) => {
