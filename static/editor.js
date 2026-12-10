@@ -1100,9 +1100,17 @@
         state.wireAutoLaneCoord.clear();
         state.wireAutoRoutePts.clear();
         if (page.autoDeconflictWires !== false) {
+            const cableBundles = detectFullyConnectedCableBundles(page);
+            const bundledWireIds = new Set();
+            for (const bundle of cableBundles) {
+                for (const item of bundle.autoWires) {
+                    bundledWireIds.add(item.wire.id);
+                }
+            }
             const sameSideGroups = { top: [], bottom: [], left: [], right: [] };
             const facingGroups = { H: [], V: [] };
             for (const w of page.wires || []) {
+                if (bundledWireIds.has(w.id)) continue;
                 const a = resolveEndpointGeom(page, w.from);
                 const b = resolveEndpointGeom(page, w.to);
                 if (!a || !b) continue;
@@ -1194,7 +1202,7 @@
                     });
                 }
             }
-            resolveGeometricWireOverlaps(page, connObstacles);
+            resolveGeometricWireOverlaps(page, connObstacles, cableBundles, bundledWireIds);
         }
     }
 
@@ -1561,7 +1569,370 @@
         return modified ? cur : null;
     }
 
-    function resolveGeometricWireOverlaps(page, connObstacles = []) {
+    function detectFullyConnectedCableBundles(page) {
+        const connMeta = new Map();
+        for (const box of page.boxes || []) {
+            for (const conn of box.connectors || []) {
+                const key = `${box.id}::${conn.id}`;
+                connMeta.set(key, { box, conn, pinCount: (conn.pins || []).length });
+            }
+        }
+        const connWireCount = new Map();
+        const pairMap = new Map();
+
+        for (const w of page.wires || []) {
+            const kA = w.from && w.from.type === "pin" ? `${w.from.boxId}::${w.from.connectorId}` : null;
+            const kB = w.to && w.to.type === "pin" ? `${w.to.boxId}::${w.to.connectorId}` : null;
+            if (kA) connWireCount.set(kA, (connWireCount.get(kA) || 0) + 1);
+            if (kB) connWireCount.set(kB, (connWireCount.get(kB) || 0) + 1);
+            if (!kA || !kB || kA === kB) continue;
+
+            const ordered = kA < kB ? [kA, kB, w.from, w.to] : [kB, kA, w.to, w.from];
+            const pairKey = `${ordered[0]}<->${ordered[1]}`;
+            if (!pairMap.has(pairKey)) {
+                pairMap.set(pairKey, {
+                    keyA: ordered[0],
+                    keyB: ordered[1],
+                    wires: [],
+                    pinsA: new Set(),
+                    pinsB: new Set(),
+                });
+            }
+            const entry = pairMap.get(pairKey);
+            entry.wires.push({ wire: w, epA: ordered[2], epB: ordered[3] });
+            entry.pinsA.add(ordered[2].pinId);
+            entry.pinsB.add(ordered[3].pinId);
+        }
+
+        const bundles = [];
+        for (const entry of pairMap.values()) {
+            const metaA = connMeta.get(entry.keyA);
+            const metaB = connMeta.get(entry.keyB);
+            if (!metaA || !metaB) continue;
+            const n = metaA.pinCount;
+            if (n < 2 || metaB.pinCount !== n) continue;
+            if (entry.wires.length !== n) continue;
+            if (connWireCount.get(entry.keyA) !== n || connWireCount.get(entry.keyB) !== n) continue;
+            if (entry.pinsA.size !== n || entry.pinsB.size !== n) continue;
+
+            const autoWires = [];
+            for (const item of entry.wires) {
+                const w = item.wire;
+                const isManual = Boolean(
+                    (w.waypoints && w.waypoints.length > 0) ||
+                    (typeof w.midCoord === "number" && Number.isFinite(w.midCoord))
+                );
+                if (isManual) continue;
+                const a = resolveEndpointGeom(page, item.epA);
+                const b = resolveEndpointGeom(page, item.epB);
+                if (!a || !b) continue;
+                autoWires.push({ wire: w, a, b });
+            }
+            if (autoWires.length < 2) continue;
+            bundles.push({
+                keyA: entry.keyA,
+                keyB: entry.keyB,
+                metaA,
+                metaB,
+                autoWires,
+            });
+        }
+        return bundles;
+    }
+
+    function segTangentAndNormal(p0, p1) {
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.5) return null;
+        const tx = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0;
+        const ty = Math.abs(dy) > Math.abs(dx) ? Math.sign(dy) : 0;
+        // Left-hand screen normal of unit tangent (tx, ty)
+        return { tx, ty, nx: ty, ny: -tx, isHoriz: tx !== 0 };
+    }
+
+    function sideUnitVector(side) {
+        if (side === "top") return { tx: 0, ty: -1, nx: -1, ny: 0, isHoriz: false };
+        if (side === "bottom") return { tx: 0, ty: 1, nx: 1, ny: 0, isHoriz: false };
+        if (side === "left") return { tx: -1, ty: 0, nx: 0, ny: 1, isHoriz: true };
+        return { tx: 1, ty: 0, nx: 0, ny: -1, isHoriz: true };
+    }
+
+    function buildRibbonBandConflictChecker(inflatedObs, occVert, occHoriz, halfW, excludeKeys) {
+        const bandMargin = halfW + 5;
+        return (axis, coord, minSpan, maxSpan) => {
+            if (segmentHitsConnectorObstacle(axis, coord, minSpan, maxSpan, inflatedObs, excludeKeys)) {
+                return true;
+            }
+            const occ = axis === "H" ? occHoriz : occVert;
+            return occ.some(
+                (seg) =>
+                    Math.abs(seg.coord - coord) <= bandMargin &&
+                    Math.min(seg.max, maxSpan) - Math.max(seg.min, minSpan) > -bandMargin
+            );
+        };
+    }
+
+    function buildCableSpinePolyline(bundle, connObstacles, occVert, occHoriz) {
+        const { keyA, keyB, metaA, metaB, autoWires } = bundle;
+        const n = autoWires.length;
+        const halfW = ((n - 1) * GRID_SIZE) / 2;
+        const exitPad = Math.ceil((16 + halfW + 10) / GRID_SIZE) * GRID_SIZE;
+
+        const avgX = (arr, pick) => arr.reduce((s, it) => s + pick(it).x, 0) / arr.length;
+        const avgY = (arr, pick) => arr.reduce((s, it) => s + pick(it).y, 0) / arr.length;
+        const repA = autoWires[0].a;
+        const repB = autoWires[0].b;
+        const anchorA = { x: snap(avgX(autoWires, (it) => it.a)), y: snap(avgY(autoWires, (it) => it.a)) };
+        const anchorB = { x: snap(avgX(autoWires, (it) => it.b)), y: snap(avgY(autoWires, (it) => it.b)) };
+
+        const sA = resolveEffectiveSide(repA, anchorB, false) || (metaA.conn.side || "bottom");
+        const sB = resolveEffectiveSide(repB, anchorA, false) || (metaB.conn.side || "top");
+        const horizA = sA === "left" || sA === "right";
+        const horizB = sB === "left" || sB === "right";
+
+        const outerA = endpointOuterEdge(repA, sA);
+        const outerB = endpointOuterEdge(repB, sB);
+        const stubCoord = (outer, side) =>
+            (side === "bottom" || side === "right")
+                ? Math.ceil((outer + exitPad) / GRID_SIZE) * GRID_SIZE
+                : Math.floor((outer - exitPad) / GRID_SIZE) * GRID_SIZE;
+
+        const stubAVal = stubCoord(outerA, sA);
+        const stubBVal = stubCoord(outerB, sB);
+        const stubA = horizA ? { x: stubAVal, y: anchorA.y } : { x: anchorA.x, y: stubAVal };
+        const stubB = horizB ? { x: stubBVal, y: anchorB.y } : { x: anchorB.x, y: stubBVal };
+
+        // Inflate all obstacles other than the two endpoint connectors so the full ribbon clears them.
+        const inflatedObs = [];
+        for (const ob of connObstacles || []) {
+            if (ob.key === keyA || ob.key === keyB) continue;
+            inflatedObs.push({
+                ...ob,
+                x1: ob.x1 - halfW,
+                y1: ob.y1 - halfW,
+                x2: ob.x2 + halfW,
+                y2: ob.y2 + halfW,
+                boxX1: ob.boxX1 - halfW,
+                boxY1: ob.boxY1 - halfW,
+                boxX2: ob.boxX2 + halfW,
+                boxY2: ob.boxY2 + halfW,
+            });
+        }
+
+        const spineRepA = { ...repA, x: anchorA.x, y: anchorA.y, side: sA };
+        const spineRepB = { ...repB, x: anchorB.x, y: anchorB.y, side: sB };
+        const hasBandConflict = buildRibbonBandConflictChecker(inflatedObs, occVert, occHoriz, halfW, new Set());
+
+        const pickClearLane = (axis, preferred, spanMin, spanMax, preferDir = 0) => {
+            const base = snap(preferred);
+            for (let step = 0; step <= 80; step++) {
+                const cands = step === 0
+                    ? [base]
+                    : preferDir > 0
+                        ? [base + step * GRID_SIZE, base - step * GRID_SIZE]
+                        : [base - step * GRID_SIZE, base + step * GRID_SIZE];
+                for (const cand of cands) {
+                    if (!hasBandConflict(axis, cand, spanMin, spanMax)) return cand;
+                }
+            }
+            return base;
+        };
+
+        let spinePts;
+        if (horizA === horizB) {
+            const midAxis = horizA ? "V" : "H";
+            const spanMin = horizA ? Math.min(anchorA.y, anchorB.y) : Math.min(anchorA.x, anchorB.x);
+            const spanMax = horizA ? Math.max(anchorA.y, anchorB.y) : Math.max(anchorA.x, anchorB.x);
+            if (sA === sB) {
+                const extreme = (sA === "bottom" || sA === "right")
+                    ? Math.max(stubAVal, stubBVal)
+                    : Math.min(stubAVal, stubBVal);
+                const dir = (sA === "bottom" || sA === "right") ? 1 : -1;
+                const lane = pickClearLane(midAxis, extreme, spanMin, spanMax, dir);
+                spinePts = horizA
+                    ? [anchorA, { x: lane, y: anchorA.y }, { x: lane, y: anchorB.y }, anchorB]
+                    : [anchorA, { x: anchorA.x, y: lane }, { x: anchorB.x, y: lane }, anchorB];
+            } else {
+                const facingClean =
+                    (sA === "right" && sB === "left" && stubAVal <= stubBVal) ||
+                    (sA === "left" && sB === "right" && stubBVal <= stubAVal) ||
+                    (sA === "bottom" && sB === "top" && stubAVal <= stubBVal) ||
+                    (sA === "top" && sB === "bottom" && stubBVal <= stubAVal);
+                if (facingClean) {
+                    const midRaw = (stubAVal + stubBVal) / 2;
+                    const lane = pickClearLane(midAxis, midRaw, spanMin, spanMax, 1);
+                    spinePts = horizA
+                        ? [anchorA, { x: lane, y: anchorA.y }, { x: lane, y: anchorB.y }, anchorB]
+                        : [anchorA, { x: anchorA.x, y: lane }, { x: anchorB.x, y: lane }, anchorB];
+                } else {
+                    // Reversed facing (e.g. bottom exit going up to a top entry): route cleanly around boxA side
+                    const perpAxis = horizA ? "H" : "V";
+                    const boxA = metaA.box;
+                    const boxB = metaB.box;
+                    let prefPerp;
+                    let prefDir;
+                    if (horizA) {
+                        const goDown = anchorB.y >= anchorA.y;
+                        prefDir = goDown ? 1 : -1;
+                        prefPerp = goDown
+                            ? Math.max(boxA.y + boxA.height, Math.min(boxB.y, anchorB.y)) + exitPad
+                            : Math.min(boxA.y, Math.max(boxB.y + boxB.height, anchorB.y)) - exitPad;
+                        if (anchorB.y >= boxA.y + boxA.height + exitPad * 2) {
+                            prefPerp = (boxA.y + boxA.height + boxB.y) / 2;
+                        } else if (anchorB.y <= boxA.y - exitPad * 2) {
+                            prefPerp = (boxA.y + boxB.y + boxB.height) / 2;
+                        }
+                    } else {
+                        const goRight = anchorB.x >= anchorA.x;
+                        prefDir = goRight ? 1 : -1;
+                        if (boxB.x >= boxA.x + boxA.width + exitPad * 2) {
+                            prefPerp = (boxA.x + boxA.width + boxB.x) / 2;
+                        } else if (boxB.x + boxB.width <= boxA.x - exitPad * 2) {
+                            prefPerp = (boxB.x + boxB.width + boxA.x) / 2;
+                        } else {
+                            prefPerp = goRight
+                                ? boxA.x + boxA.width + exitPad
+                                : boxA.x - exitPad;
+                        }
+                    }
+                    const pSpanMin = Math.min(stubAVal, stubBVal);
+                    const pSpanMax = Math.max(stubAVal, stubBVal);
+                    const midPerp = pickClearLane(perpAxis, prefPerp, pSpanMin, pSpanMax, prefDir);
+                    spinePts = horizA
+                        ? [anchorA, stubA, { x: stubA.x, y: midPerp }, { x: stubB.x, y: midPerp }, stubB, anchorB]
+                        : [anchorA, stubA, { x: midPerp, y: stubA.y }, { x: midPerp, y: stubB.y }, stubB, anchorB];
+                }
+            }
+        } else if (horizA) {
+            if (isOutwardCoord(sA, anchorB.x, stubA.x) && isOutwardCoord(sB, anchorA.y, stubB.y)) {
+                spinePts = [anchorA, { x: anchorB.x, y: anchorA.y }, anchorB];
+            } else {
+                const turnY = pickClearLane("H", stubB.y, Math.min(stubA.x, anchorB.x), Math.max(stubA.x, anchorB.x), sB === "bottom" ? 1 : -1);
+                spinePts = [anchorA, stubA, { x: stubA.x, y: turnY }, { x: anchorB.x, y: turnY }, anchorB];
+            }
+        } else {
+            if (isOutwardCoord(sA, anchorB.y, stubA.y) && isOutwardCoord(sB, anchorA.x, stubB.x)) {
+                spinePts = [anchorA, { x: anchorA.x, y: anchorB.y }, anchorB];
+            } else {
+                const turnX = pickClearLane("V", stubB.x, Math.min(stubA.y, anchorB.y), Math.max(stubA.y, anchorB.y), sB === "right" ? 1 : -1);
+                spinePts = [anchorA, stubA, { x: turnX, y: stubA.y }, { x: turnX, y: anchorB.y }, anchorB];
+            }
+        }
+
+        let clean = buildRoundedOrthogonalPath(spinePts).cleanPts || spinePts;
+        const detoured = detourPolylineAroundConnectors(clean, spineRepA, spineRepB, inflatedObs, occVert, occHoriz);
+        if (detoured) clean = detoured;
+        const nudged = nudgeInteriorSegmentsFromWires(clean, spineRepA, spineRepB, inflatedObs, occVert, occHoriz);
+        if (nudged) clean = nudged;
+        return { spinePts: clean, sA, sB, outerA, outerB };
+    }
+
+    function offsetSpineIntoRibbon(bundle, spineInfo, occVert, occHoriz) {
+        const { autoWires } = bundle;
+        const { spinePts, sA, sB, outerA, outerB } = spineInfo;
+        const cleanSpine = buildRoundedOrthogonalPath(spinePts).cleanPts || spinePts;
+        const n = autoWires.length;
+        const exitVec = sideUnitVector(sA);
+        const sorted = autoWires.slice().sort((u, v) => {
+            const pU = u.a.x * exitVec.nx + u.a.y * exitVec.ny;
+            const pV = v.a.x * exitVec.nx + v.a.y * exitVec.ny;
+            if (Math.abs(pU - pV) > 0.5) return pU - pV;
+            const tU = u.a.x * exitVec.tx + u.a.y * exitVec.ty;
+            const tV = v.a.x * exitVec.tx + v.a.y * exitVec.ty;
+            return tU - tV || String(u.wire.id).localeCompare(String(v.wire.id));
+        });
+
+        const segCount = cleanSpine.length - 1;
+        const segDirs = [];
+        for (let j = 0; j < segCount; j++) {
+            segDirs.push(segTangentAndNormal(cleanSpine[j], cleanSpine[j + 1]));
+        }
+
+        const registerPts = (wireId, pts) => {
+            const clean = buildRoundedOrthogonalPath(pts).cleanPts || pts;
+            state.wireAutoRoutePts.set(wireId, clean);
+            for (const s of extractCleanSegments(clean)) {
+                if (s.axis === "V") occVert.push(s);
+                else occHoriz.push(s);
+            }
+        };
+
+        const horizA = sA === "left" || sA === "right";
+        const horizB = sB === "left" || sB === "right";
+
+        sorted.forEach((item, idx) => {
+            const { wire, a, b } = item;
+            const off = (idx - (n - 1) / 2) * GRID_SIZE;
+            let pts;
+
+            if (segCount <= 1) {
+                const alongDiff = horizA ? Math.abs(a.y - b.y) : Math.abs(a.x - b.x);
+                if (alongDiff <= 1) {
+                    pts = [a, b];
+                } else {
+                    const mid = snap((outerA + outerB) / 2) + off;
+                    pts = horizA
+                        ? [a, { x: mid, y: a.y }, { x: mid, y: b.y }, b]
+                        : [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b];
+                }
+            } else if (segCount === 2 && horizA !== horizB) {
+                pts = horizA ? [a, { x: b.x, y: a.y }, b] : [a, { x: a.x, y: b.y }, b];
+            } else {
+                const shiftedInterior = [];
+                for (let j = 1; j < segCount - 1; j++) {
+                    const dir = segDirs[j];
+                    if (!dir) continue;
+                    const baseCoord = dir.isHoriz ? cleanSpine[j].y : cleanSpine[j].x;
+                    const normalSign = dir.isHoriz ? dir.ny : dir.nx;
+                    shiftedInterior.push({
+                        isHoriz: dir.isHoriz,
+                        coord: baseCoord + off * normalSign,
+                    });
+                }
+
+                if (shiftedInterior.length === 0) {
+                    pts = horizA ? [a, { x: b.x, y: a.y }, b] : [a, { x: a.x, y: b.y }, b];
+                } else {
+                    pts = [{ x: a.x, y: a.y }];
+                    const firstInt = shiftedInterior[0];
+                    if (horizA && !firstInt.isHoriz) {
+                        pts.push({ x: firstInt.coord, y: a.y });
+                    } else if (!horizA && firstInt.isHoriz) {
+                        pts.push({ x: a.x, y: firstInt.coord });
+                    } else {
+                        const stubA = stubPoint(a, sA, minStubFor(a, sA, 0));
+                        pts.push(stubA);
+                        pts.push(firstInt.isHoriz ? { x: stubA.x, y: firstInt.coord } : { x: firstInt.coord, y: stubA.y });
+                    }
+
+                    for (let k = 0; k < shiftedInterior.length - 1; k++) {
+                        const sCur = shiftedInterior[k];
+                        const sNxt = shiftedInterior[k + 1];
+                        if (sCur.isHoriz !== sNxt.isHoriz) {
+                            pts.push(sCur.isHoriz ? { x: sNxt.coord, y: sCur.coord } : { x: sCur.coord, y: sNxt.coord });
+                        }
+                    }
+
+                    const lastInt = shiftedInterior[shiftedInterior.length - 1];
+                    if (horizB && !lastInt.isHoriz) {
+                        pts.push({ x: lastInt.coord, y: b.y });
+                    } else if (!horizB && lastInt.isHoriz) {
+                        pts.push({ x: b.x, y: lastInt.coord });
+                    } else {
+                        const stubB = stubPoint(b, sB, minStubFor(b, sB, 0));
+                        pts.push(lastInt.isHoriz ? { x: stubB.x, y: lastInt.coord } : { x: lastInt.coord, y: stubB.y });
+                        pts.push(stubB);
+                    }
+                    pts.push({ x: b.x, y: b.y });
+                }
+            }
+
+            registerPts(wire.id, pts);
+        });
+    }
+
+    function resolveGeometricWireOverlaps(page, connObstacles = [], cableBundles = [], bundledWireIds = null) {
         const occVert = [];
         const occHoriz = [];
         const registerWire = (wire) => {
@@ -1589,11 +1960,18 @@
             );
             if (isManual) {
                 registerWire(w);
+            } else if (bundledWireIds && bundledWireIds.has(w.id)) {
+                continue;
             } else if (horizA === horizB) {
                 parallelAuto.push({ wire: w, a, b, sA, sB, horizA, sameSide: sA === sB });
             } else {
                 cornerAuto.push({ wire: w, a, b, sA, sB, horizA });
             }
+        }
+
+        for (const bundle of cableBundles || []) {
+            const spineInfo = buildCableSpinePolyline(bundle, connObstacles, occVert, occHoriz);
+            offsetSpineIntoRibbon(bundle, spineInfo, occVert, occHoriz);
         }
 
         const candidateBoxPenalty = (midAxis, cand, spanMin, spanMax, hitObsList) => {
@@ -2874,45 +3252,17 @@
             labelNode.appendChild(labelText);
         }
 
+        let segGroup = null;
+        let wpGroup = null;
         if (isSel && canEdit()) {
             if (geom.cleanPts) {
-                const segGroup = svgEl("g");
-                for (let i = 0; i < geom.cleanPts.length - 1; i++) {
-                    const p0 = geom.cleanPts[i];
-                    const p1 = geom.cleanPts[i + 1];
-                    if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 18) continue;
-                    const mx = (p0.x + p1.x) / 2;
-                    const my = (p0.y + p1.y) / 2;
-                    const isVert = Math.abs(p1.y - p0.y) > Math.abs(p1.x - p0.x);
-                    const hw = isVert ? 8 : 18;
-                    const hh = isVert ? 18 : 8;
-                    segGroup.appendChild(svgEl("rect", {
-                        class: `cad-seg-handle ${isVert ? "seg-v" : "seg-h"}`,
-                        x: (mx - hw / 2).toFixed(1),
-                        y: (my - hh / 2).toFixed(1),
-                        width: hw,
-                        height: hh,
-                        rx: 4,
-                        "data-seg-wire-id": wire.id,
-                        "data-seg-idx": i,
-                        "data-seg-vertical": isVert ? "1" : "0",
-                        title: "Drag to reposition wire segment",
-                    }));
-                }
+                segGroup = svgEl("g");
+                populateWireSegHandles(segGroup, wire, geom.cleanPts);
                 g.appendChild(segGroup);
             }
             if (wire.waypoints && wire.waypoints.length > 0) {
-                const wpGroup = svgEl("g");
-                const cornerPts = geom.cleanPts && geom.cleanPts.length > 2 ? geom.cleanPts.slice(1, -1) : [];
-                cornerPts.forEach((wp, idx) => {
-                    wpGroup.appendChild(svgEl("circle", {
-                        class: "cad-waypoint-handle",
-                        cx: wp.x, cy: wp.y, r: 5.5,
-                        "data-wire-id": wire.id,
-                        "data-wp-idx": idx,
-                        title: "Drag to adjust bend · Right-click to remove",
-                    }));
-                });
+                wpGroup = svgEl("g");
+                populateWireWaypointHandles(wpGroup, wire, geom.cleanPts);
                 g.appendChild(wpGroup);
             }
         }
@@ -2924,6 +3274,8 @@
             stripe,
             halo,
             braid,
+            segGroup,
+            wpGroup,
             labelGroup: labelNode,
             labelRect,
             labelText,
@@ -3417,48 +3769,137 @@
         layer.replaceChildren(...nodes);
     }
 
-    function updateConnectedWiresFast(page, filterFn) {
-        recomputePagePinIndex(page);
-        const boxRects = (page.boxes || []).map((b) => ({
+    function populateWireSegHandles(segGroup, wire, cleanPts) {
+        if (!segGroup) return;
+        const nodes = [];
+        if (cleanPts) {
+            for (let i = 0; i < cleanPts.length - 1; i++) {
+                const p0 = cleanPts[i];
+                const p1 = cleanPts[i + 1];
+                if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 18) continue;
+                const mx = (p0.x + p1.x) / 2;
+                const my = (p0.y + p1.y) / 2;
+                const isVert = Math.abs(p1.y - p0.y) > Math.abs(p1.x - p0.x);
+                const hw = isVert ? 8 : 18;
+                const hh = isVert ? 18 : 8;
+                nodes.push(svgEl("rect", {
+                    class: `cad-seg-handle ${isVert ? "seg-v" : "seg-h"}`,
+                    x: (mx - hw / 2).toFixed(1),
+                    y: (my - hh / 2).toFixed(1),
+                    width: hw,
+                    height: hh,
+                    rx: 4,
+                    "data-seg-wire-id": wire.id,
+                    "data-seg-idx": i,
+                    "data-seg-vertical": isVert ? "1" : "0",
+                    title: "Drag to reposition wire segment",
+                }));
+            }
+        }
+        segGroup.replaceChildren(...nodes);
+    }
+
+    function populateWireWaypointHandles(wpGroup, wire, cleanPts) {
+        if (!wpGroup) return;
+        const cornerPts = cleanPts && cleanPts.length > 2 ? cleanPts.slice(1, -1) : [];
+        const nodes = cornerPts.map((wp, idx) =>
+            svgEl("circle", {
+                class: "cad-waypoint-handle",
+                cx: wp.x, cy: wp.y, r: 5.5,
+                "data-wire-id": wire.id,
+                "data-wp-idx": idx,
+                title: "Drag to adjust bend · Right-click to remove",
+            })
+        );
+        wpGroup.replaceChildren(...nodes);
+    }
+
+    function computeBoxLabelRects(page) {
+        return (page.boxes || []).map((b) => ({
             left: b.x - 4,
             right: b.x + b.width + 4,
             top: b.y - 4,
             bottom: b.y + b.height + 4,
         }));
+    }
+
+    function applyWireGeomToDom(page, wire, dom, geom, boxRects) {
+        dom.hit.setAttribute("d", geom.d);
+        dom.base.setAttribute("d", geom.d);
+        dom.halo.setAttribute("d", geom.d);
+        if (dom.stripe) dom.stripe.setAttribute("d", geom.d);
+        if (dom.braid) dom.braid.setAttribute("d", geom.d);
+        dom.cleanPts = geom.cleanPts || null;
+        const desiredW = dom.pillW || 60;
+        const ph = dom.pillH || 14;
+        const placement = computeWireLabelPlacement(geom, desiredW, ph, null, boxRects);
+        dom.labelPos = { x: placement.x, y: placement.y };
+        if (dom.labelGroup) {
+            dom.labelGroup.style.display = placement.hidden ? "none" : "";
+        }
+        if (!placement.hidden && dom.labelRect && dom.labelText) {
+            let lw = desiredW;
+            let txt = computeCompactWireLabel(page, wire, Math.max(10, Math.floor((desiredW - 12) / 5.2)));
+            if (placement.width < desiredW) {
+                const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.2));
+                txt = computeCompactWireLabel(page, wire, fitChars);
+                lw = Math.min(placement.width, Math.max(24, txt.length * 5.2 + 10));
+            }
+            dom.labelText.textContent = txt;
+            dom.labelRect.setAttribute("width", lw);
+            dom.labelRect.setAttribute("x", (placement.x - lw / 2).toFixed(1));
+            dom.labelRect.setAttribute("y", (placement.y - ph / 2).toFixed(1));
+            dom.labelText.setAttribute("x", placement.x.toFixed(1));
+            dom.labelText.setAttribute("y", (placement.y + 3).toFixed(1));
+        }
+    }
+
+    function updateSingleWireFast(page, wire, cachedBoxRects = null) {
+        if (!page || !wire) return;
+        const dom = state.wireDomMap.get(wire.id);
+        const geom = computeWireGeometry(page, wire);
+        if (!dom || !geom) return;
+        const boxRects = cachedBoxRects || computeBoxLabelRects(page);
+        applyWireGeomToDom(page, wire, dom, geom, boxRects);
+
+        if (dom.group && state.selection?.type === "wire" && state.selection.id === wire.id && canEdit()) {
+            if (geom.cleanPts) {
+                if (!dom.segGroup) {
+                    dom.segGroup = svgEl("g");
+                    dom.group.appendChild(dom.segGroup);
+                }
+                populateWireSegHandles(dom.segGroup, wire, geom.cleanPts);
+            } else if (dom.segGroup) {
+                dom.segGroup.replaceChildren();
+            }
+            if (wire.waypoints && wire.waypoints.length > 0) {
+                if (!dom.wpGroup) {
+                    dom.wpGroup = svgEl("g");
+                    dom.group.appendChild(dom.wpGroup);
+                }
+                populateWireWaypointHandles(dom.wpGroup, wire, geom.cleanPts);
+            } else if (dom.wpGroup) {
+                dom.wpGroup.replaceChildren();
+            }
+        }
+        if (getWireGroupForWire(page, wire.id)) {
+            renderWireGroupsLayer(page);
+        }
+    }
+
+    function updateConnectedWiresFast(page, filterFn) {
+        recomputePagePinIndex(page);
+        const boxRects = computeBoxLabelRects(page);
         for (const wire of page.wires || []) {
             if (!filterFn(wire)) continue;
             const dom = state.wireDomMap.get(wire.id);
             const geom = computeWireGeometry(page, wire);
             if (!dom || !geom) continue;
-            dom.hit.setAttribute("d", geom.d);
-            dom.base.setAttribute("d", geom.d);
-            dom.halo.setAttribute("d", geom.d);
-            if (dom.stripe) dom.stripe.setAttribute("d", geom.d);
-            if (dom.braid) dom.braid.setAttribute("d", geom.d);
-            const desiredW = dom.pillW || 60;
-            const ph = dom.pillH || 14;
-            const placement = computeWireLabelPlacement(geom, desiredW, ph, null, boxRects);
-            dom.labelPos = { x: placement.x, y: placement.y };
-            if (dom.labelGroup) {
-                dom.labelGroup.style.display = placement.hidden ? "none" : "";
-            }
-            if (!placement.hidden && dom.labelRect && dom.labelText) {
-                let lw = desiredW;
-                let txt = computeCompactWireLabel(page, wire, Math.max(10, Math.floor((desiredW - 12) / 5.2)));
-                if (placement.width < desiredW) {
-                    const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.2));
-                    txt = computeCompactWireLabel(page, wire, fitChars);
-                    lw = Math.min(placement.width, Math.max(24, txt.length * 5.2 + 10));
-                }
-                dom.labelText.textContent = txt;
-                dom.labelRect.setAttribute("width", lw);
-                dom.labelRect.setAttribute("x", (placement.x - lw / 2).toFixed(1));
-                dom.labelRect.setAttribute("y", (placement.y - ph / 2).toFixed(1));
-                dom.labelText.setAttribute("x", placement.x.toFixed(1));
-                dom.labelText.setAttribute("y", (placement.y + 3).toFixed(1));
-            }
+            applyWireGeomToDom(page, wire, dom, geom, boxRects);
         }
-        renderWireGroupsLayer(page);
+        if ((page.wireGroups || []).length > 0) {
+            renderWireGroupsLayer(page);
+        }
     }
 
     function renderOverlayLayer() {
@@ -7533,6 +7974,11 @@
             if (segWireId && canEdit() && e.button === 0) {
                 const wire = page.wires.find((w) => w.id === segWireId);
                 if (wire) {
+                    const alreadySoleSelected =
+                        state.selection &&
+                        state.selection.type === "wire" &&
+                        state.selection.id === wire.id &&
+                        state.multiSelectedIds.size === 0;
                     const geom = computeWireGeometry(page, wire);
                     state.selection = { type: "wire", id: wire.id };
                     state.multiSelectedIds.clear();
@@ -7549,7 +7995,7 @@
                         wpIndices: null,
                     };
                     svg.setPointerCapture(e.pointerId);
-                    renderAll();
+                    if (!alreadySoleSelected) renderAll();
                     return;
                 }
             }
@@ -7573,6 +8019,11 @@
                     renderAll();
                     return;
                 }
+                const alreadySoleSelected =
+                    state.selection &&
+                    state.selection.type === "wire" &&
+                    state.selection.id === wireId &&
+                    state.multiSelectedIds.size === 0;
                 state.selection = { type: "wire", id: wireId };
                 state.multiSelectedIds.clear();
                 if (
@@ -7600,7 +8051,7 @@
                         svg.setPointerCapture(e.pointerId);
                     }
                 }
-                renderAll();
+                if (!alreadySoleSelected) renderAll();
                 return;
             }
 
@@ -7926,6 +8377,7 @@
                 if (!drag.moved) {
                     pushUndo();
                     drag.moved = true;
+                    drag.boxRects = computeBoxLabelRects(page);
                     setHoveredWire(page, null);
                     const a = resolveEndpointGeom(page, wire.from);
                     const b = resolveEndpointGeom(page, wire.to);
@@ -7969,34 +8421,44 @@
                         drag.wpIndices = [i0, i1];
                     }
                 }
+                const coord = drag.isVertical ? snap(worldPt.x) : snap(worldPt.y);
+                if (drag.lastCoord === coord) return;
+                drag.lastCoord = coord;
                 if (drag.mode === "midCoord") {
-                    wire.midCoord = drag.isVertical ? snap(worldPt.x) : snap(worldPt.y);
+                    wire.midCoord = coord;
                 } else if (drag.mode === "waypoints" && drag.wpIndices) {
-                    const coord = drag.isVertical ? snap(worldPt.x) : snap(worldPt.y);
                     for (const idx of drag.wpIndices) {
                         if (!wire.waypoints[idx]) continue;
                         if (drag.isVertical) wire.waypoints[idx].x = coord;
                         else wire.waypoints[idx].y = coord;
                     }
                 }
-                renderWiresLayer(page);
-                renderWireGroupsLayer(page);
+                updateSingleWireFast(page, wire, drag.boxRects);
             } else if (state.drag.kind === "wire-group") {
                 const drag = state.drag;
                 if (!drag.moved && Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY) < 3) {
+                    return;
+                }
+                const nx = snap(worldPt.x);
+                const ny = snap(worldPt.y);
+                if (drag.group.anchor && drag.group.anchor.x === nx && drag.group.anchor.y === ny) {
                     return;
                 }
                 if (!drag.moved) {
                     pushUndo();
                     drag.moved = true;
                 }
-                drag.group.anchor = { x: snap(worldPt.x), y: snap(worldPt.y) };
+                drag.group.anchor = { x: nx, y: ny };
                 renderWireGroupsLayer(page);
             } else if (state.drag.kind === "waypoint") {
                 const drag = state.drag;
                 const { wire, idx, baseCorners } = drag;
                 const nx = snap(worldPt.x);
                 const ny = snap(worldPt.y);
+                if (drag.lastNx === nx && drag.lastNy === ny) return;
+                if (!drag.boxRects) drag.boxRects = computeBoxLabelRects(page);
+                drag.lastNx = nx;
+                drag.lastNy = ny;
                 const nextCorners = baseCorners.map((p) => ({ x: p.x, y: p.y }));
                 nextCorners[idx] = { x: nx, y: ny };
                 if (idx > 0) {
@@ -8009,8 +8471,7 @@
                 }
                 wire.midCoord = null;
                 wire.waypoints = nextCorners;
-                renderWiresLayer(page);
-                renderWireGroupsLayer(page);
+                updateSingleWireFast(page, wire, drag.boxRects);
             } else if (state.drag.kind === "note") {
                 const drag = state.drag;
                 const note = drag.note;
