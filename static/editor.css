@@ -1074,6 +1074,47 @@ a.cad-ctx-item {
     opacity: 1;
 }
 
+.cad-menu-seg-row {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin: 0.1rem 0.35rem 0.25rem 1.45rem;
+    padding: 0.14rem;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+}
+
+.cad-menu-seg-row.disabled {
+    opacity: 0.55;
+}
+
+.cad-menu-seg-btn {
+    flex: 1 1 0;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.35rem;
+    border-radius: 5px;
+    cursor: pointer;
+    text-align: center;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.cad-menu-seg-btn:hover {
+    color: var(--text);
+    background: var(--surface-hover);
+}
+
+.cad-menu-seg-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+}
+
 .cad-sheets-menu-list {
     min-width: 245px;
     max-width: 340px;

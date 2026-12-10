@@ -3,6 +3,7 @@
 
     const SVG_NS = "http://www.w3.org/2000/svg";
     const GRID_SIZE = 10;
+    const VALID_GRID_SNAP_SIZES = [25, 10, 5];
     const PIN_SPACING = 16;
     const HEADER_H = 30;
 
@@ -22,7 +23,17 @@
         activePageId: null,
         tool: "select", // select | pan | wire | term
         pendingTermKind: "gnd",
-        gridSnap: true,
+        gridSnap: (() => {
+            try { return localStorage.getItem("sw_grid_snap_enabled") !== "0"; } catch (_) { return true; }
+        })(),
+        gridSnapSize: (() => {
+            try {
+                const raw = parseInt(localStorage.getItem("sw_grid_snap_size") || "10", 10);
+                return VALID_GRID_SNAP_SIZES.includes(raw) ? raw : 10;
+            } catch (_) {
+                return 10;
+            }
+        })(),
         dirty: false,
         view: { x: 0, y: 0, zoom: 0.9 },
         selection: null, // { type: 'box'|'wire'|'term', id: string }
@@ -121,7 +132,12 @@
     }
 
     function snap(v) {
-        return state.gridSnap ? Math.round(v / GRID_SIZE) * GRID_SIZE : Math.round(v);
+        const step = VALID_GRID_SNAP_SIZES.includes(state.gridSnapSize) ? state.gridSnapSize : GRID_SIZE;
+        return state.gridSnap ? Math.round(v / step) * step : Math.round(v);
+    }
+
+    function snapRouting(v) {
+        return Math.round(v / GRID_SIZE) * GRID_SIZE;
     }
 
     function clone(obj) {
@@ -1801,8 +1817,8 @@
         const avgY = (arr, pick) => arr.reduce((s, it) => s + pick(it).y, 0) / arr.length;
         const repA = autoWires[0].a;
         const repB = autoWires[0].b;
-        const anchorA = { x: snap(avgX(autoWires, (it) => it.a)), y: snap(avgY(autoWires, (it) => it.a)) };
-        const anchorB = { x: snap(avgX(autoWires, (it) => it.b)), y: snap(avgY(autoWires, (it) => it.b)) };
+        const anchorA = { x: snapRouting(avgX(autoWires, (it) => it.a)), y: snapRouting(avgY(autoWires, (it) => it.a)) };
+        const anchorB = { x: snapRouting(avgX(autoWires, (it) => it.b)), y: snapRouting(avgY(autoWires, (it) => it.b)) };
 
         const sA = resolveEffectiveSide(repA, anchorB, false) || (metaA.conn.side || "bottom");
         const sB = resolveEffectiveSide(repB, anchorA, false) || (metaB.conn.side || "top");
@@ -1844,7 +1860,7 @@
         const hasBandConflict = buildRibbonBandConflictChecker(inflatedObs, occVert, occHoriz, halfW, new Set());
 
         const pickClearLane = (axis, preferred, spanMin, spanMax, preferDir = 0, outwardOnly = false) => {
-            const base = snap(preferred);
+            const base = snapRouting(preferred);
             for (let step = 0; step <= 80; step++) {
                 const cands = step === 0
                     ? [base]
@@ -1995,7 +2011,7 @@
                 if (alongDiff <= 1) {
                     pts = [a, b];
                 } else {
-                    const mid = snap((outerA + outerB) / 2) + off;
+                    const mid = snapRouting((outerA + outerB) / 2) + off;
                     pts = horizA
                         ? [a, { x: mid, y: a.y }, { x: mid, y: b.y }, b]
                         : [a, { x: a.x, y: mid }, { x: b.x, y: mid }, b];
@@ -5670,12 +5686,36 @@
         }
     }
 
+    function setGridSnapEnabled(enabled) {
+        state.gridSnap = Boolean(enabled);
+        try {
+            localStorage.setItem("sw_grid_snap_enabled", state.gridSnap ? "1" : "0");
+        } catch (_) {}
+        const p = activePage();
+        if (p) updateToolbarButtons(p);
+    }
+
+    function setGridSnapSize(size) {
+        const parsed = parseInt(size, 10);
+        if (!VALID_GRID_SNAP_SIZES.includes(parsed)) return;
+        state.gridSnapSize = parsed;
+        state.gridSnap = true;
+        try {
+            localStorage.setItem("sw_grid_snap_size", String(parsed));
+            localStorage.setItem("sw_grid_snap_enabled", "1");
+        } catch (_) {}
+        const p = activePage();
+        if (p) updateToolbarButtons(p);
+    }
+
     function updateToolbarButtons(page) {
         document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === state.tool));
         const wl = document.getElementById("toggleWireLabelsBtn");
         const pl = document.getElementById("togglePinLabelsBtn");
         const dw = document.getElementById("toggleDimWiresBtn");
         const gs = document.getElementById("toggleGridSnapBtn");
+        const gsLbl = document.getElementById("gridSnapLabel");
+        const gsGroup = document.getElementById("gridSnapSizeGroup");
         const vmSchem = document.getElementById("viewModeSchematicBtn");
         const vmComp = document.getElementById("viewModeComponentsBtn");
         const delBtn = document.getElementById("delPageBtn");
@@ -5689,6 +5729,17 @@
         syncCheckBtn(pl, Boolean(page.showAllPinLabels));
         syncCheckBtn(dw, Boolean(state.dimUnselectedWires));
         syncCheckBtn(gs, state.gridSnap);
+        if (gsLbl) {
+            gsLbl.textContent = state.gridSnap ? `⊞ Grid Snap (${state.gridSnapSize}px)` : "⊞ Grid Snap (Off)";
+        }
+        if (gsGroup) {
+            gsGroup.classList.toggle("disabled", !state.gridSnap);
+            gsGroup.querySelectorAll("[data-grid-snap]").forEach((btn) => {
+                const active = Boolean(state.gridSnap && Number(btn.dataset.gridSnap) === state.gridSnapSize);
+                btn.classList.toggle("active", active);
+                btn.setAttribute("aria-pressed", active ? "true" : "false");
+            });
+        }
         if (vmSchem) vmSchem.classList.toggle("active", !isCompOpen);
         if (vmComp) vmComp.classList.toggle("active", isCompOpen);
         if (delBtn) delBtn.disabled = (state.project?.pages?.length || 0) <= 1 || !canEdit();
@@ -11552,9 +11603,12 @@
             setDimUnselectedWires(!state.dimUnselectedWires);
         });
         document.getElementById("toggleGridSnapBtn")?.addEventListener("click", () => {
-            state.gridSnap = !state.gridSnap;
-            const p = activePage();
-            if (p) updateToolbarButtons(p);
+            setGridSnapEnabled(!state.gridSnap);
+        });
+        document.querySelectorAll("#gridSnapSizeGroup [data-grid-snap]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                setGridSnapSize(btn.dataset.gridSnap);
+            });
         });
         document.getElementById("viewOptionsMenuBtn")?.addEventListener("click", toggleViewOptionsMenu);
         document.getElementById("deconflictNowBtn")?.addEventListener("click", () => {

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=46">
+    <link rel="stylesheet" href="/static/editor.css?v=47">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -48,9 +48,14 @@
                     <button type="button" id="toggleDimWiresBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Dim unselected wires when a wire, group, or connector is selected">
                         <span class="cad-menu-check">✓</span><span>🔦 Focus Selected</span>
                     </button>
-                    <button type="button" id="toggleGridSnapBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Toggle 10px grid snapping">
-                        <span class="cad-menu-check">✓</span><span>⊞ Grid Snap (10px)</span>
+                    <button type="button" id="toggleGridSnapBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Toggle grid snapping">
+                        <span class="cad-menu-check">✓</span><span id="gridSnapLabel">⊞ Grid Snap (10px)</span>
                     </button>
+                    <div id="gridSnapSizeGroup" class="cad-menu-seg-row" role="group" aria-label="Grid snap size">
+                        <button type="button" class="cad-menu-seg-btn" data-grid-snap="25" aria-pressed="false" title="Snap to 25px grid">25px</button>
+                        <button type="button" class="cad-menu-seg-btn active" data-grid-snap="10" aria-pressed="true" title="Snap to 10px grid (default)">10px</button>
+                        <button type="button" class="cad-menu-seg-btn" data-grid-snap="5" aria-pressed="false" title="Snap to 5px grid">5px</button>
+                    </div>
                     <div class="cad-ctx-divider"></div>
                     <button type="button" id="deconflictNowBtn" class="cad-ctx-item" role="menuitem" title="Auto-deconflict all overlapping wires on this sheet">✨ Auto-Deconflict Wires</button>
                 </div>
@@ -663,6 +668,6 @@ TX1	22	White/Blue"></textarea>
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=62"></script>
+    <script src="/static/editor.js?v=63"></script>
 </body>
 </html>
