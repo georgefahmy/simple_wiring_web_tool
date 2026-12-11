@@ -36,7 +36,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -862,7 +862,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             )
             return jsonify({"ok": True})
 
-        if is_rate_limited("save_project", f"{user['id']}:{get_client_ip()}", max_requests=60, window_seconds=600):
+        if is_rate_limited("save_project", f"{user['id']}:{get_client_ip()}", max_requests=300, window_seconds=600):
             return jsonify({"error": "Too many saves in a short period. Please wait a moment."}), 429
 
         payload = request.get_json(silent=True) or {}
@@ -919,7 +919,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         if not user:
             return jsonify({"error": "Sign in to save your schematics."}), 401
 
-        if is_rate_limited("save_project", f"{user['id']}:{get_client_ip()}", max_requests=60, window_seconds=600):
+        if is_rate_limited("save_project", f"{user['id']}:{get_client_ip()}", max_requests=300, window_seconds=600):
             return jsonify({"error": "Too many saves in a short period. Please wait a moment."}), 429
 
         payload = request.get_json(silent=True)

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Simple Wiring — SVG Wiring Schematic Editor</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=47">
+    <link rel="stylesheet" href="/static/editor.css?v=48">
 </head>
 <body>
     <div id="appShell" class="cad-shell">
@@ -74,6 +74,9 @@
                     <button type="button" id="zoomInBtn" class="cad-btn" title="Zoom In">+</button>
                     <button type="button" id="fitViewBtn" class="cad-btn" title="Fit diagram to screen">Fit</button>
                 </div>
+                <button type="button" id="autoSaveBtn" class="cad-btn cad-autosave-btn" aria-pressed="false" title="Toggle automatic saving on every edit" hidden>
+                    <span class="cad-autosave-dot" aria-hidden="true"></span><span>Auto</span>
+                </button>
                 <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden>💾 Save</button>
                 <button type="button" id="themeToggleBtn" class="cad-btn" title="Toggle light/dark theme">🌙</button>
                 <div id="userMenuWrap" class="cad-user-menu-wrap">
@@ -668,6 +671,6 @@ TX1	22	White/Blue"></textarea>
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=63"></script>
+    <script src="/static/editor.js?v=64"></script>
 </body>
 </html>

@@ -6,6 +6,8 @@
     const VALID_GRID_SNAP_SIZES = [25, 10, 5];
     const PIN_SPACING = 16;
     const HEADER_H = 30;
+    const AUTO_SAVE_DEBOUNCE_MS = 800;
+    let autoSaveTimer = null;
 
     const state = {
         project: null,
@@ -35,6 +37,13 @@
             }
         })(),
         dirty: false,
+        saving: false,
+        editRevision: 0,
+        pendingAutoSave: false,
+        lastSaveError: "",
+        autoSave: (() => {
+            try { return localStorage.getItem("sw_autosave_enabled") === "1"; } catch (_) { return false; }
+        })(),
         view: { x: 0, y: 0, zoom: 0.9 },
         selection: null, // { type: 'box'|'wire'|'term', id: string }
         hoveredWireId: null,
@@ -248,30 +257,113 @@
         }
     }
 
-    function markDirty(isDirty) {
-        state.dirty = isDirty;
+    function cancelPendingAutoSave() {
+        if (autoSaveTimer) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+        }
+        state.pendingAutoSave = false;
+    }
+
+    function syncAutoSaveUi() {
+        const btn = document.getElementById("autoSaveBtn");
+        if (!btn) return;
+        const on = Boolean(state.autoSave);
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.title = on
+            ? "Autosave is ON — edits save automatically (click to turn off)"
+            : "Autosave is OFF — click to automatically save every edit";
+    }
+
+    function updateSaveStatusPill() {
         const pill = document.getElementById("saveStatusPill");
-        if (pill) {
-            if (!state.auth.authenticated) {
-                if (isDirty) {
-                    pill.className = "cad-pill cad-pill-warn";
-                    pill.textContent = "Unsaved";
-                    pill.title = "Unsaved changes — sign in to save";
-                } else {
-                    pill.className = "cad-pill cad-pill-ok";
-                    pill.textContent = "Demo Mode";
-                    pill.title = "Demo Mode — sign in to save your schematics";
-                }
-            } else if (isDirty) {
+        if (!pill) return;
+        if (!state.auth.authenticated) {
+            if (state.dirty) {
                 pill.className = "cad-pill cad-pill-warn";
                 pill.textContent = "Unsaved";
-                pill.title = "Unsaved changes — press Cmd/Ctrl+S to save";
+                pill.title = "Unsaved changes — sign in to save";
             } else {
                 pill.className = "cad-pill cad-pill-ok";
-                pill.textContent = "Saved";
-                pill.title = "All changes saved";
+                pill.textContent = "Demo Mode";
+                pill.title = "Demo Mode — sign in to save your schematics";
             }
+            return;
         }
+        if (state.saving) {
+            pill.className = "cad-pill cad-pill-saving";
+            pill.textContent = "Saving…";
+            pill.title = "Saving changes to server…";
+        } else if (state.lastSaveError && state.dirty) {
+            pill.className = "cad-pill cad-pill-err";
+            pill.textContent = "Save err";
+            pill.title = `Save failed: ${state.lastSaveError}`;
+        } else if (state.dirty) {
+            pill.className = "cad-pill cad-pill-warn";
+            pill.textContent = "Unsaved";
+            pill.title = state.autoSave
+                ? "Unsaved changes — autosave pending"
+                : "Unsaved changes — press Cmd/Ctrl+S to save";
+        } else {
+            pill.className = "cad-pill cad-pill-ok";
+            pill.textContent = "Saved";
+            pill.title = state.autoSave
+                ? "All changes saved (Autosave ON)"
+                : "All changes saved";
+        }
+    }
+
+    function scheduleAutoSave(delayMs = AUTO_SAVE_DEBOUNCE_MS) {
+        if (autoSaveTimer) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+        }
+        if (!state.autoSave || !state.dirty || !state.auth.authenticated || !state.project) return;
+        autoSaveTimer = setTimeout(() => {
+            autoSaveTimer = null;
+            if (!state.autoSave || !state.dirty || !state.auth.authenticated || !state.project) return;
+            if (state.drag) {
+                scheduleAutoSave(500);
+                return;
+            }
+            if (state.saving) {
+                state.pendingAutoSave = true;
+                return;
+            }
+            saveProjectToServer({ silent: true });
+        }, delayMs);
+    }
+
+    function setAutoSaveEnabled(enabled) {
+        state.autoSave = Boolean(enabled);
+        try {
+            localStorage.setItem("sw_autosave_enabled", state.autoSave ? "1" : "0");
+        } catch (_) {}
+        syncAutoSaveUi();
+        updateSaveStatusPill();
+        if (state.autoSave) {
+            if (state.dirty && state.auth.authenticated && !state.drag) {
+                saveProjectToServer({ silent: true });
+            }
+        } else {
+            cancelPendingAutoSave();
+        }
+    }
+
+    function markDirty(isDirty) {
+        state.dirty = Boolean(isDirty);
+        if (state.dirty) {
+            state.editRevision += 1;
+            state.lastSaveError = "";
+            if (state.autoSave && state.auth.authenticated) {
+                scheduleAutoSave();
+            }
+        } else {
+            state.lastSaveError = "";
+            cancelPendingAutoSave();
+        }
+        updateSaveStatusPill();
         syncSignedOutAuthBtn();
     }
 
@@ -9698,7 +9790,7 @@
                 else undo();
             } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
                 e.preventDefault();
-                saveProjectToServer();
+                saveProjectToServer({ silent: false });
             } else if (e.key === "Delete" || e.key === "Backspace") {
                 deleteSelection();
             } else if (e.key.toLowerCase() === "v") setTool("select");
@@ -10641,6 +10733,9 @@
             } else if (drag.kind === "resize") {
                 renderAll();
             }
+            if (state.autoSave && state.dirty && state.auth.authenticated) {
+                scheduleAutoSave(350);
+            }
         });
 
         svg.addEventListener("pointerleave", () => {
@@ -11001,19 +11096,32 @@
         schedulePostLayoutSvgRefresh(true);
     }
 
-    async function saveProjectToServer() {
+    async function saveProjectToServer(options = {}) {
+        const { silent = false } = options || {};
         if (!state.project) return;
         if (!state.auth.authenticated) {
-            state.pendingSaveAfterAuth = true;
-            openAuthModal("register");
+            if (!silent) {
+                state.pendingSaveAfterAuth = true;
+                openAuthModal("register");
+            }
             return;
         }
+        if (state.saving) {
+            if (silent) state.pendingAutoSave = true;
+            return;
+        }
+        const targetRevision = state.editRevision;
+        const targetProjectId = state.activeProjectId;
+        cancelPendingAutoSave();
+        state.saving = true;
+        state.lastSaveError = "";
+        updateSaveStatusPill();
         const saveBtn = document.getElementById("saveBtn");
         if (saveBtn) saveBtn.disabled = true;
         try {
             let resp;
-            if (state.activeProjectId) {
-                resp = await fetch(`/api/projects/${encodeURIComponent(state.activeProjectId)}`, {
+            if (targetProjectId) {
+                resp = await fetch(`/api/projects/${encodeURIComponent(targetProjectId)}`, {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -11025,7 +11133,7 @@
                 resp = await fetch("/api/project", {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ ...state.project, projectId: state.activeProjectId }),
+                    body: JSON.stringify({ ...state.project, projectId: targetProjectId }),
                 });
             }
             if (resp.status === 401) {
@@ -11033,25 +11141,47 @@
                 state.auth.user = null;
                 state.pendingSaveAfterAuth = true;
                 updateAuthUi();
-                openAuthModal("login");
+                if (!silent) openAuthModal("login");
                 return;
             }
             const resData = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(resData.error || `HTTP ${resp.status}`);
-            if (resData.id || resData.projectId) {
-                state.activeProjectId = resData.id || resData.projectId;
-                state.project.projectId = state.activeProjectId;
+            const returnedId = resData.id || resData.projectId;
+            if (returnedId && state.activeProjectId === targetProjectId) {
+                state.activeProjectId = returnedId;
+                state.project.projectId = returnedId;
             }
-            markDirty(false);
+            if (state.activeProjectId === (returnedId || targetProjectId) && state.editRevision === targetRevision) {
+                markDirty(false);
+            } else if (state.editRevision > targetRevision) {
+                state.dirty = true;
+                if (state.autoSave) state.pendingAutoSave = true;
+            }
             updateAuthUi();
             const projModal = document.getElementById("projectsModal");
             if (projModal && !projModal.hidden) {
                 refreshProjectsList().catch(() => {});
             }
         } catch (err) {
-            alert(`Save failed: ${err.message}`);
+            const msg = err?.message || "Save failed";
+            state.lastSaveError = msg;
+            if (!silent) {
+                alert(`Save failed: ${msg}`);
+            } else {
+                const hud = document.getElementById("hoverHud");
+                if (hud) {
+                    hud.textContent = `⚠️ Autosave failed: ${msg}`;
+                    hud.hidden = false;
+                }
+            }
         } finally {
+            state.saving = false;
             if (saveBtn) saveBtn.disabled = false;
+            updateSaveStatusPill();
+            if (state.pendingAutoSave && state.autoSave && state.dirty && state.auth.authenticated) {
+                state.pendingAutoSave = false;
+                scheduleAutoSave(350);
+            }
         }
     }
 
@@ -11145,6 +11275,7 @@
     }
 
     async function performSignOut() {
+        cancelPendingAutoSave();
         closeUserAccountMenu();
         closeProfileModal();
         await fetch("/api/auth/logout", { method: "POST" });
@@ -11161,6 +11292,7 @@
     function updateAuthUi() {
         const btn = document.getElementById("authBtn");
         const saveBtn = document.getElementById("saveBtn");
+        const autoSaveBtn = document.getElementById("autoSaveBtn");
         const menuEmailEl = document.getElementById("userMenuEmail");
         const accountEmailEl = document.getElementById("accountSummaryEmail");
         const isAuthed = Boolean(state.auth.authenticated && state.auth.user);
@@ -11179,13 +11311,18 @@
             if (accountEmailEl) accountEmailEl.textContent = "";
             syncSignedOutAuthBtn();
         }
+        if (autoSaveBtn) {
+            autoSaveBtn.hidden = !isAuthed;
+            syncAutoSaveUi();
+        }
         if (saveBtn) {
             saveBtn.hidden = !isAuthed;
-            saveBtn.disabled = false;
+            saveBtn.disabled = state.saving;
             saveBtn.textContent = "💾 Save";
         }
         syncActiveProjectLabel();
-        markDirty(state.dirty);
+        updateSaveStatusPill();
+        syncSignedOutAuthBtn();
         updateUndoButtons();
     }
 
@@ -11679,7 +11816,18 @@
             e.target.value = "";
         });
 
-        document.getElementById("saveBtn")?.addEventListener("click", saveProjectToServer);
+        document.getElementById("autoSaveBtn")?.addEventListener("click", () => {
+            setAutoSaveEnabled(!state.autoSave);
+        });
+        document.getElementById("saveBtn")?.addEventListener("click", () => {
+            saveProjectToServer({ silent: false });
+        });
+        window.addEventListener("beforeunload", (e) => {
+            if (state.dirty || state.saving) {
+                e.preventDefault();
+                e.returnValue = "";
+            }
+        });
         document.getElementById("addBlankBoxBtn")?.addEventListener("click", () => addBlankBox(false));
         document.getElementById("addSystemBlockBtn")?.addEventListener("click", () => addBlankBox(true));
         document.getElementById("addCustomBoxBtn")?.addEventListener("click", () => addBlankBox("freeform"));

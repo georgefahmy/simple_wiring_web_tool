@@ -164,6 +164,55 @@ body.dark-mode .cad-pill-ok { color: #34d399; }
 
 body.dark-mode .cad-pill-warn { color: #fbbf24; }
 
+.cad-pill-saving {
+    background: rgba(2, 132, 199, 0.14);
+    color: #0369a1;
+    border-color: rgba(2, 132, 199, 0.35);
+}
+
+body.dark-mode .cad-pill-saving { color: #38bdf8; }
+
+.cad-pill-err {
+    background: rgba(239, 68, 68, 0.14);
+    color: #dc2626;
+    border-color: rgba(239, 68, 68, 0.38);
+}
+
+body.dark-mode .cad-pill-err { color: #f87171; }
+
+.cad-autosave-btn {
+    gap: 0.32rem;
+    padding: 0.3rem 0.52rem;
+}
+
+.cad-autosave-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--muted);
+    opacity: 0.55;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.cad-autosave-btn.active {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.48);
+    color: #047857;
+}
+
+body.dark-mode .cad-autosave-btn.active {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #34d399;
+}
+
+.cad-autosave-btn.active .cad-autosave-dot {
+    background: #10b981;
+    opacity: 1;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.24);
+}
+
 .cad-btn {
     appearance: none;
     border: 1px solid var(--border);
