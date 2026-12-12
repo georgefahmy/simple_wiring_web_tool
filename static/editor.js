@@ -3090,6 +3090,54 @@
         layer.replaceChildren(...nodes);
     }
 
+    function computeBalancedLabelYs(targets, minGap, minY, maxY) {
+        const n = targets.length;
+        if (n === 0) return [];
+        const loBound = Math.min(minY, maxY);
+        const hiBound = Math.max(minY, maxY);
+        if (n === 1) {
+            return [Math.max(loBound, Math.min(hiBound, targets[0]))];
+        }
+        const availSpan = Math.max(0, hiBound - loBound);
+        const step = Math.min(minGap, Math.max(8.5, availSpan / (n - 1)));
+        const blocks = [];
+        for (let i = 0; i < n; i++) {
+            blocks.push({ sum: targets[i] - i * step, count: 1 });
+            while (blocks.length >= 2) {
+                const b = blocks[blocks.length - 1];
+                const a = blocks[blocks.length - 2];
+                if (a.sum / a.count > b.sum / b.count) {
+                    a.sum += b.sum;
+                    a.count += b.count;
+                    blocks.pop();
+                } else {
+                    break;
+                }
+            }
+        }
+        const ys = new Array(n);
+        let idx = 0;
+        for (const blk of blocks) {
+            const avg = blk.sum / blk.count;
+            for (let k = 0; k < blk.count; k++) {
+                ys[idx] = avg + idx * step;
+                idx++;
+            }
+        }
+        for (let i = 0; i < n; i++) {
+            if (i === 0) ys[i] = Math.max(loBound, ys[i]);
+            else ys[i] = Math.max(ys[i - 1] + step, ys[i]);
+        }
+        for (let i = n - 1; i >= 0; i--) {
+            if (i === n - 1) ys[i] = Math.min(hiBound, ys[i]);
+            else ys[i] = Math.min(ys[i + 1] - step, ys[i]);
+        }
+        for (let i = 0; i < n; i++) {
+            ys[i] = Math.max(loBound, Math.min(hiBound, ys[i]));
+        }
+        return ys;
+    }
+
     function renderPinsLayer(page) {
         const layer = document.getElementById("pinsLayer");
         if (!layer) return;
@@ -3234,57 +3282,129 @@
 
                 if (page.showAllPinLabels && (conn.side === "left" || conn.side === "right") && !layout.horizontal && !layout.isCircular) {
                     const hasOtherSideConns = box.connectors.some((oc) => oc.side === (conn.side === "left" ? "right" : "left"));
-                    const maxChars = hasOtherSideConns ? 12 : 15;
                     const isMultiRow =
                         (conn.layout === "dual-dsub" && (conn.pins || []).length > 6) ||
                         (conn.layout === "dual-grid" && (conn.pins || []).length >= 2) ||
                         (conn.layout === "triple-dsub" && (conn.pins || []).length >= 3);
-                    const tx = conn.side === "left" ? layout.cx + layout.cw + 8 : layout.cx - 8;
                     const labeled = layout.pinCoords
                         .filter((it) => it.pin.label && it.pin.label.trim())
                         .slice()
-                        .sort((a, b) => a.y - b.y);
-                    let prevY = -Infinity;
-                    const minLabelY = box.y + HEADER_H + 10;
-                    const maxLabelY = box.y + box.height - 6;
-                    for (let idx = 0; idx < labeled.length; idx++) {
-                        const item = labeled[idx];
-                        const rawLbl = isMultiRow ? `${item.pin.number}: ${item.pin.label.trim()}` : item.pin.label.trim();
-                        const shortLbl = rawLbl.length > maxChars ? `${rawLbl.slice(0, maxChars - 1).trimEnd()}…` : rawLbl;
-                        const estW = shortLbl.length * 4.6;
-                        const lblMinX = conn.side === "left" ? tx - 2 : tx - estW - 2;
-                        const lblMaxX = conn.side === "left" ? tx + estW + 2 : tx + 2;
-                        const findCrossingWire = (yBaseline) =>
-                            horizWireSegs.find(
-                                (seg) =>
-                                    seg.maxX >= lblMinX &&
-                                    seg.minX <= lblMaxX &&
-                                    Math.abs(seg.y - (yBaseline - 2.5)) < seg.halfThick + 4.5
-                            );
-                        let actualY = Math.min(maxLabelY, Math.max(item.y + 2.5, prevY + 11));
-                        const hit = findCrossingWire(actualY);
-                        if (hit) {
-                            const nextItem = labeled[idx + 1];
-                            const aboveY = hit.y - hit.halfThick - 2.5;
-                            const belowY = hit.y + hit.halfThick + 7.5;
-                            const canBelow =
-                                belowY <= maxLabelY &&
-                                (!nextItem || belowY + 9.5 <= nextItem.y + 2.5) &&
-                                !findCrossingWire(belowY);
-                            const canAbove =
-                                aboveY >= minLabelY &&
-                                aboveY >= prevY + 9.5 &&
-                                !findCrossingWire(aboveY);
-                            if (canBelow) actualY = belowY;
-                            else if (canAbove) actualY = aboveY;
+                        .sort((a, b) => (a.y - b.y) || (conn.side === "left" ? a.x - b.x : b.x - a.x));
+                    if (labeled.length > 0) {
+                        let minLabelY = box.y + HEADER_H + 10;
+                        let maxLabelY = box.y + box.height - 6;
+                        if (conn.side !== "top") {
+                            const belowConnTitleMin = Math.max(minLabelY, layout.cy + 2);
+                            if (maxLabelY - belowConnTitleMin >= Math.max(0, (labeled.length - 1) * 9.5)) {
+                                minLabelY = belowConnTitleMin;
+                            }
                         }
-                        prevY = actualY;
-                        g.appendChild(svgEl("text", {
-                            class: "cad-pin-inline-lbl",
-                            x: tx,
-                            y: actualY.toFixed(1),
-                            "text-anchor": conn.side === "left" ? "start" : "end",
-                        }, [document.createTextNode(shortLbl)]));
+                        for (const otherConn of box.connectors || []) {
+                            if (otherConn.id === conn.id || otherConn.side !== conn.side) continue;
+                            const otherLayout = connLayouts.get(otherConn.id);
+                            if (!otherLayout || otherLayout.horizontal) continue;
+                            if (otherLayout.cy + otherLayout.ch <= layout.cy + 1) {
+                                minLabelY = Math.max(minLabelY, otherLayout.cy + otherLayout.ch + 8);
+                            } else if (otherLayout.cy >= layout.cy + layout.ch - 1) {
+                                maxLabelY = Math.min(maxLabelY, otherLayout.cy - 14);
+                            }
+                        }
+                        if (maxLabelY < minLabelY) {
+                            minLabelY = box.y + HEADER_H + 10;
+                            maxLabelY = box.y + box.height - 6;
+                        }
+
+                        const targets = labeled.map((it) => it.y + 2.5);
+                        const ys = computeBalancedLabelYs(targets, 11, minLabelY, maxLabelY);
+                        const anyShifted = labeled.some((it, i) => Math.abs((ys[i] - 2.5) - it.y) > 1.5);
+                        const showLeaders = isMultiRow || anyShifted;
+                        const dir = conn.side === "left" ? 1 : -1;
+                        const edgeX = conn.side === "left" ? layout.cx + layout.cw : layout.cx;
+                        const gutter = showLeaders ? 16 : 8;
+                        const tx = edgeX + dir * gutter;
+                        const availW = hasOtherSideConns
+                            ? Math.max(60, box.width / 2 - layout.cw - gutter - 8)
+                            : Math.max(70, box.width - layout.cw - gutter - 16);
+                        const maxChars = Math.max(12, Math.min(28, Math.floor(availW / 4.7)));
+
+                        for (let idx = 0; idx < labeled.length; idx++) {
+                            const item = labeled[idx];
+                            const pinNum = String(item.pin.number ?? "");
+                            const rawSignal = item.pin.label.trim();
+                            const rawLbl = isMultiRow ? `${pinNum}: ${rawSignal}` : rawSignal;
+                            const shortLbl = rawLbl.length > maxChars ? `${rawLbl.slice(0, maxChars - 1).trimEnd()}…` : rawLbl;
+                            const estW = shortLbl.length * 4.7;
+                            const lblMinX = conn.side === "left" ? tx - 2 : tx - estW - 2;
+                            const lblMaxX = conn.side === "left" ? tx + estW + 2 : tx + 2;
+                            const findCrossingWire = (yBaseline) =>
+                                horizWireSegs.find(
+                                    (seg) =>
+                                        seg.maxX >= lblMinX &&
+                                        seg.minX <= lblMaxX &&
+                                        Math.abs(seg.y - (yBaseline - 2.5)) < seg.halfThick + 4.5
+                                );
+                            const prevBound = idx > 0 ? ys[idx - 1] + 9.5 : minLabelY;
+                            const nextBound = idx < ys.length - 1 ? ys[idx + 1] - 9.5 : maxLabelY;
+                            let actualY = ys[idx];
+                            const hit = findCrossingWire(actualY);
+                            if (hit) {
+                                const aboveY = hit.y - hit.halfThick - 2.5;
+                                const belowY = hit.y + hit.halfThick + 7.5;
+                                const canBelow =
+                                    belowY <= nextBound &&
+                                    belowY >= prevBound &&
+                                    !findCrossingWire(belowY);
+                                const canAbove =
+                                    aboveY >= prevBound &&
+                                    aboveY <= nextBound &&
+                                    !findCrossingWire(aboveY);
+                                if (canBelow) actualY = belowY;
+                                else if (canAbove) actualY = aboveY;
+                            }
+                            ys[idx] = actualY;
+
+                            if (showLeaders) {
+                                const pKey = pinKey(box.id, conn.id, item.pin.id);
+                                const hasWire = (state.pinWireCounts.get(pKey) || 0) > 0;
+                                const wireCls = hasWire ? " has-wire" : "";
+                                const pinY = item.y;
+                                const labelMidY = actualY - 2.5;
+                                g.appendChild(svgEl("circle", {
+                                    class: `cad-pin-leader-dot${wireCls}`,
+                                    cx: edgeX.toFixed(1),
+                                    cy: pinY.toFixed(1),
+                                    r: 1.6,
+                                }));
+                                g.appendChild(svgEl("path", {
+                                    class: `cad-pin-leader${wireCls}`,
+                                    d: `M ${edgeX.toFixed(1)} ${pinY.toFixed(1)} L ${(edgeX + dir * 4).toFixed(1)} ${pinY.toFixed(1)} L ${(tx - dir * 5).toFixed(1)} ${labelMidY.toFixed(1)} L ${(tx - dir * 2).toFixed(1)} ${labelMidY.toFixed(1)}`,
+                                }));
+                            }
+
+                            if (isMultiRow) {
+                                const prefix = `${pinNum}: `;
+                                const maxSigChars = Math.max(4, maxChars - prefix.length);
+                                const shortSignal = rawSignal.length > maxSigChars
+                                    ? `${rawSignal.slice(0, maxSigChars - 1).trimEnd()}…`
+                                    : rawSignal;
+                                g.appendChild(svgEl("text", {
+                                    class: "cad-pin-inline-lbl",
+                                    x: tx,
+                                    y: actualY.toFixed(1),
+                                    "text-anchor": conn.side === "left" ? "start" : "end",
+                                }, [
+                                    svgEl("tspan", { class: "cad-pin-inline-num" }, [document.createTextNode(prefix)]),
+                                    svgEl("tspan", null, [document.createTextNode(shortSignal)]),
+                                ]));
+                            } else {
+                                g.appendChild(svgEl("text", {
+                                    class: "cad-pin-inline-lbl",
+                                    x: tx,
+                                    y: actualY.toFixed(1),
+                                    "text-anchor": conn.side === "left" ? "start" : "end",
+                                }, [document.createTextNode(shortLbl)]));
+                            }
+                        }
                     }
                 }
             }
@@ -11428,6 +11548,11 @@
                 ".cad-pin-circle.has-wire{fill:#bae6fd;stroke:#0284c7;}" +
                 ".cad-pin-num{fill:#0f172a;font-family:monospace;font-size:7.5px;font-weight:700;}" +
                 ".cad-pin-inline-lbl{fill:#475569;font-family:sans-serif;font-size:8px;font-weight:500;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round;}" +
+                ".cad-pin-inline-num{fill:#0f172a;font-weight:700;}" +
+                ".cad-pin-leader{fill:none;stroke:#64748b;stroke-width:0.9;stroke-linecap:round;stroke-linejoin:round;opacity:0.48;}" +
+                ".cad-pin-leader.has-wire{stroke:#0284c7;opacity:0.65;}" +
+                ".cad-pin-leader-dot{fill:#64748b;opacity:0.58;}" +
+                ".cad-pin-leader-dot.has-wire{fill:#0284c7;opacity:0.85;}" +
                 ".cad-wire-path{fill:none;stroke-linecap:round;stroke-linejoin:round;}" +
                 ".cad-wire-halo{fill:none;stroke:none;}" +
                 ".cad-wire-group-ring{fill:rgba(148,163,184,0.12);stroke:#64748b;stroke-width:1.4;}" +

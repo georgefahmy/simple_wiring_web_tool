@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=49">
+    <link rel="stylesheet" href="/static/editor.css?v=50">
 </head>
 <body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}">
     <div id="appShell" class="cad-shell">
@@ -726,6 +726,6 @@ TX1	22	White/Blue"></textarea>
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=65"></script>
+    <script src="/static/editor.js?v=66"></script>
 </body>
 </html>

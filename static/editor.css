@@ -700,6 +700,37 @@ body.dark-mode .cad-pin-circle.has-wire {
     pointer-events: none;
 }
 
+.cad-pin-inline-num {
+    fill: var(--text);
+    font-weight: 700;
+}
+
+.cad-pin-leader {
+    fill: none;
+    stroke: var(--conn-stroke);
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.48;
+    pointer-events: none;
+}
+
+.cad-pin-leader.has-wire {
+    stroke: var(--accent);
+    opacity: 0.65;
+}
+
+.cad-pin-leader-dot {
+    fill: var(--conn-stroke);
+    opacity: 0.58;
+    pointer-events: none;
+}
+
+.cad-pin-leader-dot.has-wire {
+    fill: var(--accent);
+    opacity: 0.85;
+}
+
 .cad-wire-hit {
     fill: none;
     stroke: transparent;
