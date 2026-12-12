@@ -2866,3 +2866,214 @@ body.dark-mode .cad-comp-badge.unwired {
 .cad-comp-link-btn:hover {
     text-decoration: underline;
 }
+
+/* ==========================================================================
+   Read-Only Viewer & Embed Mode + Share Modal
+   ========================================================================== */
+body.viewer-mode #leftPalette,
+body.viewer-mode .cad-tool-btn[data-tool="wire"],
+body.viewer-mode .cad-tool-btn[data-tool="term"],
+body.viewer-mode #undoBtn,
+body.viewer-mode #redoBtn,
+body.viewer-mode #autoSaveBtn,
+body.viewer-mode #saveBtn,
+body.viewer-mode #userMenuWrap,
+body.viewer-mode #addPageBtn,
+body.viewer-mode #sheetActionsMenuWrap,
+body.viewer-mode #toggleGridSnapBtn,
+body.viewer-mode #gridSnapSizeGroup,
+body.viewer-mode #deconflictNowBtn,
+body.viewer-mode #viewOptionsMenu .cad-ctx-divider {
+    display: none !important;
+}
+
+body.viewer-mode #projectsBtn {
+    pointer-events: none;
+    cursor: default;
+    background: transparent;
+    border-color: transparent;
+    padding-left: 0.15rem;
+}
+
+body.viewer-mode #projectsBtn .cad-caret {
+    display: none;
+}
+
+body.viewer-mode:not(.viewer-inspector-open) #rightInspector {
+    display: none;
+}
+
+body.embed-mode .cad-brand {
+    display: none;
+}
+
+body.embed-mode #saveStatusPill {
+    display: none;
+}
+
+@media (max-width: 780px) {
+    body.viewer-mode #rightInspector {
+        position: fixed;
+        top: 48px;
+        right: 0;
+        bottom: 40px;
+        width: min(320px, 92vw);
+        z-index: 30;
+        box-shadow: -8px 0 24px rgba(15, 23, 42, 0.18);
+    }
+}
+
+.cad-ro-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.cad-ro-kv {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.65rem;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+
+.cad-ro-kv > span:first-child {
+    color: var(--muted);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.cad-ro-val {
+    color: var(--text);
+    font-weight: 600;
+    text-align: right;
+    word-break: break-word;
+}
+
+.cad-ro-pin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.74rem;
+    margin-top: 0.35rem;
+}
+
+.cad-ro-pin-table th,
+.cad-ro-pin-table td {
+    text-align: left;
+    padding: 0.24rem 0.32rem;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+}
+
+.cad-ro-pin-table th {
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.67rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.cad-ro-pin-num {
+    font-family: var(--mono);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.cad-ro-pin-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.25);
+    margin-right: 0.28rem;
+    vertical-align: middle;
+}
+
+.cad-viewer-error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    padding: 2rem;
+    text-align: center;
+    background: var(--bg);
+    color: var(--text);
+    z-index: 15;
+}
+
+.cad-share-proj-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+}
+
+.cad-share-proj-name {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cad-share-links-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding-top: 0.25rem;
+}
+
+.cad-share-row {
+    display: flex;
+    align-items: center;
+    gap: 0.38rem;
+}
+
+.cad-share-row-top {
+    align-items: flex-start;
+}
+
+.cad-share-code {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cad-share-badge {
+    font-size: 0.67rem;
+    font-weight: 700;
+    padding: 0.08rem 0.38rem;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.32);
+    margin-left: 0.35rem;
+}
+
+body.dark-mode .cad-share-badge {
+    color: #34d399;
+}
+
+.cad-btn.cad-btn-shared {
+    border-color: rgba(16, 185, 129, 0.45);
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+}
+
+body.dark-mode .cad-btn.cad-btn-shared {
+    color: #34d399;
+}

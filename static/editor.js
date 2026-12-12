@@ -9,6 +9,11 @@
     const AUTO_SAVE_DEBOUNCE_MS = 800;
     let autoSaveTimer = null;
 
+    const VIEWER_MODE = (document.body?.dataset?.viewerMode || "").trim();
+    const SHARE_TOKEN = (document.body?.dataset?.shareToken || "").trim();
+    const IS_READ_ONLY_VIEWER = Boolean((VIEWER_MODE === "embed" || VIEWER_MODE === "view") && SHARE_TOKEN);
+    const IS_EMBED_MODE = VIEWER_MODE === "embed" && Boolean(SHARE_TOKEN);
+
     const state = {
         project: null,
         catalog: null,
@@ -18,6 +23,8 @@
         applyPinsSource: null,
         bulkPinTarget: null,
         wireGroupModalState: null,
+        shareModalProject: null,
+        roLastSelectionKey: "",
         auth: { authRequired: true, authenticated: false, user: null },
         activeProjectId: null,
         projects: [],
@@ -154,7 +161,27 @@
     }
 
     function canEdit() {
-        return true;
+        return !IS_READ_ONLY_VIEWER;
+    }
+
+    function setViewerInspectorOpen(open) {
+        if (!IS_READ_ONLY_VIEWER) return;
+        const isOpen = Boolean(open);
+        document.body.classList.toggle("viewer-inspector-open", isOpen);
+        const btn = document.getElementById("viewerInspectorToggleBtn");
+        if (btn) {
+            btn.classList.toggle("active", isOpen);
+            btn.setAttribute("aria-pressed", isOpen ? "true" : "false");
+        }
+    }
+
+    function emitEmbedMessage(payload) {
+        if (!IS_EMBED_MODE) return;
+        try {
+            if (window.parent && window.parent !== window) {
+                window.parent.postMessage(payload, "*");
+            }
+        } catch (_) {}
     }
 
     function activePage() {
@@ -279,6 +306,12 @@
     function updateSaveStatusPill() {
         const pill = document.getElementById("saveStatusPill");
         if (!pill) return;
+        if (IS_READ_ONLY_VIEWER) {
+            pill.className = "cad-pill cad-pill-ok";
+            pill.textContent = "Read-Only";
+            pill.title = "Read-only interactive schematic viewer";
+            return;
+        }
         if (!state.auth.authenticated) {
             if (state.dirty) {
                 pill.className = "cad-pill cad-pill-warn";
@@ -5645,6 +5678,12 @@
         if (!state.componentsView.open) {
             schedulePostLayoutSvgRefresh(false);
         }
+        const sheetIndex = (state.project.pages || []).findIndex((p) => p.id === page.id);
+        emitEmbedMessage({
+            type: "simple-wiring:sheet-change",
+            sheetIndex,
+            sheetName: page.name,
+        });
     }
 
     function promptRenameSheet(page) {
@@ -5683,7 +5722,9 @@
                     textContent: `${p.mode === "system" ? "🧩" : "🔌"} ${p.name}`,
                     title: canDrag
                         ? "Click to switch sheet · Double-click to rename · Drag to reorder"
-                        : "Click to switch sheet · Double-click to rename",
+                        : canEdit()
+                            ? "Click to switch sheet · Double-click to rename"
+                            : "Click to switch sheet",
                     onClick: () => switchToSheet(p.id),
                     onDblclick: () => promptRenameSheet(p),
                     onDragstart: canDrag
@@ -7560,10 +7601,354 @@
         ]);
     }
 
+    function renderReadOnlyInspector(body, page) {
+        const selectionKey = state.selection
+            ? `${state.selection.type}:${state.selection.id}`
+            : "";
+        if (selectionKey && selectionKey !== state.roLastSelectionKey) {
+            setViewerInspectorOpen(true);
+        }
+        state.roLastSelectionKey = selectionKey;
+
+        const roHeader = (title) =>
+            domEl("div", { className: "cad-ro-header" }, [
+                domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: title }),
+                domEl("button", {
+                    type: "button",
+                    className: "cad-btn cad-btn-sm",
+                    title: "Hide details panel",
+                    textContent: "✕",
+                    onClick: () => setViewerInspectorOpen(false),
+                }),
+            ]);
+
+        if (!state.selection) {
+            const conns = (page.boxes || []).reduce((acc, b) => acc + (b.connectors?.length || 0), 0);
+            const pins = (page.boxes || []).reduce((acc, b) => acc + (b.connectors || []).reduce((a, c) => a + (c.pins?.length || 0), 0), 0);
+            body.replaceChildren(
+                roHeader("Sheet Overview"),
+                buildInspectorComponentSwitcher(page),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Sheet" }),
+                        domEl("span", { className: "cad-ro-val", textContent: page.name || "Sheet" }),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Mode" }),
+                        domEl("span", { className: "cad-ro-val", textContent: page.mode === "system" ? "High-Level System Diagram" : "Detailed Wiring Schematic" }),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Contents" }),
+                        domEl("span", { className: "cad-ro-val", textContent: `${(page.boxes || []).length} boxes · ${conns} conn · ${pins} pins · ${(page.wires || []).length} wires` }),
+                    ]),
+                    domEl("label", { className: "cad-check-label" }, [
+                        domEl("input", {
+                            type: "checkbox",
+                            checked: Boolean(state.dimUnselectedWires),
+                            onChange: (e) => setDimUnselectedWires(e.target.checked),
+                        }),
+                        domEl("span", { textContent: "Dim unselected wires on selection" }),
+                    ]),
+                ]),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: "Browsing Tips" }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Click any box, connector, or wire to inspect pinouts and signal details." }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Drag empty space (or use Pan mode) to move around; scroll to zoom." }),
+                    domEl("p", { className: "cad-micro-note", textContent: "• Use Search above or switch to 📋 Components for full pin tables." }),
+                ])
+            );
+            return;
+        }
+
+        if (state.selection.type === "box") {
+            const box = (page.boxes || []).find((b) => b.id === state.selection.id);
+            if (!box) return;
+            const connCards = (box.connectors || []).map((conn) => {
+                const isExp = state.expandedConnectorId === conn.id || (box.connectors || []).length === 1;
+                const connGroups = getWireGroupsForConnector(page, box.id, conn.id);
+                return domEl("div", {
+                    className: isExp ? "cad-insp-card active-conn-card" : "cad-insp-card",
+                    "data-inspector-conn-id": conn.id,
+                }, [
+                    domEl("div", { className: "cad-row-between" }, [
+                        domEl("strong", { style: { fontSize: "0.82rem" }, textContent: formatConnectorDisplayLabel(conn) || "Connector" }),
+                        domEl("span", { className: "cad-comp-badge", textContent: `${conn.layout || "single"} · ${conn.side || "bottom"}` }),
+                    ]),
+                    connGroups.length > 0
+                        ? domEl(
+                              "div",
+                              { className: "cad-group-pill-list" },
+                              connGroups.map((grp) =>
+                                  domEl("button", {
+                                      type: "button",
+                                      className: "cad-group-pill",
+                                      textContent: `${grp.shielded ? "🛡️ " : "🔗 "}${formatWireGroupDefaultName(grp)} (${grp.wireIds.length}w)`,
+                                      onClick: () => {
+                                          state.selection = { type: "wireGroup", id: grp.id };
+                                          state.multiSelectedIds.clear();
+                                          renderAll();
+                                      },
+                                  })
+                              )
+                          )
+                        : null,
+                    domEl("div", { className: "cad-row-between" }, [
+                        domEl("span", { className: "cad-micro-note", style: { margin: 0 }, textContent: `${(conn.pins || []).length} pins` }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            textContent: isExp ? "Hide Pins" : `Show Pins (${(conn.pins || []).length})`,
+                            onClick: () => {
+                                state.expandedConnectorId = state.expandedConnectorId === conn.id ? null : conn.id;
+                                state.selectedConnector = { boxId: box.id, connId: conn.id };
+                                renderAll();
+                            },
+                        }),
+                    ]),
+                    isExp
+                        ? domEl("table", { className: "cad-ro-pin-table" }, [
+                              domEl("thead", {}, [
+                                  domEl("tr", {}, [
+                                      domEl("th", { textContent: "#" }),
+                                      domEl("th", { textContent: "Signal" }),
+                                      domEl("th", { textContent: "AWG" }),
+                                      domEl("th", { textContent: "CB" }),
+                                  ]),
+                              ]),
+                              domEl(
+                                  "tbody",
+                                  {},
+                                  (conn.pins || []).map((p, idx) => {
+                                      const color = normalizeHexColor(p.color);
+                                      const stripe = color ? normalizeHexColor(p.stripeColor) : "";
+                                      const dotBg = color
+                                          ? (stripe ? `linear-gradient(135deg, ${color} 50%, ${stripe} 50%)` : color)
+                                          : "";
+                                      return domEl("tr", { "data-inspector-pin-id": p.id }, [
+                                          domEl("td", { className: "cad-ro-pin-num" }, [
+                                              dotBg ? domEl("span", { className: "cad-ro-pin-dot", style: { background: dotBg } }) : null,
+                                              String(p.number || idx + 1),
+                                          ]),
+                                          domEl("td", { textContent: p.label || "—" }),
+                                          domEl("td", { textContent: p.awg || "—" }),
+                                          domEl("td", { textContent: p.breaker || "—" }),
+                                      ]);
+                                  })
+                              ),
+                          ])
+                        : null,
+                ].filter(Boolean));
+            });
+
+            body.replaceChildren(
+                roHeader("Component"),
+                buildInspectorComponentSwitcher(page),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Label" }),
+                        domEl("span", { className: "cad-ro-val", textContent: box.label || "Box" }),
+                    ]),
+                    box.subtitle
+                        ? domEl("div", { className: "cad-ro-kv" }, [
+                              domEl("span", { textContent: "Subtitle" }),
+                              domEl("span", { className: "cad-ro-val", textContent: box.subtitle }),
+                          ])
+                        : null,
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        textContent: "📋 View in Components",
+                        onClick: () => openComponentInComponentsView(page.id, box.id),
+                    }),
+                ].filter(Boolean)),
+                ...connCards
+            );
+            return;
+        }
+
+        if (state.selection.type === "wire") {
+            const wire = (page.wires || []).find((w) => w.id === state.selection.id);
+            if (!wire) return;
+            const grp = getWireGroupForWire(page, wire.id);
+            const colorHex = normalizeHexColor(wire.color) || wire.color || "#334155";
+            const stripeHex = normalizeHexColor(wire.stripeColor);
+            const colorText = findWireColorName(colorHex) || colorHex;
+            const stripeText = stripeHex ? ` / ${findWireColorName(stripeHex) || stripeHex}` : "";
+            const swatch = stripeHex
+                ? `repeating-linear-gradient(135deg, ${colorHex} 0 3px, ${stripeHex} 3px 6px)`
+                : colorHex;
+
+            body.replaceChildren(
+                roHeader("Wire Details"),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "From" }),
+                        domEl("span", { className: "cad-ro-val", textContent: formatWireEndpointOnPage(page, wire.from) }),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "To" }),
+                        domEl("span", { className: "cad-ro-val", textContent: formatWireEndpointOnPage(page, wire.to) }),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Gauge" }),
+                        domEl("span", { className: "cad-ro-val", textContent: wire.awg ? `${wire.awg} AWG` : "—" }),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Color" }),
+                        domEl("span", { className: "cad-ro-val" }, [
+                            domEl("span", { className: "cad-ro-pin-dot", style: { background: swatch } }),
+                            `${colorText}${stripeText}`,
+                        ]),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Shielded" }),
+                        domEl("span", { className: "cad-ro-val", textContent: wire.shielded ? "Yes" : "No" }),
+                    ]),
+                    wire.customLabel
+                        ? domEl("div", { className: "cad-ro-kv" }, [
+                              domEl("span", { textContent: "Label" }),
+                              domEl("span", { className: "cad-ro-val", textContent: wire.customLabel }),
+                          ])
+                        : null,
+                    grp
+                        ? domEl("button", {
+                              type: "button",
+                              className: "cad-group-pill",
+                              textContent: `${grp.shielded ? "🛡️ " : "🔗 "}${formatWireGroupDefaultName(grp)}`,
+                              onClick: () => {
+                                  state.selection = { type: "wireGroup", id: grp.id };
+                                  state.multiSelectedIds.clear();
+                                  renderAll();
+                              },
+                          })
+                        : null,
+                ].filter(Boolean))
+            );
+            return;
+        }
+
+        if (state.selection.type === "wireGroup") {
+            const grp = (page.wireGroups || []).find((g) => g.id === state.selection.id);
+            if (!grp) return;
+            const memberWires = (grp.wireIds || []).map((wid) => page.wires.find((w) => w.id === wid)).filter(Boolean);
+            const drainDesc = !grp.shielded
+                ? "—"
+                : grp.drainMode === "none"
+                    ? "Shield Ring Only"
+                    : grp.drainMode === "label"
+                        ? (grp.drainNote || "Custom Drain Note")
+                        : "Ground (GND)";
+            body.replaceChildren(
+                roHeader("Cable / Wire Group"),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Name" }),
+                        domEl("span", { className: "cad-ro-val", textContent: formatWireGroupDefaultName(grp) }),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Shielded" }),
+                        domEl("span", { className: "cad-ro-val", textContent: grp.shielded ? "Yes" : "No" }),
+                    ]),
+                    grp.shielded
+                        ? domEl("div", { className: "cad-ro-kv" }, [
+                              domEl("span", { textContent: "Drain" }),
+                              domEl("span", { className: "cad-ro-val", textContent: drainDesc }),
+                          ])
+                        : null,
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Twisted" }),
+                        domEl("span", { className: "cad-ro-val", textContent: grp.twisted ? "Yes" : "No" }),
+                    ]),
+                ].filter(Boolean)),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-label-sm", textContent: `Conductors (${memberWires.length})` }),
+                    ...memberWires.map((w) => {
+                        const swatch = w.stripeColor
+                            ? `repeating-linear-gradient(135deg, ${w.color || "#334155"} 0 3px, ${w.stripeColor} 3px 6px)`
+                            : (w.color || "#334155");
+                        return domEl("div", { className: "cad-row-inline", style: { fontSize: "0.74rem" } }, [
+                            domEl("span", { className: "cad-wire-group-color-dot", style: { background: swatch } }),
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                style: { flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+                                textContent: computeAutoWireLabel(page, w),
+                                onClick: () => {
+                                    state.selection = { type: "wire", id: w.id };
+                                    state.multiSelectedIds.clear();
+                                    renderAll();
+                                },
+                            }),
+                        ]);
+                    }),
+                ])
+            );
+            return;
+        }
+
+        if (state.selection.type === "term") {
+            const term = (page.terminations || []).find((t) => t.id === state.selection.id);
+            if (!term) return;
+            const kindObj = (state.catalog?.terminationKinds || []).find((k) => k.id === term.kind);
+            const connected = (page.wires || []).filter(
+                (w) =>
+                    (w.from?.type === "termination" && w.from.terminationId === term.id) ||
+                    (w.to?.type === "termination" && w.to.terminationId === term.id)
+            );
+            body.replaceChildren(
+                roHeader("Termination"),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Label" }),
+                        domEl("span", { className: "cad-ro-val", textContent: term.label || "—" }),
+                    ]),
+                    domEl("div", { className: "cad-ro-kv" }, [
+                        domEl("span", { textContent: "Type" }),
+                        domEl("span", { className: "cad-ro-val", textContent: kindObj?.label || term.kind || "Termination" }),
+                    ]),
+                ]),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("div", { className: "cad-label-sm", textContent: `Connected Wires (${connected.length})` }),
+                    ...(connected.length > 0
+                        ? connected.map((w) =>
+                              domEl("button", {
+                                  type: "button",
+                                  className: "cad-btn cad-btn-sm",
+                                  style: { width: "100%", textAlign: "left", overflow: "hidden", textOverflow: "ellipsis" },
+                                  textContent: computeAutoWireLabel(page, w),
+                                  onClick: () => {
+                                      state.selection = { type: "wire", id: w.id };
+                                      state.multiSelectedIds.clear();
+                                      renderAll();
+                                  },
+                              })
+                          )
+                        : [domEl("span", { className: "cad-micro-note", style: { margin: 0 }, textContent: "No connected wires." })]),
+                ])
+            );
+            return;
+        }
+
+        if (state.selection.type === "note") {
+            const note = (page.notes || []).find((n) => n.id === state.selection.id);
+            if (!note) return;
+            body.replaceChildren(
+                roHeader("Text Note"),
+                domEl("div", { className: "cad-insp-card" }, [
+                    domEl("p", { style: { margin: 0, whiteSpace: "pre-wrap", fontSize: "0.8rem", lineHeight: "1.45" }, textContent: note.text || "" }),
+                ])
+            );
+        }
+    }
+
     function renderInspector() {
         const body = document.getElementById("inspectorBody");
         const page = activePage();
         if (!body || !page) return;
+        if (IS_READ_ONLY_VIEWER) {
+            renderReadOnlyInspector(body, page);
+            return;
+        }
         const disabled = !canEdit();
         const selectionKey = state.selection
             ? `${state.selection.type}:${state.selection.id}`
@@ -9748,6 +10133,11 @@
                     closeProjectsModal();
                     return;
                 }
+                const shareModal = document.getElementById("shareProjectModal");
+                if (shareModal && !shareModal.hidden) {
+                    closeShareModal();
+                    return;
+                }
                 const profileModal = document.getElementById("profileModal");
                 if (profileModal && !profileModal.hidden) {
                     closeProfileModal();
@@ -9785,18 +10175,26 @@
                 spaceDown = true;
                 svg.style.cursor = "grab";
             } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+                if (!canEdit()) return;
                 e.preventDefault();
                 if (e.shiftKey) redo();
                 else undo();
             } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                if (!canEdit()) return;
                 e.preventDefault();
                 saveProjectToServer({ silent: false });
             } else if (e.key === "Delete" || e.key === "Backspace") {
+                if (!canEdit()) return;
                 deleteSelection();
             } else if (e.key.toLowerCase() === "v") setTool("select");
             else if (e.key.toLowerCase() === "h") setTool("pan");
-            else if (e.key.toLowerCase() === "w") setTool("wire");
-            else if (e.key.toLowerCase() === "t") setTool("term");
+            else if (e.key.toLowerCase() === "w") {
+                if (!canEdit()) return;
+                setTool("wire");
+            } else if (e.key.toLowerCase() === "t") {
+                if (!canEdit()) return;
+                setTool("term");
+            }
         });
 
         document.addEventListener("keyup", (e) => {
@@ -9828,6 +10226,7 @@
 
         // Right-click waypoint handle to delete bend, or connector to open quick-edit menu
         svg.addEventListener("contextmenu", (e) => {
+            if (!canEdit()) return;
             const wpIdxStr = e.target.getAttribute("data-wp-idx");
             if (wpIdxStr !== null && canEdit()) {
                 e.preventDefault();
@@ -10920,6 +11319,7 @@
     }
 
     function setTool(tool) {
+        if (!canEdit() && tool !== "select" && tool !== "pan") return;
         state.tool = tool;
         const page = activePage();
         if (page) updateToolbarButtons(page);
@@ -11353,6 +11753,7 @@
     }
 
     function openAuthModal(mode = "login") {
+        if (IS_READ_ONLY_VIEWER) return;
         const modal = document.getElementById("authModal");
         if (!modal) return;
         modal.hidden = false;
@@ -11367,6 +11768,108 @@
     function closeProjectsModal() {
         const modal = document.getElementById("projectsModal");
         if (modal) modal.hidden = true;
+    }
+
+    function closeShareModal() {
+        const modal = document.getElementById("shareProjectModal");
+        if (modal) modal.hidden = true;
+        state.shareModalProject = null;
+    }
+
+    function syncShareModalUi(payload) {
+        const enabledCheck = document.getElementById("shareEnabledCheck");
+        const panel = document.getElementById("shareLinksPanel");
+        const embedInput = document.getElementById("shareEmbedUrlInput");
+        const viewInput = document.getElementById("shareViewUrlInput");
+        const openViewLink = document.getElementById("openShareViewUrlLink");
+        const iframeInput = document.getElementById("shareIframeSnippetInput");
+
+        const enabled = Boolean(payload?.shareEnabled && payload?.shareToken);
+        const token = payload?.shareToken || "";
+        const origin = window.location.origin;
+        const embedUrl = payload?.embedUrl || (enabled ? `${origin}/embed/${token}` : "");
+        const viewUrl = payload?.viewUrl || (enabled ? `${origin}/view/${token}` : "");
+        const projName = String(state.shareModalProject?.name || "Wiring Schematic").replace(/"/g, "&quot;");
+        const iframeSnippet = enabled
+            ? `<iframe src="${embedUrl}" title="${projName} — Simple Wiring" width="100%" height="720" style="border:0;border-radius:12px;" allowfullscreen></iframe>`
+            : "";
+
+        if (enabledCheck) enabledCheck.checked = enabled;
+        if (panel) panel.hidden = !enabled;
+        if (embedInput) embedInput.value = embedUrl;
+        if (viewInput) viewInput.value = viewUrl;
+        if (openViewLink) openViewLink.href = viewUrl || "#";
+        if (iframeInput) iframeInput.value = iframeSnippet;
+    }
+
+    async function updateProjectSharing(enabled, regenerate = false) {
+        const target = state.shareModalProject;
+        if (!target) return;
+        const msgEl = document.getElementById("shareModalMsg");
+        const errEl = document.getElementById("shareModalErr");
+        if (msgEl) msgEl.hidden = true;
+        if (errEl) errEl.hidden = true;
+
+        const resp = await fetch(`/api/projects/${encodeURIComponent(target.id)}/share`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: Boolean(enabled), regenerate: Boolean(regenerate) }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            if (errEl) {
+                errEl.textContent = data.error || "Could not update sharing settings.";
+                errEl.hidden = false;
+            }
+            syncShareModalUi(target);
+            return;
+        }
+        target.shareEnabled = Boolean(data.shareEnabled);
+        target.shareToken = data.shareToken || null;
+        state.shareModalProject = target;
+        syncShareModalUi(data);
+        if (msgEl) {
+            msgEl.textContent = data.shareEnabled
+                ? (regenerate ? "Generated a new read-only share link." : "Public read-only link enabled.")
+                : "Public sharing disabled.";
+            msgEl.hidden = false;
+        }
+        if (document.getElementById("projectsModal") && !document.getElementById("projectsModal").hidden) {
+            await refreshProjectsList();
+        }
+    }
+
+    async function openShareModal(projSummary = null) {
+        if (IS_READ_ONLY_VIEWER) return;
+        if (!state.auth.authenticated) {
+            openAuthModal("login");
+            return;
+        }
+        let target = projSummary;
+        if (!target) {
+            if (state.projects.length === 0) {
+                const resp = await fetch("/api/projects");
+                if (resp.ok) {
+                    const data = await resp.json().catch(() => ({}));
+                    state.projects = data.projects || [];
+                }
+            }
+            target = state.projects.find((p) => p.id === state.activeProjectId) || state.projects[0] || null;
+        }
+        if (!target) {
+            openProjectsModal();
+            return;
+        }
+        state.shareModalProject = { ...target };
+        const nameEl = document.getElementById("shareProjectNameVal");
+        const msgEl = document.getElementById("shareModalMsg");
+        const errEl = document.getElementById("shareModalErr");
+        if (nameEl) nameEl.textContent = target.name || "Untitled Wiring Project";
+        if (msgEl) msgEl.hidden = true;
+        if (errEl) errEl.hidden = true;
+        syncShareModalUi(target);
+        const modal = document.getElementById("shareProjectModal");
+        if (modal) modal.hidden = false;
     }
 
     async function loadProjectById(projectId) {
@@ -11467,7 +11970,10 @@
                 const dateStr = p.updatedAt ? new Date(p.updatedAt).toLocaleString() : "";
                 return domEl("div", { className: `cad-project-row${isActive ? " active" : ""}` }, [
                     domEl("div", { className: "cad-project-meta" }, [
-                        domEl("span", { className: "cad-project-title", textContent: p.name }),
+                        domEl("div", {}, [
+                            domEl("span", { className: "cad-project-title", textContent: p.name }),
+                            p.shareEnabled ? domEl("span", { className: "cad-share-badge", textContent: "Shared" }) : null,
+                        ]),
                         domEl("span", {
                             className: "cad-project-sub",
                             textContent: `${p.sheetCount || 1} sheet(s) · Updated ${dateStr}`,
@@ -11480,6 +11986,13 @@
                             textContent: isActive ? "Current" : "Open",
                             disabled: isActive,
                             onClick: () => loadProjectById(p.id),
+                        }),
+                        domEl("button", {
+                            type: "button",
+                            className: `cad-btn cad-btn-sm${p.shareEnabled ? " cad-btn-shared" : ""}`,
+                            textContent: p.shareEnabled ? "🔗 Shared" : "🔗 Share",
+                            title: "Configure public read-only link & embed",
+                            onClick: () => openShareModal(p),
                         }),
                         domEl("button", {
                             type: "button",
@@ -11531,6 +12044,7 @@
     }
 
     async function openProjectsModal() {
+        if (IS_READ_ONLY_VIEWER) return;
         if (!state.auth.authenticated) {
             openAuthModal("login");
             return;
@@ -11676,48 +12190,144 @@
     // BOOTSTRAP
     // =========================================================================
     async function init() {
-        const applyTheme = (isDark) => {
+        if (IS_READ_ONLY_VIEWER) {
+            document.body.classList.add("viewer-mode");
+            if (IS_EMBED_MODE) document.body.classList.add("embed-mode");
+            const inspToggleBtn = document.getElementById("viewerInspectorToggleBtn");
+            if (inspToggleBtn) {
+                inspToggleBtn.hidden = false;
+                inspToggleBtn.addEventListener("click", () => {
+                    setViewerInspectorOpen(!document.body.classList.contains("viewer-inspector-open"));
+                });
+            }
+        }
+
+        const applyTheme = (isDark, opts = {}) => {
             document.body.classList.toggle("dark-mode", isDark);
-            localStorage.setItem("theme", isDark ? "dark" : "light");
+            if (opts.persist !== false && !IS_EMBED_MODE) {
+                try {
+                    localStorage.setItem("theme", isDark ? "dark" : "light");
+                } catch (_) {}
+            }
             const btn = document.getElementById("themeToggleBtn");
             if (btn) btn.textContent = isDark ? "☀️" : "🌙";
             if (state.project) renderAll();
         };
-        applyTheme(localStorage.getItem("theme") === "dark");
+        const urlTheme = new URLSearchParams(window.location.search).get("theme");
+        const initialDark = urlTheme === "dark"
+            ? true
+            : urlTheme === "light"
+                ? false
+                : localStorage.getItem("theme") === "dark";
+        applyTheme(initialDark, { persist: !IS_EMBED_MODE && !urlTheme });
         document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
             applyTheme(!document.body.classList.contains("dark-mode"));
         });
 
-        try {
-            const rawCopied = sessionStorage.getItem("sw_copied_pinout");
-            if (rawCopied) {
-                const parsedCopied = JSON.parse(rawCopied);
-                if (parsedCopied && Array.isArray(parsedCopied.pins)) {
-                    state.copiedPinout = parsedCopied;
+        if (IS_EMBED_MODE) {
+            window.addEventListener("message", (event) => {
+                if (event.source !== window.parent) return;
+                const data = event.data;
+                if (
+                    data &&
+                    data.type === "simple-wiring:theme" &&
+                    (data.theme === "dark" || data.theme === "light")
+                ) {
+                    applyTheme(data.theme === "dark", { persist: false });
                 }
+            });
+        }
+
+        if (!IS_READ_ONLY_VIEWER) {
+            try {
+                const rawCopied = sessionStorage.getItem("sw_copied_pinout");
+                if (rawCopied) {
+                    const parsedCopied = JSON.parse(rawCopied);
+                    if (parsedCopied && Array.isArray(parsedCopied.pins)) {
+                        state.copiedPinout = parsedCopied;
+                    }
+                }
+            } catch (_) {}
+        }
+
+        if (IS_READ_ONLY_VIEWER) {
+            const [catResp, pubResp] = await Promise.all([
+                fetch("/api/catalog"),
+                fetch(`/api/public/projects/${encodeURIComponent(SHARE_TOKEN)}`),
+            ]);
+            state.catalog = await catResp.json();
+            state.userConnectors = [];
+            state.auth = { authRequired: false, authenticated: false, user: null };
+
+            if (!pubResp.ok) {
+                const errPayload = await pubResp.json().catch(() => ({}));
+                const wrap = document.querySelector(".cad-canvas-wrap");
+                if (wrap) {
+                    wrap.appendChild(
+                        domEl("div", { className: "cad-viewer-error" }, [
+                            domEl("h2", { style: { margin: 0 }, textContent: "Shared Schematic Unavailable" }),
+                            domEl("p", {
+                                style: { margin: 0, color: "var(--muted)", maxWidth: "420px" },
+                                textContent: errPayload.error || "This schematic link is disabled or does not exist.",
+                            }),
+                        ])
+                    );
+                }
+                return;
             }
-        } catch (_) {}
 
-        const [authResp, catResp, projResp] = await Promise.all([
-            fetch("/api/auth/status"),
-            fetch("/api/catalog"),
-            fetch("/api/project"),
-        ]);
-        state.auth = await authResp.json();
-        state.catalog = await catResp.json();
-        state.userConnectors = state.catalog.userConnectors || [];
-        state.project = await projResp.json();
-        state.activeProjectId = state.project.projectId || null;
-        state.activePageId = state.project.pages[0]?.id || null;
+            const pubPayload = await pubResp.json();
+            const projData = pubPayload.data && typeof pubPayload.data === "object"
+                ? pubPayload.data
+                : { version: 1, name: pubPayload.name || "Wiring Schematic", pages: [] };
+            projData.name = pubPayload.name || projData.name || "Wiring Schematic";
+            state.project = projData;
+            state.activeProjectId = null;
+            state.activePageId = state.project.pages?.[0]?.id || null;
 
-        renderCatalogPalette();
-        updateAuthUi();
-        setupCanvasInteractions();
-        const initialPage = activePage();
-        if (initialPage) recomputePagePinIndex(initialPage);
-        fitViewToContent();
-        renderAll();
-        schedulePostLayoutSvgRefresh(true);
+            updateAuthUi();
+            setupCanvasInteractions();
+            const initialPage = activePage();
+            if (initialPage) recomputePagePinIndex(initialPage);
+            fitViewToContent();
+            renderAll();
+            schedulePostLayoutSvgRefresh(true);
+
+            emitEmbedMessage({
+                type: "simple-wiring:ready",
+                projectName: state.project.name,
+                sheetCount: (state.project.pages || []).length,
+                updatedAt: pubPayload.updatedAt || state.project.updatedAt || "",
+            });
+            if (initialPage) {
+                emitEmbedMessage({
+                    type: "simple-wiring:sheet-change",
+                    sheetIndex: 0,
+                    sheetName: initialPage.name,
+                });
+            }
+        } else {
+            const [authResp, catResp, projResp] = await Promise.all([
+                fetch("/api/auth/status"),
+                fetch("/api/catalog"),
+                fetch("/api/project"),
+            ]);
+            state.auth = await authResp.json();
+            state.catalog = await catResp.json();
+            state.userConnectors = state.catalog.userConnectors || [];
+            state.project = await projResp.json();
+            state.activeProjectId = state.project.projectId || null;
+            state.activePageId = state.project.pages[0]?.id || null;
+
+            renderCatalogPalette();
+            updateAuthUi();
+            setupCanvasInteractions();
+            const initialPage = activePage();
+            if (initialPage) recomputePagePinIndex(initialPage);
+            fitViewToContent();
+            renderAll();
+            schedulePostLayoutSvgRefresh(true);
+        }
 
         document.querySelectorAll(".tool-btn").forEach((b) => {
             b.addEventListener("click", () => setTool(b.dataset.tool));
@@ -11725,14 +12335,14 @@
         document.getElementById("toggleWireLabelsBtn")?.addEventListener("click", () => {
             const p = activePage();
             if (!p) return;
-            pushUndo();
+            if (canEdit()) pushUndo();
             p.showAllWireLabels = !p.showAllWireLabels;
             renderAll();
         });
         document.getElementById("togglePinLabelsBtn")?.addEventListener("click", () => {
             const p = activePage();
             if (!p) return;
-            pushUndo();
+            if (canEdit()) pushUndo();
             p.showAllPinLabels = !p.showAllPinLabels;
             renderAll();
         });
@@ -11823,7 +12433,7 @@
             saveProjectToServer({ silent: false });
         });
         window.addEventListener("beforeunload", (e) => {
-            if (state.dirty || state.saving) {
+            if (!IS_READ_ONLY_VIEWER && (state.dirty || state.saving)) {
                 e.preventDefault();
                 e.returnValue = "";
             }
@@ -11963,6 +12573,38 @@
             closeUserAccountMenu();
             openProjectsModal();
         });
+        document.getElementById("userMenuShareBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            openShareModal();
+        });
+        document.getElementById("closeShareModalBtn")?.addEventListener("click", closeShareModal);
+        document.getElementById("shareProjectModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "shareProjectModal") closeShareModal();
+        });
+        document.getElementById("shareEnabledCheck")?.addEventListener("change", (e) => {
+            void updateProjectSharing(Boolean(e.target.checked), false);
+        });
+        document.getElementById("regenerateShareTokenBtn")?.addEventListener("click", () => {
+            if (!confirm("Generate a new link? The previous embed and viewer URLs will stop working immediately.")) return;
+            void updateProjectSharing(true, true);
+        });
+        const wireCopyBtn = (btnId, inputId) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener("click", async () => {
+                const val = document.getElementById(inputId)?.value || "";
+                if (!val) return;
+                try {
+                    await navigator.clipboard.writeText(val);
+                    const prev = btn.textContent;
+                    btn.textContent = "Copied!";
+                    setTimeout(() => { btn.textContent = prev; }, 1400);
+                } catch (_) {}
+            });
+        };
+        wireCopyBtn("copyShareEmbedUrlBtn", "shareEmbedUrlInput");
+        wireCopyBtn("copyShareViewUrlBtn", "shareViewUrlInput");
+        wireCopyBtn("copyShareIframeBtn", "shareIframeSnippetInput");
         document.getElementById("userMenuFeedbackBtn")?.addEventListener("click", () => {
             closeUserAccountMenu();
             openProfileModal("feedback");

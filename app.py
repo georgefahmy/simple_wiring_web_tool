@@ -24,6 +24,7 @@ from flask import Flask, Response, g, jsonify, render_template, request, send_fr
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
+from admin_insights import create_admin_insights_blueprint
 from catalog import (
     BOX_HEADER_COLORS,
     CONNECTOR_CATALOG,
@@ -36,7 +37,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.3.0"
 TERMS_VERSION = "2026-11-29"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -287,7 +288,9 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     os.makedirs(app.config["DATA_DIR"], exist_ok=True)
     db_path = os.path.join(app.config["DATA_DIR"], DB_FILENAME)
     db.init_db(db_path)
-    activity_log = _configure_activity_logger(os.path.join(app.config["DATA_DIR"], LOG_FILENAME))
+    log_path = os.path.join(app.config["DATA_DIR"], LOG_FILENAME)
+    activity_log = _configure_activity_logger(log_path)
+    app.register_blueprint(create_admin_insights_blueprint(db_path, log_path))
 
     def get_client_ip() -> str:
         cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
@@ -333,11 +336,27 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     @app.after_request
     def add_security_and_access_logs(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "SAMEORIGIN"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         path = request.path or "/"
+        if path.startswith("/embed/"):
+            frame_ancestors = (
+                os.environ.get("WIRING_EMBED_FRAME_ANCESTORS", "").strip()
+                or "https: http://localhost:* http://127.0.0.1:*"
+            )
+            response.headers["Content-Security-Policy"] = f"frame-ancestors {frame_ancestors}"
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        elif path.startswith("/view/"):
+            response.headers["X-Frame-Options"] = "SAMEORIGIN"
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        else:
+            response.headers["X-Frame-Options"] = "SAMEORIGIN"
         is_scanner_404 = response.status_code == 404 and _is_scanner_probe_path(path)
-        if not path.startswith("/static/") and path != "/api/health" and not is_scanner_404:
+        if (
+            not path.startswith("/static/")
+            and not path.startswith("/api/admin/")
+            and path != "/api/health"
+            and not is_scanner_404
+        ):
             actor = getattr(g, "log_user_email", None)
             if actor is None:
                 user = current_user() if session.get("user_id") else None
@@ -360,6 +379,40 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     def index():
         return render_template("index.html")
 
+    def _render_shared_viewer(share_token: str, mode: str):
+        proj = db.get_public_shared_project(db_path, share_token)
+        if not proj:
+            not_found_html = (
+                "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
+                "<meta name='viewport' content='width=device-width, initial-scale=1.0'>"
+                "<title>Schematic Not Found — Simple Wiring</title>"
+                "<style>body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;"
+                "display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:1.5rem;}"
+                ".card{max-width:460px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:1.75rem;"
+                "box-shadow:0 12px 30px rgba(15,23,42,.08);text-align:center;}h1{margin:0 0 .5rem;font-size:1.25rem;}"
+                "p{margin:0 0 1.25rem;color:#475569;font-size:.94rem;line-height:1.5;}"
+                "a{display:inline-block;padding:.5rem 1rem;border-radius:8px;background:#0284c7;color:#fff;"
+                "text-decoration:none;font-weight:600;font-size:.88rem;}</style></head><body>"
+                "<main class='card'><h1>Shared Schematic Unavailable</h1>"
+                "<p>Shared schematic not found or sharing has been disabled.</p>"
+                "<a href='/'>Open Simple Wiring</a></main></body></html>"
+            )
+            return Response(not_found_html, status=404, mimetype="text/html; charset=utf-8")
+        return render_template(
+            "index.html",
+            viewer_mode=mode,
+            share_token=proj["shareToken"],
+            viewer_project_name=proj["name"],
+        )
+
+    @app.route("/embed/<share_token>")
+    def embed_viewer(share_token: str):
+        return _render_shared_viewer(share_token, "embed")
+
+    @app.route("/view/<share_token>")
+    def public_viewer(share_token: str):
+        return _render_shared_viewer(share_token, "view")
+
     @app.route("/terms")
     def terms_page():
         return render_template("terms.html")
@@ -375,6 +428,8 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             "User-agent: *\n"
             "Allow: /\n"
             "Disallow: /api/\n"
+            "Disallow: /embed/\n"
+            "Disallow: /view/\n"
             f"Sitemap: {base}/sitemap.xml\n"
         )
         return Response(body, mimetype="text/plain; charset=utf-8")
@@ -894,6 +949,67 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 "name": updated["name"],
                 "sheetCount": updated["sheetCount"],
                 "updatedAt": updated["updatedAt"],
+            }
+        )
+
+    @app.route("/api/public/projects/<share_token>", methods=["GET"])
+    def handle_public_shared_project(share_token: str):
+        ip = get_client_ip()
+        if is_rate_limited("public_project", ip, max_requests=180, window_seconds=60):
+            return jsonify({"error": "Too many requests. Please wait a moment and try again."}), 429
+        proj = db.get_public_shared_project(db_path, share_token)
+        if not proj:
+            return jsonify({"error": "Shared schematic not found or sharing is disabled."}), 404
+        return jsonify(
+            {
+                "readOnly": True,
+                "shareToken": proj["shareToken"],
+                "name": proj["name"],
+                "sheetCount": proj["sheetCount"],
+                "updatedAt": proj["updatedAt"],
+                "data": proj["data"],
+            }
+        )
+
+    @app.route("/api/projects/<project_id>/share", methods=["POST"])
+    def handle_project_share(project_id: str):
+        user = current_user()
+        if not user:
+            return jsonify({"error": "Authentication required."}), 401
+        payload = request.get_json(silent=True) or {}
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Invalid share payload."}), 400
+        enabled = bool(payload.get("enabled"))
+        regenerate = bool(payload.get("regenerate"))
+        updated = db.set_project_sharing(
+            db_path,
+            user["id"],
+            project_id,
+            enabled=enabled,
+            regenerate_token=regenerate,
+        )
+        if updated is None:
+            return jsonify({"error": "Project not found."}), 404
+
+        token = updated.get("shareToken")
+        is_enabled = bool(updated.get("shareEnabled"))
+        base = get_public_base_url()
+        activity_log.info(
+            '[PROJECT] SHARE_UPDATED | IP: %s | User: %s | id=%s | enabled=%s | regen=%s',
+            get_client_ip(),
+            user["email"],
+            updated["id"],
+            is_enabled,
+            regenerate,
+        )
+        return jsonify(
+            {
+                "ok": True,
+                "id": updated["id"],
+                "shareEnabled": is_enabled,
+                "shareToken": token,
+                "viewUrl": f"{base}/view/{token}" if is_enabled and token else None,
+                "embedUrl": f"{base}/embed/{token}" if is_enabled and token else None,
             }
         )
 

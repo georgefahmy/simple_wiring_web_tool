@@ -76,15 +76,16 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "2.2.0"
+    assert mod.APP_VERSION == "2.3.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
     r_root = client.get("/")
     assert r_root.status_code == 200
+    assert r_root.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v2.2.0" in r_root.data
+    assert b"v2.3.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -119,6 +120,9 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"exportSvgBtn" in r_root.data
     assert b"exportJsonBtn" in r_root.data
     assert b"userMenuProjectsBtn" in r_root.data
+    assert b"userMenuShareBtn" in r_root.data
+    assert b"shareProjectModal" in r_root.data
+    assert b"viewerInspectorToggleBtn" in r_root.data
     assert b"userMenuSignOutBtn" in r_root.data
     assert b'id="autoSaveBtn"' in r_root.data
     assert b'id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden' in r_root.data
@@ -127,11 +131,11 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v2.2.0" in r_terms.data
+    assert b"v2.3.0" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v2.2.0" in r_privacy.data
+    assert b"v2.3.0" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
     assert r_logo.status_code == 200
@@ -141,6 +145,8 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_robots.status_code == 200
     assert "text/plain" in r_robots.content_type
     assert b"Disallow: /api/" in r_robots.data
+    assert b"Disallow: /embed/" in r_robots.data
+    assert b"Disallow: /view/" in r_robots.data
     assert b"/sitemap.xml" in r_robots.data
 
     r_sitemap = client.get("/sitemap.xml")
@@ -166,7 +172,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "2.2.0"
+    assert r_health.get_json()["version"] == "2.3.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -865,4 +871,102 @@ def test_profile_password_feedback_and_account_deletion(tmp_path):
     assert db_mod.list_user_projects(db_path, user_id) == []
     assert db_mod.list_user_connector_presets(db_path, user_id) == []
     assert len(db_mod.list_feedback(db_path)) == 1
+
+
+def test_public_project_sharing_and_embed_viewer(tmp_path):
+    mod = _load_module("simple_wiring_app", "app.py")
+    test_app = mod.create_app(
+        {"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True}
+    )
+
+    owner = test_app.test_client()
+    other = test_app.test_client()
+    anon = test_app.test_client()
+
+    reg_owner = owner.post("/api/auth/register", json={
+        "email": "owner@example.com",
+        "password": "StrongPassword!1",
+        "displayName": "Owner",
+        "termsAccepted": True,
+        "loadSampleProject": True,
+    })
+    assert reg_owner.status_code == 201
+    proj_id = reg_owner.get_json()["activeProjectId"]
+
+    assert other.post("/api/auth/register", json={
+        "email": "other@example.com",
+        "password": "OtherPassword!1",
+        "termsAccepted": True,
+    }).status_code == 201
+
+    # Unauthenticated and non-owner users cannot change sharing
+    assert anon.post(f"/api/projects/{proj_id}/share", json={"enabled": True}).status_code == 401
+    assert other.post(f"/api/projects/{proj_id}/share", json={"enabled": True}).status_code == 404
+
+    # Owner enables sharing
+    r_share = owner.post(f"/api/projects/{proj_id}/share", json={"enabled": True})
+    assert r_share.status_code == 200
+    share_data = r_share.get_json()
+    assert share_data["ok"] is True
+    assert share_data["shareEnabled"] is True
+    token = share_data["shareToken"]
+    assert token
+    assert share_data["viewUrl"].endswith(f"/view/{token}")
+    assert share_data["embedUrl"].endswith(f"/embed/{token}")
+
+    # List projects reflects share status
+    owner_projects = owner.get("/api/projects").get_json()["projects"]
+    active_meta = next(p for p in owner_projects if p["id"] == proj_id)
+    assert active_meta["shareEnabled"] is True
+    assert active_meta["shareToken"] == token
+
+    # Anonymous visitor can fetch read-only public project JSON without PII
+    r_pub = anon.get(f"/api/public/projects/{token}")
+    assert r_pub.status_code == 200
+    pub_json = r_pub.get_json()
+    assert pub_json["readOnly"] is True
+    assert pub_json["shareToken"] == token
+    assert pub_json["name"] == "Sample Wiring Schematic"
+    assert isinstance(pub_json["data"]["pages"], list) and len(pub_json["data"]["pages"]) >= 1
+    assert "userId" not in pub_json
+    assert "email" not in pub_json
+
+    # /embed/<token> allows framing via CSP frame-ancestors and omits X-Frame-Options
+    r_embed = anon.get(f"/embed/{token}")
+    assert r_embed.status_code == 200
+    assert "X-Frame-Options" not in r_embed.headers
+    assert "frame-ancestors" in (r_embed.headers.get("Content-Security-Policy") or "")
+    assert r_embed.headers.get("X-Robots-Tag") == "noindex, nofollow"
+    assert b'data-viewer-mode="embed"' in r_embed.data
+    assert f'data-share-token="{token}"'.encode("utf-8") in r_embed.data
+
+    # /view/<token> keeps SAMEORIGIN and sets view mode
+    r_view = anon.get(f"/view/{token}")
+    assert r_view.status_code == 200
+    assert r_view.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    assert r_view.headers.get("X-Robots-Tag") == "noindex, nofollow"
+    assert b'data-viewer-mode="view"' in r_view.data
+    assert f'data-share-token="{token}"'.encode("utf-8") in r_view.data
+
+    # Regenerating token invalidates old token and activates new token
+    r_regen = owner.post(f"/api/projects/{proj_id}/share", json={"enabled": True, "regenerate": True})
+    assert r_regen.status_code == 200
+    new_token = r_regen.get_json()["shareToken"]
+    assert new_token and new_token != token
+    assert anon.get(f"/api/public/projects/{token}").status_code == 404
+    assert anon.get(f"/embed/{token}").status_code == 404
+    assert anon.get(f"/view/{token}").status_code == 404
+    assert anon.get(f"/api/public/projects/{new_token}").status_code == 200
+    assert anon.get(f"/embed/{new_token}").status_code == 200
+
+    # Disabling sharing revokes public access immediately
+    r_disable = owner.post(f"/api/projects/{proj_id}/share", json={"enabled": False})
+    assert r_disable.status_code == 200
+    assert r_disable.get_json()["shareEnabled"] is False
+    assert r_disable.get_json()["embedUrl"] is None
+    assert r_disable.get_json()["viewUrl"] is None
+    assert anon.get(f"/api/public/projects/{new_token}").status_code == 404
+    assert anon.get(f"/embed/{new_token}").status_code == 404
+    assert anon.get(f"/view/{new_token}").status_code == 404
+
 

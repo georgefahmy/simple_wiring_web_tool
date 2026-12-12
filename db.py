@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import secrets
 import sqlite3
 import uuid
 from typing import Any, Dict, List, Optional
@@ -44,6 +45,8 @@ def init_db(db_path: str) -> None:
                 name TEXT NOT NULL,
                 data_json TEXT NOT NULL,
                 sheet_count INTEGER NOT NULL DEFAULT 1,
+                share_enabled INTEGER NOT NULL DEFAULT 0,
+                share_token TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -85,6 +88,14 @@ def init_db(db_path: str) -> None:
         cols = {r["name"] for r in conn.execute("PRAGMA table_info(connector_presets)").fetchall()}
         if "gender" not in cols:
             conn.execute("ALTER TABLE connector_presets ADD COLUMN gender TEXT NOT NULL DEFAULT ''")
+        proj_cols = {r["name"] for r in conn.execute("PRAGMA table_info(projects)").fetchall()}
+        if "share_enabled" not in proj_cols:
+            conn.execute("ALTER TABLE projects ADD COLUMN share_enabled INTEGER NOT NULL DEFAULT 0")
+        if "share_token" not in proj_cols:
+            conn.execute("ALTER TABLE projects ADD COLUMN share_token TEXT")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_share_token ON projects(share_token) WHERE share_token IS NOT NULL"
+        )
 
 
 def _row_to_user(row: sqlite3.Row | None) -> Optional[Dict[str, Any]]:
@@ -105,11 +116,14 @@ def _row_to_user(row: sqlite3.Row | None) -> Optional[Dict[str, Any]]:
 def _row_to_project(row: sqlite3.Row | None, include_data: bool = True) -> Optional[Dict[str, Any]]:
     if row is None:
         return None
+    keys = set(row.keys())
     out: Dict[str, Any] = {
         "id": row["id"],
         "userId": row["user_id"],
         "name": row["name"],
         "sheetCount": int(row["sheet_count"] or 1),
+        "shareEnabled": bool(row["share_enabled"]) if "share_enabled" in keys else False,
+        "shareToken": (row["share_token"] or None) if "share_token" in keys else None,
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -202,7 +216,7 @@ def list_user_projects(db_path: str, user_id: str) -> List[Dict[str, Any]]:
     with _connect(db_path) as conn:
         rows = conn.execute(
             """
-            SELECT id, user_id, name, sheet_count, created_at, updated_at
+            SELECT id, user_id, name, sheet_count, share_enabled, share_token, created_at, updated_at
             FROM projects
             WHERE user_id = ?
             ORDER BY updated_at DESC, rowid DESC
@@ -302,6 +316,70 @@ def delete_user_project(db_path: str, user_id: str, project_id: str) -> bool:
             (project_id, user_id),
         )
     return cur.rowcount > 0
+
+
+def set_project_sharing(
+    db_path: str,
+    user_id: str,
+    project_id: str,
+    enabled: bool,
+    regenerate_token: bool = False,
+) -> Optional[Dict[str, Any]]:
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT id, user_id, name, sheet_count, share_enabled, share_token, created_at, updated_at FROM projects WHERE id = ? AND user_id = ?",
+            (project_id, user_id),
+        ).fetchone()
+        if row is None:
+            return None
+        existing_token = row["share_token"]
+        if enabled:
+            token = secrets.token_urlsafe(16) if (regenerate_token or not existing_token) else existing_token
+        else:
+            token = None if regenerate_token else existing_token
+        conn.execute(
+            "UPDATE projects SET share_enabled = ?, share_token = ? WHERE id = ? AND user_id = ?",
+            (1 if enabled else 0, token, project_id, user_id),
+        )
+        updated = conn.execute(
+            "SELECT id, user_id, name, sheet_count, share_enabled, share_token, created_at, updated_at FROM projects WHERE id = ? AND user_id = ?",
+            (project_id, user_id),
+        ).fetchone()
+    return _row_to_project(updated, include_data=False)
+
+
+def get_public_shared_project(db_path: str, share_token: str) -> Optional[Dict[str, Any]]:
+    clean_token = (share_token or "").strip()
+    if not clean_token or len(clean_token) > 128:
+        return None
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT id, name, data_json, sheet_count, created_at, updated_at, share_token
+            FROM projects
+            WHERE share_token = ? AND share_enabled = 1
+            """,
+            (clean_token,),
+        ).fetchone()
+    if row is None:
+        return None
+    try:
+        parsed_data = json.loads(row["data_json"])
+        if not isinstance(parsed_data, dict):
+            parsed_data = {"version": 1, "name": row["name"], "pages": []}
+    except Exception:
+        parsed_data = {"version": 1, "name": row["name"], "pages": []}
+    if not parsed_data.get("name"):
+        parsed_data["name"] = row["name"]
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "sheetCount": int(row["sheet_count"] or 1),
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+        "shareToken": row["share_token"],
+        "data": parsed_data,
+    }
 
 
 def _row_to_connector_preset(row: sqlite3.Row | None) -> Optional[Dict[str, Any]]:

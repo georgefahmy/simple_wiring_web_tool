@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Simple Wiring — SVG Wiring Schematic Editor</title>
+    <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=48">
+    <link rel="stylesheet" href="/static/editor.css?v=49">
 </head>
-<body>
+<body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}">
     <div id="appShell" class="cad-shell">
         <!-- TOP TOOLBAR -->
         <header class="cad-topbar">
@@ -78,6 +78,7 @@
                     <span class="cad-autosave-dot" aria-hidden="true"></span><span>Auto</span>
                 </button>
                 <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden>💾 Save</button>
+                <button type="button" id="viewerInspectorToggleBtn" class="cad-btn" title="Toggle component &amp; wire details panel" aria-pressed="false" hidden>ⓘ Details</button>
                 <button type="button" id="themeToggleBtn" class="cad-btn" title="Toggle light/dark theme">🌙</button>
                 <div id="userMenuWrap" class="cad-user-menu-wrap">
                     <button type="button" id="authBtn" class="cad-btn cad-btn-primary" aria-haspopup="menu" aria-expanded="false" title="Sign in or create an account to save and export your schematics">Sign In</button>
@@ -85,6 +86,7 @@
                         <div id="userMenuEmail" class="cad-ctx-header"></div>
                         <button type="button" id="userMenuProfileBtn" class="cad-ctx-item" role="menuitem">👤 Profile &amp; Account…</button>
                         <button type="button" id="userMenuProjectsBtn" class="cad-ctx-item" role="menuitem">📁 My Projects…</button>
+                        <button type="button" id="userMenuShareBtn" class="cad-ctx-item" role="menuitem">🔗 Share Active Project…</button>
                         <div class="cad-ctx-divider"></div>
                         <button type="button" id="exportSvgBtn" class="cad-ctx-item" role="menuitem" title="Download clean vector SVG">⬇ Download SVG</button>
                         <button type="button" id="exportJsonBtn" class="cad-ctx-item" role="menuitem" title="Download project JSON">⬇ Download JSON</button>
@@ -668,9 +670,62 @@ TX1	22	White/Blue"></textarea>
         </div>
     </div>
 
+    <!-- SHARE & EMBED MODAL -->
+    <div id="shareProjectModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-wide" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="shareModalTitle">Share &amp; Embed Schematic</h2>
+                <button type="button" id="closeShareModalBtn" class="cad-btn cad-btn-sm">✕</button>
+            </div>
+            <div class="cad-modal-body">
+                <div class="cad-share-proj-head">
+                    <span class="cad-label-sm" style="margin:0;">Project</span>
+                    <span id="shareProjectNameVal" class="cad-share-proj-name">—</span>
+                </div>
+                <label class="cad-check-label">
+                    <input type="checkbox" id="shareEnabledCheck">
+                    <span>Enable public read-only link &amp; embed</span>
+                </label>
+                <p class="cad-micro-note" style="margin:0;">Anyone with the link can browse sheets, pan/zoom, search, and inspect pinouts in read-only mode without signing in. You can disable or regenerate the link at any time.</p>
+
+                <div id="shareLinksPanel" class="cad-share-links-panel" hidden>
+                    <div class="cad-field-label">
+                        <span>Embed URL (for iframes)</span>
+                        <div class="cad-share-row">
+                            <input id="shareEmbedUrlInput" type="text" class="cad-input cad-input-sm cad-share-code" readonly>
+                            <button type="button" id="copyShareEmbedUrlBtn" class="cad-btn cad-btn-sm">Copy</button>
+                        </div>
+                    </div>
+                    <div class="cad-field-label">
+                        <span>Standalone Viewer URL</span>
+                        <div class="cad-share-row">
+                            <input id="shareViewUrlInput" type="text" class="cad-input cad-input-sm cad-share-code" readonly>
+                            <button type="button" id="copyShareViewUrlBtn" class="cad-btn cad-btn-sm">Copy</button>
+                            <a id="openShareViewUrlLink" href="#" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">Open ↗</a>
+                        </div>
+                    </div>
+                    <div class="cad-field-label">
+                        <span>HTML &lt;iframe&gt; Embed Code</span>
+                        <div class="cad-share-row cad-share-row-top">
+                            <textarea id="shareIframeSnippetInput" rows="2" class="cad-textarea cad-share-code" readonly></textarea>
+                            <button type="button" id="copyShareIframeBtn" class="cad-btn cad-btn-sm">Copy</button>
+                        </div>
+                    </div>
+                    <div class="cad-row-between">
+                        <span class="cad-micro-note" style="margin:0;">Rotating the link immediately revokes previous embed/viewer URLs.</span>
+                        <button type="button" id="regenerateShareTokenBtn" class="cad-btn cad-btn-sm">↻ Regenerate Link</button>
+                    </div>
+                </div>
+
+                <div id="shareModalMsg" class="cad-success-msg" hidden></div>
+                <div id="shareModalErr" class="cad-error-msg" hidden></div>
+            </div>
+        </div>
+    </div>
+
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=64"></script>
+    <script src="/static/editor.js?v=65"></script>
 </body>
 </html>
