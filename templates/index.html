@@ -45,6 +45,9 @@
                     <button type="button" id="togglePinLabelsBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Toggle inline pin labels">
                         <span class="cad-menu-check">✓</span><span>📍 Pin Labels</span>
                     </button>
+                    <button type="button" id="toggleHideUnpopulatedPinsBtn" class="cad-ctx-item cad-menu-check-item" role="menuitemcheckbox" aria-checked="false" title="Hide unwired (unpopulated) pins and their labels on connectors">
+                        <span class="cad-menu-check">✓</span><span>◌ Hide Unpopulated Pins</span>
+                    </button>
                     <button type="button" id="toggleDimWiresBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Dim unselected wires when a wire, group, or connector is selected">
                         <span class="cad-menu-check">✓</span><span>🔦 Focus Selected</span>
                     </button>
@@ -90,6 +93,7 @@
                         <div class="cad-ctx-divider"></div>
                         <button type="button" id="exportSvgBtn" class="cad-ctx-item" role="menuitem" title="Download clean vector SVG">⬇ Download SVG</button>
                         <button type="button" id="exportJsonBtn" class="cad-ctx-item" role="menuitem" title="Download project JSON">⬇ Download JSON</button>
+                        <button type="button" id="exportCsvBtn" class="cad-ctx-item" role="menuitem" title="Download project wiring &amp; pinout table as CSV">⬇ Download CSV</button>
                         <label class="cad-ctx-item" role="menuitem" title="Import project JSON" style="display:block;cursor:pointer;">
                             ⬆ Import JSON…
                             <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
@@ -726,6 +730,6 @@ TX1	22	White/Blue"></textarea>
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=66"></script>
+    <script src="/static/editor.js?v=68"></script>
 </body>
 </html>

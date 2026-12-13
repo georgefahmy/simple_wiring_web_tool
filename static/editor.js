@@ -82,6 +82,9 @@
         dimUnselectedWires: (() => {
             try { return localStorage.getItem("sw_dim_unselected_wires") !== "0"; } catch (_) { return true; }
         })(),
+        hideUnpopulatedPins: (() => {
+            try { return localStorage.getItem("sw_hide_unpopulated_pins") === "1"; } catch (_) { return false; }
+        })(),
         wireStyle: {
             color: "#334155",
             stripeColor: "",
@@ -3234,6 +3237,7 @@
                 for (const item of layout.pinCoords) {
                     const key = pinKey(box.id, conn.id, item.pin.id);
                     const wireCount = state.pinWireCounts.get(key) || 0;
+                    if (state.hideUnpopulatedPins && wireCount === 0) continue;
                     const pinGroup = svgEl("g", { class: "cad-pin-item" });
 
                     pinGroup.appendChild(svgEl("circle", {
@@ -3287,7 +3291,14 @@
                         (conn.layout === "dual-grid" && (conn.pins || []).length >= 2) ||
                         (conn.layout === "triple-dsub" && (conn.pins || []).length >= 3);
                     const labeled = layout.pinCoords
-                        .filter((it) => it.pin.label && it.pin.label.trim())
+                        .filter((it) => {
+                            if (!it.pin.label || !it.pin.label.trim()) return false;
+                            if (state.hideUnpopulatedPins) {
+                                const pKey = pinKey(box.id, conn.id, it.pin.id);
+                                if ((state.pinWireCounts.get(pKey) || 0) === 0) return false;
+                            }
+                            return true;
+                        })
                         .slice()
                         .sort((a, b) => (a.y - b.y) || (conn.side === "left" ? a.x - b.x : b.x - a.x));
                     if (labeled.length > 0) {
@@ -3504,6 +3515,14 @@
         state.dimUnselectedWires = Boolean(enabled);
         try {
             localStorage.setItem("sw_dim_unselected_wires", state.dimUnselectedWires ? "1" : "0");
+        } catch (_) {}
+        renderAll();
+    }
+
+    function setHideUnpopulatedPins(enabled) {
+        state.hideUnpopulatedPins = Boolean(enabled);
+        try {
+            localStorage.setItem("sw_hide_unpopulated_pins", state.hideUnpopulatedPins ? "1" : "0");
         } catch (_) {}
         renderAll();
     }
@@ -5965,6 +5984,7 @@
         document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === state.tool));
         const wl = document.getElementById("toggleWireLabelsBtn");
         const pl = document.getElementById("togglePinLabelsBtn");
+        const hup = document.getElementById("toggleHideUnpopulatedPinsBtn");
         const dw = document.getElementById("toggleDimWiresBtn");
         const gs = document.getElementById("toggleGridSnapBtn");
         const gsLbl = document.getElementById("gridSnapLabel");
@@ -5980,6 +6000,7 @@
         };
         syncCheckBtn(wl, Boolean(page.showAllWireLabels));
         syncCheckBtn(pl, Boolean(page.showAllPinLabels));
+        syncCheckBtn(hup, Boolean(state.hideUnpopulatedPins));
         syncCheckBtn(dw, Boolean(state.dimUnselectedWires));
         syncCheckBtn(gs, state.gridSnap);
         if (gsLbl) {
@@ -6237,7 +6258,7 @@
         };
     }
 
-    function exportComponentsCsv(filtered) {
+    function buildPinoutCsv(rows) {
         const csvCell = (val) => {
             const s = String(val ?? "");
             if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
@@ -6251,13 +6272,32 @@
             "Pin #",
             "Pin Label",
             "AWG",
+            "Wire Color",
+            "Shielded",
             "Breaker",
             "Connected To",
             "Wire Label",
             "Notes",
         ];
+        const pagesById = new Map((state.project?.pages || []).map((p) => [p.id, p]));
         const lines = [headers.map(csvCell).join(",")];
-        for (const row of filtered.flatRows) {
+        for (const row of rows || []) {
+            const pg = pagesById.get(row.pageId) || activePage();
+            const conns = row.connections || [];
+            const awg = row.pin.awg || conns.map((c) => c.wire?.awg).filter(Boolean)[0] || "";
+            const colorList = [];
+            for (const c of conns) {
+                const clr = formatPinColorSummary(c.wire);
+                if (clr && !colorList.includes(clr)) colorList.push(clr);
+            }
+            const wireColor = colorList.length > 0 ? colorList.join(", ") : formatPinColorSummary(row.pin);
+            const isShielded = conns.some((c) => {
+                if (!c.wire) return false;
+                if (c.wire.shielded) return true;
+                return (pg?.wireGroups || []).some(
+                    (g) => g.shielded && Array.isArray(g.wireIds) && g.wireIds.includes(c.wire.id)
+                );
+            });
             lines.push(
                 [
                     row.pageName,
@@ -6266,7 +6306,9 @@
                     row.displayName,
                     row.pin.number,
                     row.pin.label || "",
-                    row.pin.awg || "",
+                    awg,
+                    wireColor,
+                    isShielded ? "Yes" : "",
                     row.pin.breaker || "",
                     row.connectedSummary || "Unwired",
                     row.wireLabelsSummary || "",
@@ -6276,8 +6318,13 @@
                     .join(",")
             );
         }
+        return lines.join("\n");
+    }
+
+    function exportComponentsCsv(filtered) {
+        const csv = buildPinoutCsv(filtered?.flatRows || []);
         const projName = (state.project?.name || "wiring_project").replace(/[^a-zA-Z0-9_-]+/g, "_");
-        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = domEl("a", { href: url, download: `${projName}_components_pins.csv` });
         document.body.appendChild(a);
@@ -9585,6 +9632,7 @@
 
         for (const [k, pinfo] of state.pinPositions.entries()) {
             if (endpointKey(dragObj.fromEp) === k) continue;
+            if (state.hideUnpopulatedPins && (state.pinWireCounts.get(k) || 0) === 0) continue;
             const d = Math.hypot(pinfo.x - worldPt.x, pinfo.y - worldPt.y);
             if (d < bestD) {
                 bestD = d;
@@ -11593,6 +11641,24 @@
         URL.revokeObjectURL(url);
     }
 
+    function exportProjectCsv() {
+        if (!state.auth.authenticated) {
+            openAuthModal("login");
+            return;
+        }
+        if (!state.project) return;
+        const data = collectComponentsPinData("project");
+        const csv = buildPinoutCsv(data.flatRows);
+        const projName = (state.project.name || "wiring_project").replace(/[^a-zA-Z0-9_-]+/g, "_");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = domEl("a", { href: url, download: `${projName}_wiring.csv` });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
     function syncActiveProjectLabel() {
         const nameEl = document.getElementById("activeProjectName");
         if (nameEl) {
@@ -12471,6 +12537,9 @@
             p.showAllPinLabels = !p.showAllPinLabels;
             renderAll();
         });
+        document.getElementById("toggleHideUnpopulatedPinsBtn")?.addEventListener("click", () => {
+            setHideUnpopulatedPins(!state.hideUnpopulatedPins);
+        });
         document.getElementById("toggleDimWiresBtn")?.addEventListener("click", () => {
             setDimUnselectedWires(!state.dimUnselectedWires);
         });
@@ -12526,6 +12595,10 @@
         document.getElementById("exportJsonBtn")?.addEventListener("click", () => {
             closeUserAccountMenu();
             exportProjectJson();
+        });
+        document.getElementById("exportCsvBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            exportProjectCsv();
         });
         document.getElementById("importJsonInput")?.addEventListener("change", async (e) => {
             closeUserAccountMenu();
