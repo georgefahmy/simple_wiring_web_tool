@@ -8,6 +8,9 @@ optional guest demo mode on port 5005 (local) / 5008 (container).
 from __future__ import annotations
 
 import datetime as dt
+import gzip
+import hashlib
+import json
 import logging
 from logging.handlers import RotatingFileHandler
 import os
@@ -44,7 +47,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "2.5.1"
+APP_VERSION = "2.6.0"
 TERMS_VERSION = "2026-12-13"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -56,6 +59,51 @@ _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: Dict[Tuple[str, str], List[float]] = {}
+_RATE_LAST_PRUNE = 0.0
+_STATIC_GZIP_LOCK = threading.Lock()
+_STATIC_GZIP_CACHE: Dict[Tuple[str, int, int], bytes] = {}
+_COMPRESSIBLE_PREFIXES = (
+    "application/json",
+    "text/html",
+    "text/css",
+    "text/javascript",
+    "application/javascript",
+    "image/svg+xml",
+    "text/plain",
+    "application/xml",
+)
+
+
+def _safe_inline_json(obj: Any) -> str:
+    """Serialize JSON safely for embedding inside a <script type='application/json'> tag."""
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+def _make_etag(raw_token: str) -> str:
+    digest = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()[:24]
+    return f'W/"{digest}"'
+
+
+def _etag_matches(etag: str) -> bool:
+    inm = request.headers.get("If-None-Match", "")
+    if not inm:
+        return False
+    target = etag.strip()
+    for raw in inm.split(","):
+        cand = raw.strip()
+        if cand == "*" or cand == target:
+            return True
+        if cand.endswith('-gz"') and cand[:-4] + '"' == target:
+            return True
+    return False
+
+
+def _add_vary(response: Response, header_name: str) -> None:
+    existing = response.headers.get("Vary", "")
+    parts = [p.strip() for p in existing.split(",") if p.strip()]
+    if not any(p.lower() == header_name.lower() for p in parts):
+        parts.append(header_name)
+        response.headers["Vary"] = ", ".join(parts)
 
 
 def validate_email_address(email: Any) -> Tuple[bool, str]:
@@ -309,11 +357,20 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         return request.remote_addr or "unknown"
 
     def is_rate_limited(bucket: str, key: str, max_requests: int, window_seconds: int) -> bool:
+        global _RATE_LAST_PRUNE
         if app.config.get("DISABLE_RATE_LIMIT"):
             return False
         now = time.time()
         bucket_key = (bucket, key)
         with _RATE_LOCK:
+            if len(_RATE_BUCKETS) > 1000 and (now - _RATE_LAST_PRUNE) > 300:
+                stale_keys = [
+                    k for k, vals in _RATE_BUCKETS.items()
+                    if not vals or (now - vals[-1]) > 7200
+                ]
+                for k in stale_keys:
+                    _RATE_BUCKETS.pop(k, None)
+                _RATE_LAST_PRUNE = now
             recent = [t for t in _RATE_BUCKETS.get(bucket_key, []) if now - t < window_seconds]
             if len(recent) >= max_requests:
                 _RATE_BUCKETS[bucket_key] = recent
@@ -331,13 +388,21 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         uid = session.get("user_id")
         if not uid:
             g.log_user_email = "Anonymous"
+            g._cached_user_id = None
+            g._cached_user = None
             return None
+        if getattr(g, "_cached_user_id", None) == uid:
+            return getattr(g, "_cached_user", None)
         user = db.get_user_by_id(db_path, uid)
         if not user:
             session.pop("user_id", None)
             g.log_user_email = "Anonymous"
+            g._cached_user_id = None
+            g._cached_user = None
             return None
         g.log_user_email = user["email"]
+        g._cached_user_id = uid
+        g._cached_user = user
         return user
 
     @app.after_request
@@ -357,6 +422,69 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             response.headers["X-Robots-Tag"] = "noindex, nofollow"
         else:
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
+
+        # Smart cache headers: immutable long-lived cache for versioned static assets,
+        # private non-shared caching for authenticated HTML/API responses.
+        if path.startswith("/static/") and response.status_code == 200:
+            if request.args.get("v"):
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif path == "/guide/search-index.json" and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=300"
+        elif path == "/" and response.status_code == 200:
+            response.headers["Cache-Control"] = "private, no-store"
+            _add_vary(response, "Cookie")
+        elif path.startswith("/api/") and not path.startswith("/api/public/") and path != "/api/health":
+            if "Cache-Control" not in response.headers:
+                response.headers["Cache-Control"] = "private, no-store"
+            _add_vary(response, "Cookie")
+
+        # Server-side gzip compression so large JSON & JS payloads shrink ~5-12x
+        # before traversing the tunnel / network.
+        accept_enc = request.headers.get("Accept-Encoding", "")
+        if (
+            response.status_code == 200
+            and request.method != "HEAD"
+            and "gzip" in accept_enc.lower()
+            and "Content-Encoding" not in response.headers
+            and (response.mimetype or "").startswith(_COMPRESSIBLE_PREFIXES)
+        ):
+            gz_bytes: Optional[bytes] = None
+            if response.direct_passthrough and path.startswith("/static/"):
+                rel = path[len("/static/"):].lstrip("/")
+                static_root = os.path.abspath(app.static_folder or os.path.join(BASE_DIR, "static"))
+                full_path = os.path.abspath(os.path.join(static_root, rel))
+                if full_path.startswith(static_root + os.sep) and os.path.isfile(full_path):
+                    try:
+                        st = os.stat(full_path)
+                        if st.st_size >= 1024:
+                            cache_key = (full_path, st.st_mtime_ns, st.st_size)
+                            with _STATIC_GZIP_LOCK:
+                                gz_bytes = _STATIC_GZIP_CACHE.get(cache_key)
+                            if gz_bytes is None:
+                                with open(full_path, "rb") as fh:
+                                    raw_bytes = fh.read()
+                                gz_bytes = gzip.compress(raw_bytes, compresslevel=6)
+                                with _STATIC_GZIP_LOCK:
+                                    if len(_STATIC_GZIP_CACHE) > 64:
+                                        _STATIC_GZIP_CACHE.clear()
+                                    _STATIC_GZIP_CACHE[cache_key] = gz_bytes
+                            response.direct_passthrough = False
+                    except OSError:
+                        gz_bytes = None
+            elif not response.direct_passthrough:
+                raw_bytes = response.get_data()
+                if len(raw_bytes) >= 1024:
+                    gz_bytes = gzip.compress(raw_bytes, compresslevel=5)
+
+            if gz_bytes is not None:
+                response.set_data(gz_bytes)
+                response.headers["Content-Encoding"] = "gzip"
+                response.headers["Content-Length"] = str(len(gz_bytes))
+                _add_vary(response, "Accept-Encoding")
+                existing_etag = response.headers.get("ETag")
+                if existing_etag and existing_etag.endswith('"') and not existing_etag.endswith('-gz"'):
+                    response.headers["ETag"] = existing_etag[:-1] + '-gz"'
+
         is_scanner_404 = response.status_code == 404 and _is_scanner_probe_path(path)
         if (
             not path.startswith("/static/")
@@ -384,10 +512,32 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
 
     @app.route("/")
     def index():
-        return render_template("index.html")
+        user = current_user()
+        pub_user = _public_user(user)
+        latest_meta = db.get_latest_user_project_meta(db_path, user["id"]) if user else None
+        bootstrap = {
+            "auth": {
+                "authRequired": True,
+                "authenticated": user is not None,
+                "user": pub_user,
+            },
+            "activeProjectMeta": {
+                "id": latest_meta["id"],
+                "name": latest_meta["name"],
+                "updatedAt": latest_meta["updatedAt"],
+            }
+            if latest_meta
+            else None,
+        }
+        return render_template(
+            "index.html",
+            initial_user=pub_user,
+            initial_project_meta=latest_meta,
+            initial_bootstrap_json=_safe_inline_json(bootstrap),
+        )
 
     def _render_shared_viewer(share_token: str, mode: str):
-        proj = db.get_public_shared_project(db_path, share_token)
+        proj = db.get_public_shared_project_meta(db_path, share_token)
         if not proj:
             not_found_html = (
                 "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'>"
@@ -949,10 +1099,22 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             return jsonify({"error": "Authentication required."}), 401
 
         if request.method == "GET":
+            meta = db.get_user_project_meta(db_path, user["id"], project_id)
+            if not meta:
+                return jsonify({"error": "Project not found."}), 404
+            etag = _make_etag(f"{user['id']}:{meta['id']}:{meta['updatedAt']}")
+            if _etag_matches(etag):
+                resp = Response(status=304)
+                resp.headers["ETag"] = etag
+                resp.headers["Cache-Control"] = "private, no-cache"
+                return resp
             proj = db.get_user_project(db_path, user["id"], project_id)
             if not proj:
                 return jsonify({"error": "Project not found."}), 404
-            return jsonify(proj)
+            resp = jsonify(proj)
+            resp.headers["ETag"] = etag
+            resp.headers["Cache-Control"] = "private, no-cache"
+            return resp
 
         if request.method == "DELETE":
             if not db.delete_user_project(db_path, user["id"], project_id):
@@ -1005,10 +1167,19 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         ip = get_client_ip()
         if is_rate_limited("public_project", ip, max_requests=180, window_seconds=60):
             return jsonify({"error": "Too many requests. Please wait a moment and try again."}), 429
+        meta = db.get_public_shared_project_meta(db_path, share_token)
+        if not meta:
+            return jsonify({"error": "Shared schematic not found or sharing is disabled."}), 404
+        etag = _make_etag(f"pub:{meta['id']}:{meta['updatedAt']}")
+        if _etag_matches(etag):
+            resp = Response(status=304)
+            resp.headers["ETag"] = etag
+            resp.headers["Cache-Control"] = "public, max-age=15, stale-while-revalidate=60"
+            return resp
         proj = db.get_public_shared_project(db_path, share_token)
         if not proj:
             return jsonify({"error": "Shared schematic not found or sharing is disabled."}), 404
-        return jsonify(
+        resp = jsonify(
             {
                 "readOnly": True,
                 "shareToken": proj["shareToken"],
@@ -1018,6 +1189,9 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 "data": proj["data"],
             }
         )
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "public, max-age=15, stale-while-revalidate=60"
+        return resp
 
     @app.route("/api/projects/<project_id>/share", methods=["POST"])
     def handle_project_share(project_id: str):
@@ -1069,7 +1243,17 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 demo = _build_blank_project("Untitled Wiring Project")
                 demo["projectId"] = None
                 return jsonify(demo)
-            latest = db.get_latest_user_project(db_path, user["id"])
+            latest_meta = db.get_latest_user_project_meta(db_path, user["id"])
+            if latest_meta:
+                etag = _make_etag(f"{user['id']}:{latest_meta['id']}:{latest_meta['updatedAt']}")
+                if _etag_matches(etag):
+                    resp = Response(status=304)
+                    resp.headers["ETag"] = etag
+                    resp.headers["Cache-Control"] = "private, no-cache"
+                    return resp
+                latest = db.get_user_project(db_path, user["id"], latest_meta["id"])
+            else:
+                latest = None
             if not latest:
                 blank = _build_blank_project("Untitled Wiring Project")
                 latest = db.create_user_project(
@@ -1078,7 +1262,10 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             data = dict(latest["data"])
             data["projectId"] = latest["id"]
             data["name"] = latest["name"]
-            return jsonify(data)
+            resp = jsonify(data)
+            resp.headers["ETag"] = _make_etag(f"{user['id']}:{latest['id']}:{latest['updatedAt']}")
+            resp.headers["Cache-Control"] = "private, no-cache"
+            return resp
 
         if not user:
             return jsonify({"error": "Sign in to save your schematics."}), 401
@@ -1096,9 +1283,9 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         if isinstance(target_id, str) and target_id:
             saved = db.update_user_project(db_path, user["id"], target_id, payload.get("name"), payload)
         if not saved:
-            latest = db.get_latest_user_project(db_path, user["id"])
-            if latest:
-                saved = db.update_user_project(db_path, user["id"], latest["id"], payload.get("name"), payload)
+            latest_meta = db.get_latest_user_project_meta(db_path, user["id"])
+            if latest_meta:
+                saved = db.update_user_project(db_path, user["id"], latest_meta["id"], payload.get("name"), payload)
             else:
                 saved = db.create_user_project(
                     db_path, user["id"], str(payload.get("name") or "My Wiring Project"), payload

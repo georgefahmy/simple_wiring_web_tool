@@ -329,6 +329,12 @@
             }
             return;
         }
+        if (!state.project) {
+            pill.className = "cad-pill cad-pill-saving";
+            pill.textContent = "Loading…";
+            pill.title = "Loading your wiring schematic…";
+            return;
+        }
         if (state.saving) {
             pill.className = "cad-pill cad-pill-saving";
             pill.textContent = "Saving…";
@@ -11716,8 +11722,8 @@
 
     function syncActiveProjectLabel() {
         const nameEl = document.getElementById("activeProjectName");
-        if (nameEl) {
-            nameEl.textContent = state.project?.name || "Untitled Wiring Project";
+        if (nameEl && state.project) {
+            nameEl.textContent = state.project.name || "Untitled Wiring Project";
         }
     }
 
@@ -12512,83 +12518,125 @@
             } catch (_) {}
         }
 
+        const hideCanvasLoading = () => {
+            const el = document.getElementById("canvasLoadingOverlay");
+            if (el) el.hidden = true;
+        };
+
         if (IS_READ_ONLY_VIEWER) {
-            const [catResp, pubResp] = await Promise.all([
-                fetch("/api/catalog"),
-                fetch(`/api/public/projects/${encodeURIComponent(SHARE_TOKEN)}`),
-            ]);
-            state.catalog = await catResp.json();
-            state.userConnectors = [];
-            state.auth = { authRequired: false, authenticated: false, user: null };
+            try {
+                const [catResp, pubResp] = await Promise.all([
+                    fetch("/api/catalog"),
+                    fetch(`/api/public/projects/${encodeURIComponent(SHARE_TOKEN)}`),
+                ]);
+                state.catalog = await catResp.json();
+                state.userConnectors = [];
+                state.auth = { authRequired: false, authenticated: false, user: null };
 
-            if (!pubResp.ok) {
-                const errPayload = await pubResp.json().catch(() => ({}));
-                const wrap = document.querySelector(".cad-canvas-wrap");
-                if (wrap) {
-                    wrap.appendChild(
-                        domEl("div", { className: "cad-viewer-error" }, [
-                            domEl("h2", { style: { margin: 0 }, textContent: "Shared Schematic Unavailable" }),
-                            domEl("p", {
-                                style: { margin: 0, color: "var(--muted)", maxWidth: "420px" },
-                                textContent: errPayload.error || "This schematic link is disabled or does not exist.",
-                            }),
-                        ])
-                    );
+                if (!pubResp.ok) {
+                    const errPayload = await pubResp.json().catch(() => ({}));
+                    const wrap = document.querySelector(".cad-canvas-wrap");
+                    if (wrap) {
+                        wrap.appendChild(
+                            domEl("div", { className: "cad-viewer-error" }, [
+                                domEl("h2", { style: { margin: 0 }, textContent: "Shared Schematic Unavailable" }),
+                                domEl("p", {
+                                    style: { margin: 0, color: "var(--muted)", maxWidth: "420px" },
+                                    textContent: errPayload.error || "This schematic link is disabled or does not exist.",
+                                }),
+                            ])
+                        );
+                    }
+                    return;
                 }
-                return;
-            }
 
-            const pubPayload = await pubResp.json();
-            const projData = pubPayload.data && typeof pubPayload.data === "object"
-                ? pubPayload.data
-                : { version: 1, name: pubPayload.name || "Wiring Schematic", pages: [] };
-            projData.name = pubPayload.name || projData.name || "Wiring Schematic";
-            state.project = projData;
-            state.activeProjectId = null;
-            state.activePageId = state.project.pages?.[0]?.id || null;
+                const pubPayload = await pubResp.json();
+                const projData = pubPayload.data && typeof pubPayload.data === "object"
+                    ? pubPayload.data
+                    : { version: 1, name: pubPayload.name || "Wiring Schematic", pages: [] };
+                projData.name = pubPayload.name || projData.name || "Wiring Schematic";
+                state.project = projData;
+                state.activeProjectId = null;
+                state.activePageId = state.project.pages?.[0]?.id || null;
 
-            updateAuthUi();
-            setupCanvasInteractions();
-            const initialPage = activePage();
-            if (initialPage) recomputePagePinIndex(initialPage);
-            fitViewToContent();
-            renderAll();
-            schedulePostLayoutSvgRefresh(true);
+                updateAuthUi();
+                setupCanvasInteractions();
+                const initialPage = activePage();
+                if (initialPage) recomputePagePinIndex(initialPage);
+                fitViewToContent();
+                renderAll();
+                schedulePostLayoutSvgRefresh(true);
 
-            emitEmbedMessage({
-                type: "simple-wiring:ready",
-                projectName: state.project.name,
-                sheetCount: (state.project.pages || []).length,
-                updatedAt: pubPayload.updatedAt || state.project.updatedAt || "",
-            });
-            if (initialPage) {
                 emitEmbedMessage({
-                    type: "simple-wiring:sheet-change",
-                    sheetIndex: 0,
-                    sheetName: initialPage.name,
+                    type: "simple-wiring:ready",
+                    projectName: state.project.name,
+                    sheetCount: (state.project.pages || []).length,
+                    updatedAt: pubPayload.updatedAt || state.project.updatedAt || "",
                 });
+                if (initialPage) {
+                    emitEmbedMessage({
+                        type: "simple-wiring:sheet-change",
+                        sheetIndex: 0,
+                        sheetName: initialPage.name,
+                    });
+                }
+            } finally {
+                hideCanvasLoading();
             }
         } else {
-            const [authResp, catResp, projResp] = await Promise.all([
-                fetch("/api/auth/status"),
-                fetch("/api/catalog"),
-                fetch("/api/project"),
-            ]);
-            state.auth = await authResp.json();
-            state.catalog = await catResp.json();
-            state.userConnectors = state.catalog.userConnectors || [];
-            state.project = await projResp.json();
-            state.activeProjectId = state.project.projectId || null;
-            state.activePageId = state.project.pages[0]?.id || null;
+            let bootstrap = null;
+            try {
+                const rawBoot = document.getElementById("initialBootstrap")?.textContent;
+                if (rawBoot) bootstrap = JSON.parse(rawBoot);
+            } catch (_) {}
 
-            renderCatalogPalette();
-            updateAuthUi();
-            setupCanvasInteractions();
-            const initialPage = activePage();
-            if (initialPage) recomputePagePinIndex(initialPage);
-            fitViewToContent();
-            renderAll();
-            schedulePostLayoutSvgRefresh(true);
+            if (bootstrap?.auth) {
+                state.auth = bootstrap.auth;
+                updateAuthUi();
+            }
+
+            const authPromise = bootstrap?.auth
+                ? Promise.resolve(bootstrap.auth)
+                : fetch("/api/auth/status").then((r) => r.json());
+            const catPromise = fetch("/api/catalog").then((r) => r.json());
+            const projPromise = fetch("/api/project").then((r) => r.json());
+
+            // Render catalog & auth immediately without waiting for a large project payload
+            authPromise.then((authData) => {
+                state.auth = authData;
+                updateAuthUi();
+            }).catch(() => {});
+
+            catPromise.then((catData) => {
+                state.catalog = catData;
+                state.userConnectors = catData.userConnectors || [];
+                renderCatalogPalette();
+            }).catch(() => {});
+
+            try {
+                const [authData, catData, projData] = await Promise.all([
+                    authPromise,
+                    catPromise,
+                    projPromise,
+                ]);
+                state.auth = authData;
+                state.catalog = catData;
+                state.userConnectors = state.catalog.userConnectors || [];
+                state.project = projData;
+                state.activeProjectId = state.project.projectId || null;
+                state.activePageId = state.project.pages[0]?.id || null;
+
+                renderCatalogPalette();
+                updateAuthUi();
+                setupCanvasInteractions();
+                const initialPage = activePage();
+                if (initialPage) recomputePagePinIndex(initialPage);
+                fitViewToContent();
+                renderAll();
+                schedulePostLayoutSvgRefresh(true);
+            } finally {
+                hideCanvasLoading();
+            }
         }
 
         setupExpandableStrips();

@@ -1104,6 +1104,44 @@ body.dark-mode .cad-wire-label-bg {
 }
 
 /* Hover HUD & Read-Only Banner */
+.cad-canvas-loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.65rem 1.05rem;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    z-index: 25;
+    pointer-events: none;
+}
+
+.cad-loading-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    animation: cad-spin 0.7s linear infinite;
+    flex-shrink: 0;
+}
+
+@keyframes cad-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cad-loading-spinner { animation: none; }
+}
+
 .cad-hover-hud {
     position: absolute;
     left: 14px;

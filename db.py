@@ -2,30 +2,42 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
 import secrets
 import sqlite3
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 
 def _utc_now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat()
 
 
-def _connect(db_path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path, timeout=10.0)
+@contextlib.contextmanager
+def _connect(db_path: str) -> Iterator[sqlite3.Connection]:
+    conn = sqlite3.connect(db_path, timeout=15.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
-    conn.execute("PRAGMA busy_timeout=5000;")
-    return conn
+    try:
+        conn.execute("PRAGMA foreign_keys=ON;")
+        conn.execute("PRAGMA busy_timeout=10000;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA temp_store=MEMORY;")
+        conn.execute("PRAGMA cache_size=-16000;")
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def init_db(db_path: str) -> None:
     """Create tables and indexes if they do not exist."""
     with _connect(db_path) as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -234,6 +246,19 @@ def count_user_projects(db_path: str, user_id: str) -> int:
     return int(row["cnt"]) if row else 0
 
 
+def get_user_project_meta(db_path: str, user_id: str, project_id: str) -> Optional[Dict[str, Any]]:
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT id, user_id, name, sheet_count, share_enabled, share_token, created_at, updated_at
+            FROM projects
+            WHERE id = ? AND user_id = ?
+            """,
+            (project_id, user_id),
+        ).fetchone()
+    return _row_to_project(row, include_data=False)
+
+
 def get_user_project(db_path: str, user_id: str, project_id: str) -> Optional[Dict[str, Any]]:
     with _connect(db_path) as conn:
         row = conn.execute(
@@ -241,6 +266,21 @@ def get_user_project(db_path: str, user_id: str, project_id: str) -> Optional[Di
             (project_id, user_id),
         ).fetchone()
     return _row_to_project(row, include_data=True)
+
+
+def get_latest_user_project_meta(db_path: str, user_id: str) -> Optional[Dict[str, Any]]:
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT id, user_id, name, sheet_count, share_enabled, share_token, created_at, updated_at
+            FROM projects
+            WHERE user_id = ?
+            ORDER BY updated_at DESC, rowid DESC
+            LIMIT 1
+            """,
+            (user_id,),
+        ).fetchone()
+    return _row_to_project(row, include_data=False)
 
 
 def get_latest_user_project(db_path: str, user_id: str) -> Optional[Dict[str, Any]]:
@@ -283,17 +323,24 @@ def create_user_project(
 def update_user_project(
     db_path: str, user_id: str, project_id: str, name: Optional[str], data_dict: Dict[str, Any]
 ) -> Optional[Dict[str, Any]]:
-    existing = get_user_project(db_path, user_id, project_id)
-    if existing is None:
-        return None
     now = _utc_now()
-    clean_name = (name or data_dict.get("name") or existing["name"] or "Untitled Wiring Project").strip()[:100]
-    payload = dict(data_dict)
-    payload["name"] = clean_name
-    payload["updatedAt"] = now
-    sheet_count = max(1, len(payload.get("pages") or []))
-    serialized = json.dumps(payload, ensure_ascii=False)
     with _connect(db_path) as conn:
+        existing = conn.execute(
+            """
+            SELECT id, user_id, name, share_enabled, share_token, created_at
+            FROM projects
+            WHERE id = ? AND user_id = ?
+            """,
+            (project_id, user_id),
+        ).fetchone()
+        if existing is None:
+            return None
+        clean_name = (name or data_dict.get("name") or existing["name"] or "Untitled Wiring Project").strip()[:100]
+        payload = dict(data_dict)
+        payload["name"] = clean_name
+        payload["updatedAt"] = now
+        sheet_count = max(1, len(payload.get("pages") or []))
+        serialized = json.dumps(payload, ensure_ascii=False)
         conn.execute(
             """
             UPDATE projects
@@ -302,11 +349,17 @@ def update_user_project(
             """,
             (clean_name, serialized, sheet_count, now, project_id, user_id),
         )
-        row = conn.execute(
-            "SELECT * FROM projects WHERE id = ? AND user_id = ?",
-            (project_id, user_id),
-        ).fetchone()
-    return _row_to_project(row, include_data=True)
+    return {
+        "id": existing["id"],
+        "userId": existing["user_id"],
+        "name": clean_name,
+        "sheetCount": sheet_count,
+        "shareEnabled": bool(existing["share_enabled"]),
+        "shareToken": existing["share_token"] or None,
+        "createdAt": existing["created_at"],
+        "updatedAt": now,
+        "data": payload,
+    }
 
 
 def delete_user_project(db_path: str, user_id: str, project_id: str) -> bool:
@@ -346,6 +399,31 @@ def set_project_sharing(
             (project_id, user_id),
         ).fetchone()
     return _row_to_project(updated, include_data=False)
+
+
+def get_public_shared_project_meta(db_path: str, share_token: str) -> Optional[Dict[str, Any]]:
+    clean_token = (share_token or "").strip()
+    if not clean_token or len(clean_token) > 128:
+        return None
+    with _connect(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT id, name, sheet_count, created_at, updated_at, share_token
+            FROM projects
+            WHERE share_token = ? AND share_enabled = 1
+            """,
+            (clean_token,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "sheetCount": int(row["sheet_count"] or 1),
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+        "shareToken": row["share_token"],
+    }
 
 
 def get_public_shared_project(db_path: str, share_token: str) -> Optional[Dict[str, Any]]:

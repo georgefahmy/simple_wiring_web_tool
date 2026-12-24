@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=53">
+    <link rel="stylesheet" href="/static/editor.css?v=54">
 </head>
 <body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}">
+    <script>(function(){try{var u=new URLSearchParams(location.search).get("theme");if(u==="dark"||(u!=="light"&&localStorage.getItem("theme")==="dark"))document.body.classList.add("dark-mode");}catch(_){}})();</script>
     <div id="appShell" class="cad-shell">
         <!-- TOP TOOLBAR -->
         <header class="cad-topbar">
@@ -18,10 +19,10 @@
                 </div>
                 <button type="button" id="projectsBtn" class="cad-btn cad-project-btn" title="Open or manage saved wiring projects">
                     <span>📁</span>
-                    <span id="activeProjectName">Untitled Wiring Project</span>
+                    <span id="activeProjectName">{% if viewer_project_name %}{{ viewer_project_name }}{% elif initial_project_meta %}{{ initial_project_meta.name }}{% else %}Untitled Wiring Project{% endif %}</span>
                     <span class="cad-caret">▾</span>
                 </button>
-                <span id="saveStatusPill" class="cad-pill cad-pill-ok">Saved</span>
+                <span id="saveStatusPill" class="cad-pill {% if initial_user %}cad-pill-saving{% else %}cad-pill-ok{% endif %}">{% if initial_user %}Loading…{% else %}Saved{% endif %}</span>
                 <button type="button" id="topFeedbackBtn" class="cad-btn cad-feedback-btn" title="Send feedback, report a bug, or request a feature">
                     <span aria-hidden="true">💬</span><span>Feedback</span>
                 </button>
@@ -89,17 +90,17 @@
                     <button type="button" id="zoomInBtn" class="cad-btn" title="Zoom In">+</button>
                     <button type="button" id="fitViewBtn" class="cad-btn" title="Fit diagram to screen">Fit</button>
                 </div>
-                <button type="button" id="autoSaveBtn" class="cad-btn cad-autosave-btn" role="switch" aria-checked="false" title="Auto-Save is OFF — click to automatically save every edit" hidden>
+                <button type="button" id="autoSaveBtn" class="cad-btn cad-autosave-btn" role="switch" aria-checked="false" title="Auto-Save is OFF — click to automatically save every edit"{% if not initial_user %} hidden{% endif %}>
                     <span class="cad-autosave-switch" aria-hidden="true"><span class="cad-autosave-thumb"></span></span>
                     <span class="cad-autosave-label">Auto-Save</span>
                 </button>
-                <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)" hidden>💾 Save</button>
+                <button type="button" id="saveBtn" class="cad-btn cad-btn-primary" title="Save to server (Cmd/Ctrl+S)"{% if not initial_user %} hidden{% endif %}>💾 Save</button>
                 <button type="button" id="viewerInspectorToggleBtn" class="cad-btn" title="Toggle component &amp; wire details panel" aria-pressed="false" hidden>ⓘ Details</button>
                 <button type="button" id="themeToggleBtn" class="cad-btn" title="Toggle light/dark theme">🌙</button>
                 <div id="userMenuWrap" class="cad-user-menu-wrap">
-                    <button type="button" id="authBtn" class="cad-btn cad-btn-primary" aria-haspopup="menu" aria-expanded="false" title="Sign in or create an account to save and export your schematics">Sign In</button>
+                    <button type="button" id="authBtn" class="cad-btn{% if not initial_user %} cad-btn-primary{% endif %}" aria-haspopup="menu" aria-expanded="false" title="{% if initial_user %}Signed in as {{ initial_user.email }} — Account, Downloads &amp; Projects{% else %}Sign in or create an account to save and export your schematics{% endif %}">{% if initial_user %}👤 {{ initial_user.displayName or initial_user.email }} ▾{% else %}Sign In{% endif %}</button>
                     <div id="userAccountMenu" class="cad-user-menu" role="menu" hidden>
-                        <div id="userMenuEmail" class="cad-ctx-header"></div>
+                        <div id="userMenuEmail" class="cad-ctx-header">{% if initial_user %}{{ initial_user.email }}{% endif %}</div>
                         <button type="button" id="userMenuProfileBtn" class="cad-ctx-item" role="menuitem">👤 Profile &amp; Account…</button>
                         <button type="button" id="userMenuProjectsBtn" class="cad-ctx-item" role="menuitem">📁 My Projects…</button>
                         <button type="button" id="userMenuShareBtn" class="cad-ctx-item" role="menuitem">🔗 Share Active Project…</button>
@@ -225,6 +226,10 @@
                 </svg>
 
                 <!-- Floating Pin / Wire HUD -->
+                <div id="canvasLoadingOverlay" class="cad-canvas-loading" role="status" aria-live="polite"{% if not initial_user and not viewer_mode %} hidden{% endif %}>
+                    <span class="cad-loading-spinner" aria-hidden="true"></span>
+                    <span id="canvasLoadingText">{% if viewer_project_name %}Loading {{ viewer_project_name }}…{% elif initial_project_meta %}Loading {{ initial_project_meta.name }}…{% else %}Loading schematic…{% endif %}</span>
+                </div>
                 <div id="hoverHud" class="cad-hover-hud" hidden></div>
                 <div id="connContextMenu" class="cad-context-menu" role="menu" hidden></div>
                 <section id="componentsView" class="cad-components-view" aria-label="Components and Pins Directory" hidden></section>
@@ -745,6 +750,7 @@ TX1	22	White/Blue"></textarea>
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=71"></script>
+    {% if initial_bootstrap_json %}<script id="initialBootstrap" type="application/json">{{ initial_bootstrap_json|safe }}</script>{% endif %}
+    <script src="/static/editor.js?v=72"></script>
 </body>
 </html>

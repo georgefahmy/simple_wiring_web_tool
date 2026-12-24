@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "2.5.1"
+    assert mod.APP_VERSION == "2.6.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -85,7 +85,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v2.5.1" in r_root.data
+    assert b"v2.6.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -140,7 +140,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_guide = client.get("/guide")
     assert r_guide.status_code == 200
-    assert b"v2.5.1" in r_guide.data
+    assert b"v2.6.0" in r_guide.data
     assert b"Logged-In User Guide" in r_guide.data
     assert b"/guide/getting-started" in r_guide.data
     assert b"/guide/shortcuts" in r_guide.data
@@ -149,7 +149,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     r_guide_idx = client.get("/guide/search-index.json")
     assert r_guide_idx.status_code == 200
     idx_payload = r_guide_idx.get_json()
-    assert idx_payload["version"] == "2.5.1"
+    assert idx_payload["version"] == "2.6.0"
     idx_entries = idx_payload["entries"]
     idx_slugs = {e["slug"] for e in idx_entries}
     assert len(idx_slugs) == 15
@@ -166,12 +166,12 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v2.5.1" in r_terms.data
+    assert b"v2.6.0" in r_terms.data
     assert b"CSV" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v2.5.1" in r_privacy.data
+    assert b"v2.6.0" in r_privacy.data
     assert b"CSV" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
@@ -211,7 +211,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "2.5.1"
+    assert r_health.get_json()["version"] == "2.6.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -1013,5 +1013,71 @@ def test_public_project_sharing_and_embed_viewer(tmp_path):
     assert anon.get(f"/api/public/projects/{new_token}").status_code == 404
     assert anon.get(f"/embed/{new_token}").status_code == 404
     assert anon.get(f"/view/{new_token}").status_code == 404
+
+
+def test_performance_gzip_etag_caching_and_ssr_auth(tmp_path):
+    import gzip
+
+    mod = _load_module("simple_wiring_app_perf", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
+    client = test_app.test_client()
+
+    # Versioned static assets get immutable cache + gzip compression
+    r_js = client.get("/static/editor.js?v=72", headers={"Accept-Encoding": "gzip"})
+    assert r_js.status_code == 200
+    assert r_js.headers.get("Content-Encoding") == "gzip"
+    assert "immutable" in (r_js.headers.get("Cache-Control") or "")
+    assert "max-age=31536000" in (r_js.headers.get("Cache-Control") or "")
+    decompressed_js = gzip.decompress(r_js.data)
+    assert len(r_js.data) < len(decompressed_js) // 3
+    assert b"initialBootstrap" in decompressed_js
+
+    # Register & verify SSR logged-in state on GET /
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "displayName": "Alex Builder",
+            "email": "perf@example.com",
+            "password": "StrongPassword!99",
+            "termsAccepted": True,
+            "loadSampleProject": True,
+        },
+    )
+    assert reg.status_code == 201
+    proj_id = reg.get_json()["activeProjectId"]
+
+    r_home = client.get("/", headers={"Accept-Encoding": "gzip"})
+    assert r_home.status_code == 200
+    assert r_home.headers.get("Content-Encoding") == "gzip"
+    assert "no-store" in (r_home.headers.get("Cache-Control") or "")
+    home_html = gzip.decompress(r_home.data).decode("utf-8")
+    assert "Alex Builder" in home_html
+    assert "Sample Wiring Schematic" in home_html
+    assert "Loading…" in home_html
+    assert 'id="initialBootstrap"' in home_html
+    assert 'id="canvasLoadingOverlay"' in home_html
+
+    # GET /api/project returns gzipped JSON + ETag, and 304 on matching If-None-Match
+    r_proj = client.get("/api/project", headers={"Accept-Encoding": "gzip"})
+    assert r_proj.status_code == 200
+    assert r_proj.headers.get("Content-Encoding") == "gzip"
+    etag = r_proj.headers.get("ETag")
+    assert etag
+    proj_data = json.loads(gzip.decompress(r_proj.data).decode("utf-8"))
+    assert proj_data["projectId"] == proj_id
+
+    r_proj_304 = client.get("/api/project", headers={"If-None-Match": etag, "Accept-Encoding": "gzip"})
+    assert r_proj_304.status_code == 304
+    assert not r_proj_304.data
+
+    # Saving updates updatedAt and invalidates the ETag
+    proj_data["name"] = "Updated Fast Schematic"
+    r_save = client.put(f"/api/projects/{proj_id}", json={"name": proj_data["name"], "data": proj_data})
+    assert r_save.status_code == 200
+    r_proj_after = client.get("/api/project", headers={"If-None-Match": etag})
+    assert r_proj_after.status_code == 200
+    assert r_proj_after.get_json()["name"] == "Updated Fast Schematic"
+    assert r_proj_after.headers.get("ETag") != etag
+
 
 
