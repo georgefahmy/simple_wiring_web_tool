@@ -2946,17 +2946,49 @@
     }
 
     let postLayoutRefreshToken = 0;
+    let postLayoutSettleTimer = null;
+    function forceSvgRepaint() {
+        const svg = document.getElementById("schematicSvg");
+        if (!svg) return;
+        // Force macOS Chrome/Skia to flush any partially rasterized SVG text tiles
+        svg.style.opacity = "0.999";
+        void svg.getBoundingClientRect();
+        requestAnimationFrame(() => {
+            svg.style.opacity = "";
+        });
+    }
     function schedulePostLayoutSvgRefresh(refit = false) {
         const token = ++postLayoutRefreshToken;
-        requestAnimationFrame(() => {
+        if (postLayoutSettleTimer) {
+            clearTimeout(postLayoutSettleTimer);
+            postLayoutSettleTimer = null;
+        }
+        const runPass = (doRefit) => {
+            if (token !== postLayoutRefreshToken) return;
+            const page = activePage();
+            if (!page || state.drag || state.componentsView.open) return;
+            if (doRefit) fitViewToContent();
+            renderAll({ skipInspector: true, skipComponentsView: true });
+            forceSvgRepaint();
+        };
+        const scheduleFrames = () => {
             requestAnimationFrame(() => {
-                if (token !== postLayoutRefreshToken) return;
-                const page = activePage();
-                if (!page || state.drag || state.componentsView.open) return;
-                if (refit) fitViewToContent();
-                renderAll({ skipInspector: true, skipComponentsView: true });
+                requestAnimationFrame(() => {
+                    runPass(refit);
+                    if (refit) {
+                        postLayoutSettleTimer = setTimeout(() => {
+                            postLayoutSettleTimer = null;
+                            runPass(false);
+                        }, 160);
+                    }
+                });
             });
-        });
+        };
+        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === "function") {
+            document.fonts.ready.then(scheduleFrames).catch(scheduleFrames);
+        } else {
+            scheduleFrames();
+        }
     }
 
     // =========================================================================
@@ -8165,6 +8197,71 @@
         }
     }
 
+    function normalizeRepeatingConnectorGroup(conn) {
+        const raw = String(conn?.label || "").trim().replace(/\s+/g, " ");
+        if (!raw) return null;
+        let base = raw.replace(/\s*\((?:M|F)\)\s*$/i, "").trim();
+        const stripped = base
+            .replace(/\s+(?:port|ch|channel|bus)\s*#?\s*(?:\d+|[A-Z])$/i, "")
+            .replace(/\s*#\s*\d+$/i, "")
+            .replace(/\s+(?:\d+|[A-Z])$/i, "")
+            .trim();
+        const letterCount = (stripped.match(/[a-z]/gi) || []).length;
+        if (stripped && letterCount >= 3) {
+            base = stripped;
+        }
+        const key = base.toLowerCase().replace(/[-_\s]+/g, " ").trim();
+        if (!key) return null;
+        return { key, display: base };
+    }
+
+    function collectRepeatingConnectorGroups(page) {
+        if (!page) return [];
+        const byKey = new Map();
+        const connToGroup = new Map();
+        for (const b of page.boxes || []) {
+            for (const c of b.connectors || []) {
+                const norm = normalizeRepeatingConnectorGroup(c);
+                if (!norm) continue;
+                let entry = byKey.get(norm.key);
+                if (!entry) {
+                    entry = {
+                        key: norm.key,
+                        label: norm.display,
+                        conns: [],
+                        connectionPairs: new Set(),
+                        hiddenCount: 0,
+                    };
+                    byKey.set(norm.key, entry);
+                } else if (norm.display.length < entry.label.length) {
+                    entry.label = norm.display;
+                }
+                entry.conns.push(c);
+                if (c.hideWireLabels) entry.hiddenCount += 1;
+                connToGroup.set(`${b.id}:${c.id}`, entry);
+            }
+        }
+        const endpointKey = (ep) => {
+            if (!ep) return "";
+            if (ep.type === "pin" && ep.boxId && ep.connectorId) return `c:${ep.boxId}:${ep.connectorId}`;
+            if (ep.type === "termination" && ep.terminationId) return `t:${ep.terminationId}`;
+            return "";
+        };
+        for (const w of page.wires || []) {
+            const kA = endpointKey(w?.from);
+            const kB = endpointKey(w?.to);
+            if (!kA || !kB) continue;
+            const pairKey = kA < kB ? `${kA}|${kB}` : `${kB}|${kA}`;
+            const gA = w?.from?.type === "pin" ? connToGroup.get(`${w.from.boxId}:${w.from.connectorId}`) : null;
+            const gB = w?.to?.type === "pin" ? connToGroup.get(`${w.to.boxId}:${w.to.connectorId}`) : null;
+            if (gA) gA.connectionPairs.add(pairKey);
+            if (gB && gB !== gA) gB.connectionPairs.add(pairKey);
+        }
+        return Array.from(byKey.values())
+            .filter((g) => g.conns.length >= 2 && g.connectionPairs.size >= 2)
+            .sort((a, b) => b.conns.length - a.conns.length || a.label.localeCompare(b.label));
+    }
+
     function renderInspector() {
         const body = document.getElementById("inspectorBody");
         const page = activePage();
@@ -8197,15 +8294,9 @@
         };
 
         if (!state.selection) {
-            const svNetConns = [];
-            for (const b of page.boxes || []) {
-                for (const c of b.connectors || []) {
-                    if (/sv[- ]?net/i.test(c.label) || /sv net/i.test(b.label)) {
-                        svNetConns.push({ box: b, conn: c });
-                    }
-                }
-            }
-            const svHidden = svNetConns.filter((x) => x.conn.hideWireLabels).length;
+            const repeatingGroups = page.showAllWireLabels
+                ? collectRepeatingConnectorGroups(page)
+                : [];
 
             const pages = state.project?.pages || [];
             const pageIdx = pages.findIndex((p) => p.id === page.id);
@@ -8295,34 +8386,52 @@
                         onClick: () => deconflictAllWiresOnPage(page),
                     }),
                 ]),
-                svNetConns.length > 0
+                repeatingGroups.length > 0
                     ? domEl("div", { className: "cad-insp-card" }, [
-                          domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: "Repeating Connector Labels" }),
-                          domEl("p", { className: "cad-micro-note", textContent: `${svNetConns.length} SkyView Net D9 connectors (${svHidden} hidden).` }),
-                          domEl("div", { className: "cad-row-inline" }, [
-                              domEl("button", {
-                                  type: "button",
-                                  className: "cad-btn cad-btn-sm",
-                                  disabled,
-                                  textContent: "Hide All SV-Net",
-                                  onClick: () => {
-                                      pushUndo();
-                                      svNetConns.forEach((x) => { x.conn.hideWireLabels = true; });
-                                      renderAll();
-                                  },
-                              }),
-                              domEl("button", {
-                                  type: "button",
-                                  className: "cad-btn cad-btn-sm",
-                                  disabled,
-                                  textContent: "Show All SV-Net",
-                                  onClick: () => {
-                                      pushUndo();
-                                      svNetConns.forEach((x) => { x.conn.hideWireLabels = false; });
-                                      renderAll();
-                                  },
-                              }),
-                          ]),
+                          domEl("div", { className: "cad-section-title", style: { marginBottom: 0 }, textContent: "Repeating Connectors" }),
+                          domEl("p", {
+                              className: "cad-micro-note",
+                              textContent: "Hide wire labels on repeating bus connectors while keeping other wire labels visible.",
+                          }),
+                          ...repeatingGroups.slice(0, 6).map((grp) => {
+                              const allHidden = grp.hiddenCount === grp.conns.length;
+                              const noneHidden = grp.hiddenCount === 0;
+                              return domEl("div", { className: "cad-repeat-conn-row" }, [
+                                  domEl("div", { className: "cad-repeat-conn-meta" }, [
+                                      domEl("strong", { textContent: grp.label }),
+                                      domEl("span", {
+                                          className: "cad-micro-note",
+                                          textContent: `${grp.conns.length} connectors (${grp.hiddenCount} hidden)`,
+                                      }),
+                                  ]),
+                                  domEl("div", { className: "cad-row-inline" }, [
+                                      domEl("button", {
+                                          type: "button",
+                                          className: "cad-btn cad-btn-sm",
+                                          disabled: disabled || allHidden,
+                                          textContent: "Hide Labels",
+                                          title: `Hide wire labels on all ${grp.label} connectors`,
+                                          onClick: () => {
+                                              pushUndo();
+                                              grp.conns.forEach((c) => { c.hideWireLabels = true; });
+                                              renderAll();
+                                          },
+                                      }),
+                                      domEl("button", {
+                                          type: "button",
+                                          className: "cad-btn cad-btn-sm",
+                                          disabled: disabled || noneHidden,
+                                          textContent: "Show Labels",
+                                          title: `Show wire labels on all ${grp.label} connectors`,
+                                          onClick: () => {
+                                              pushUndo();
+                                              grp.conns.forEach((c) => { c.hideWireLabels = false; });
+                                              renderAll();
+                                          },
+                                      }),
+                                  ]),
+                              ]);
+                          }),
                       ])
                     : null,
                 domEl("div", { className: "cad-insp-card" }, [
@@ -12598,6 +12707,7 @@
 
                 updateAuthUi();
                 setupCanvasInteractions();
+                hideCanvasLoading();
                 const initialPage = activePage();
                 if (initialPage) recomputePagePinIndex(initialPage);
                 fitViewToContent();
@@ -12666,6 +12776,7 @@
                 renderCatalogPalette();
                 updateAuthUi();
                 setupCanvasInteractions();
+                hideCanvasLoading();
                 const initialPage = activePage();
                 if (initialPage) recomputePagePinIndex(initialPage);
                 fitViewToContent();

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=55">
+    <link rel="stylesheet" href="/static/editor.css?v=57">
 </head>
 <body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}">
     <script>(function(){try{var u=new URLSearchParams(location.search).get("theme");if(u==="dark"||(u!=="light"&&localStorage.getItem("theme")==="dark"))document.body.classList.add("dark-mode");}catch(_){}})();</script>
@@ -758,6 +758,6 @@ TX1	22	White/Blue"></textarea>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
     {% if initial_bootstrap_json %}<script id="initialBootstrap" type="application/json">{{ initial_bootstrap_json|safe }}</script>{% endif %}
-    <script src="/static/editor.js?v=73"></script>
+    <script src="/static/editor.js?v=76"></script>
 </body>
 </html>

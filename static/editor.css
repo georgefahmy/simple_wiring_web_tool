@@ -745,6 +745,7 @@ body.dark-mode .cad-expand-strip-wrap.touch-open .cad-expand-strip {
 
 .cad-svg text {
     font-family: var(--svg-font);
+    text-rendering: geometricPrecision;
 }
 
 .cad-grid-dot { fill: var(--grid-dot); }
@@ -981,7 +982,7 @@ body.dark-mode .cad-wire-label-bg {
     fill: var(--text);
     font-family: var(--svg-font);
     font-size: 9px;
-    font-weight: 600;
+    font-weight: 700;
     pointer-events: none;
 }
 
@@ -1468,6 +1469,28 @@ a.cad-ctx-item {
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
+}
+
+.cad-repeat-conn-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-top: 0.42rem;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.cad-repeat-conn-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+}
+
+.cad-repeat-conn-meta strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cad-insp-card.active-conn-card {
