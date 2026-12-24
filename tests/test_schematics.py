@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "2.6.2"
+    assert mod.APP_VERSION == "2.6.3"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -85,7 +85,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v2.6.2" in r_root.data
+    assert b"v2.6.3" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -141,7 +141,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_guide = client.get("/guide")
     assert r_guide.status_code == 200
-    assert b"v2.6.2" in r_guide.data
+    assert b"v2.6.3" in r_guide.data
     assert b"Simple Wiring \xe2\x80\x94 User Guide" in r_guide.data
     assert b"/guide/getting-started" in r_guide.data
     assert b"/guide/shortcuts" in r_guide.data
@@ -150,7 +150,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     r_guide_idx = client.get("/guide/search-index.json")
     assert r_guide_idx.status_code == 200
     idx_payload = r_guide_idx.get_json()
-    assert idx_payload["version"] == "2.6.2"
+    assert idx_payload["version"] == "2.6.3"
     idx_entries = idx_payload["entries"]
     idx_slugs = {e["slug"] for e in idx_entries}
     assert len(idx_slugs) == 15
@@ -173,12 +173,12 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v2.6.2" in r_terms.data
+    assert b"v2.6.3" in r_terms.data
     assert b"CSV" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v2.6.2" in r_privacy.data
+    assert b"v2.6.3" in r_privacy.data
     assert b"CSV" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
@@ -218,7 +218,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "2.6.2"
+    assert r_health.get_json()["version"] == "2.6.3"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200

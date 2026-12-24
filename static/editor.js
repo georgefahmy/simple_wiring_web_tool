@@ -11091,17 +11091,15 @@
                 }
             }
 
-            // Empty canvas click -> clear selection & pan
-            state.selection = null;
-            state.selectedConnector = null;
-            state.multiSelectedIds.clear();
-            renderAll();
+            // Empty canvas click/drag -> pan immediately; clear selection on release only if not dragged
             state.drag = {
                 kind: "pan",
                 startClientX: e.clientX,
                 startClientY: e.clientY,
                 origViewX: state.view.x,
                 origViewY: state.view.y,
+                clearOnClick: true,
+                moved: false,
             };
             svg.setPointerCapture(e.pointerId);
         });
@@ -11170,8 +11168,13 @@
             }
 
             if (state.drag.kind === "pan") {
-                state.view.x = state.drag.origViewX + (e.clientX - state.drag.startClientX);
-                state.view.y = state.drag.origViewY + (e.clientY - state.drag.startClientY);
+                const dx = e.clientX - state.drag.startClientX;
+                const dy = e.clientY - state.drag.startClientY;
+                if (!state.drag.moved && Math.hypot(dx, dy) >= 4) {
+                    state.drag.moved = true;
+                }
+                state.view.x = state.drag.origViewX + dx;
+                state.view.y = state.drag.origViewY + dy;
                 applyViewportTransform();
             } else if (state.drag.kind === "group-move") {
                 const rawDx = worldPt.x - state.drag.startWorld.x;
@@ -11428,6 +11431,19 @@
             }
 
             state.drag = null;
+            if (drag.kind === "pan") {
+                if (
+                    drag.clearOnClick &&
+                    !drag.moved &&
+                    (state.selection || state.selectedConnector || state.multiSelectedIds.size > 0)
+                ) {
+                    state.selection = null;
+                    state.selectedConnector = null;
+                    state.multiSelectedIds.clear();
+                    renderAll();
+                }
+                return;
+            }
             if ((drag.kind === "group-move" || drag.kind === "term" || drag.kind === "note") && drag.moved) {
                 if (page && drag.kind !== "note") {
                     for (const w of page.wires || []) {
