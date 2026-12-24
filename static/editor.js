@@ -10352,6 +10352,11 @@
                     closeBulkPinPasteModal();
                     return;
                 }
+                const guideModal = document.getElementById("guideModal");
+                if (guideModal && !guideModal.hidden) {
+                    closeGuideModal();
+                    return;
+                }
                 const authModal = document.getElementById("authModal");
                 if (authModal && !authModal.hidden) {
                     closeAuthModal();
@@ -12368,6 +12373,29 @@
         if (modal) modal.hidden = true;
     }
 
+    function openGuideModal(slug = "") {
+        const modal = document.getElementById("guideModal");
+        const frame = document.getElementById("guideModalFrame");
+        if (!modal || !frame) return;
+        const desiredUrl = slug ? `/guide/${encodeURIComponent(slug)}?embed=1` : "/guide?embed=1";
+        if (!frame.getAttribute("src") || slug) {
+            frame.setAttribute("src", desiredUrl);
+        } else {
+            try {
+                frame.contentWindow?.postMessage(
+                    { type: "simple-wiring:theme", theme: document.body.classList.contains("dark-mode") ? "dark" : "light" },
+                    window.location.origin
+                );
+            } catch (_) {}
+        }
+        modal.hidden = false;
+    }
+
+    function closeGuideModal() {
+        const modal = document.getElementById("guideModal");
+        if (modal) modal.hidden = true;
+    }
+
     async function refreshProfileData() {
         const resp = await fetch("/api/account/profile");
         if (!resp.ok) return;
@@ -12479,6 +12507,15 @@
             }
             const btn = document.getElementById("themeToggleBtn");
             if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+            const guideFrame = document.getElementById("guideModalFrame");
+            if (guideFrame && guideFrame.getAttribute("src")) {
+                try {
+                    guideFrame.contentWindow?.postMessage(
+                        { type: "simple-wiring:theme", theme: isDark ? "dark" : "light" },
+                        window.location.origin
+                    );
+                } catch (_) {}
+            }
             if (state.project) renderAll();
         };
         const urlTheme = new URLSearchParams(window.location.search).get("theme");
@@ -12879,6 +12916,26 @@
             closeTopbarAndFooterMenus();
             closeUserAccountMenu();
             openProfileModal("feedback");
+        });
+        const handleGuideTrigger = (e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            closeTopbarAndFooterMenus();
+            closeUserAccountMenu();
+            closeProfileModal();
+            openGuideModal();
+        };
+        document.getElementById("topGuideLink")?.addEventListener("click", handleGuideTrigger);
+        document.getElementById("userMenuGuideLink")?.addEventListener("click", handleGuideTrigger);
+        document.getElementById("profileGuideLink")?.addEventListener("click", handleGuideTrigger);
+        document.getElementById("guideModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "guideModal") closeGuideModal();
+        });
+        window.addEventListener("message", (event) => {
+            if (event.origin !== window.location.origin) return;
+            if (event.data?.type === "simple-wiring:close-guide") {
+                closeGuideModal();
+            }
         });
         document.getElementById("authBtn")?.addEventListener("click", () => {
             if (state.auth.authenticated && state.auth.user) {

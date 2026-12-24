@@ -47,7 +47,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "2.6.0"
+APP_VERSION = "2.6.1"
 TERMS_VERSION = "2026-12-13"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -580,6 +580,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             prev_page=None,
             next_page=None,
             subsections=[],
+            embed_guide=request.args.get("embed") == "1",
         )
 
     @app.route("/guide/search-index.json")
@@ -604,6 +605,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             prev_page=prev_page,
             next_page=next_page,
             subsections=subsections,
+            embed_guide=request.args.get("embed") == "1",
         )
 
     @app.route("/terms")

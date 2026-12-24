@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=54">
+    <link rel="stylesheet" href="/static/editor.css?v=55">
 </head>
 <body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}">
     <script>(function(){try{var u=new URLSearchParams(location.search).get("theme");if(u==="dark"||(u!=="light"&&localStorage.getItem("theme")==="dark"))document.body.classList.add("dark-mode");}catch(_){}})();</script>
@@ -26,7 +26,7 @@
                 <button type="button" id="topFeedbackBtn" class="cad-btn cad-feedback-btn" title="Send feedback, report a bug, or request a feature">
                     <span aria-hidden="true">💬</span><span>Feedback</span>
                 </button>
-                <a href="/guide" target="_blank" rel="noopener" id="topGuideLink" class="cad-btn cad-guide-btn" title="Open the Simple Wiring User Guide">
+                <a href="/guide" id="topGuideLink" class="cad-btn cad-guide-btn" title="Open the Simple Wiring User Guide">
                     <span aria-hidden="true">📖</span><span>Guide</span>
                 </a>
             </div>
@@ -113,7 +113,7 @@
                             <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
                         </label>
                         <div class="cad-ctx-divider"></div>
-                        <a href="/guide" target="_blank" rel="noopener" id="userMenuGuideLink" class="cad-ctx-item" role="menuitem">📖 User Guide</a>
+                        <a href="/guide" id="userMenuGuideLink" class="cad-ctx-item" role="menuitem">📖 User Guide</a>
                         <button type="button" id="userMenuFeedbackBtn" class="cad-ctx-item" role="menuitem">💬 Send Feedback…</button>
                         <a href="/privacy" target="_blank" rel="noopener" class="cad-ctx-item" role="menuitem">🔒 Privacy Policy</a>
                         <a href="/terms" target="_blank" rel="noopener" class="cad-ctx-item" role="menuitem">📄 Terms &amp; Conditions</a>
@@ -394,7 +394,7 @@
                     </div>
                 </form>
                 <div class="cad-profile-links-row">
-                    <a href="/guide" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">📖 User Guide</a>
+                    <a href="/guide" id="profileGuideLink" class="cad-btn cad-btn-sm">📖 User Guide</a>
                     <a href="/privacy" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">🔒 Privacy Policy</a>
                     <a href="/terms" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">📄 Terms &amp; Conditions</a>
                     <span class="cad-version-badge">Simple Wiring v{{ app_version }}</span>
@@ -747,10 +747,17 @@ TX1	22	White/Blue"></textarea>
         </div>
     </div>
 
+    <!-- USER GUIDE MODAL -->
+    <div id="guideModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-guide" role="dialog" aria-modal="true" aria-label="Simple Wiring User Guide">
+            <iframe id="guideModalFrame" class="cad-guide-iframe" title="Simple Wiring User Guide"></iframe>
+        </div>
+    </div>
+
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
     {% if initial_bootstrap_json %}<script id="initialBootstrap" type="application/json">{{ initial_bootstrap_json|safe }}</script>{% endif %}
-    <script src="/static/editor.js?v=72"></script>
+    <script src="/static/editor.js?v=73"></script>
 </body>
 </html>

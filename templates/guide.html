@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if active_page %}{{ active_page.num }}. {{ active_page.title }} — Simple Wiring User Guide{% else %}User Guide — Simple Wiring{% endif %}</title>
-    <meta name="description" content="{% if active_page %}{{ active_page.summary }}{% else %}Comprehensive logged-in user guide for Simple Wiring SVG Wiring Schematic Editor — projects, sheets, connectors, bulk CSV pin paste, cable shields, Components view, exports, sharing, and keyboard shortcuts.{% endif %}">
+    <meta name="description" content="{% if active_page %}{{ active_page.summary }}{% else %}Comprehensive user guide for Simple Wiring SVG Wiring Schematic Editor — projects, sheets, connectors, bulk CSV pin paste, cable shields, Components view, exports, sharing, and keyboard shortcuts.{% endif %}">
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=54">
+    <link rel="stylesheet" href="/static/editor.css?v=55">
     <style>
         html, body {
             overflow: visible;
@@ -625,15 +625,27 @@
         }
     </style>
 </head>
-<body>
+{% set guide_qs = '?embed=1' if embed_guide else '' %}
+<body class="{% if embed_guide %}guide-embed-mode{% endif %}" data-embed-guide="{{ '1' if embed_guide else '' }}">
     <header class="guide-header">
         <div class="guide-header-left">
+            {% if not embed_guide %}
             <a href="/" class="guide-header-brand" title="Return to Simple Wiring Editor">
                 <img src="/static/logo.svg?v=15" alt="Simple Wiring logo" class="cad-brand-logo" width="26" height="26">
                 <span>Simple Wiring</span>
             </a>
+            {% else %}
+            <span class="guide-header-brand">
+                <img src="/static/logo.svg?v=15" alt="Simple Wiring logo" class="cad-brand-logo" width="24" height="24">
+                <span>User Guide</span>
+            </span>
+            {% endif %}
             <span class="cad-version-badge" title="Simple Wiring version {{ app_version }}">v{{ app_version }}</span>
+            {% if not embed_guide %}
             <a href="/guide" class="cad-pill cad-pill-ok" style="text-decoration:none;">User Guide</a>
+            {% else %}
+            <a href="/guide{{ guide_qs }}" class="cad-btn cad-btn-sm" style="text-decoration:none;">Overview</a>
+            {% endif %}
         </div>
 
         <div class="guide-search-wrap" id="guideSearchWrap">
@@ -651,8 +663,14 @@
         </div>
 
         <div class="guide-header-right">
+            <a href="/privacy" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">🔒 Privacy</a>
+            <a href="/terms" target="_blank" rel="noopener" class="cad-btn cad-btn-sm">📄 Terms</a>
+            {% if not embed_guide %}
             <button type="button" id="guideThemeBtn" class="cad-btn" title="Toggle light/dark theme">🌙</button>
             <a href="/" class="cad-btn cad-btn-primary">← Back to Editor</a>
+            {% else %}
+            <button type="button" id="guideModalCloseInnerBtn" class="cad-btn cad-btn-sm" title="Close User Guide (Esc)">✕ Close</button>
+            {% endif %}
         </div>
     </header>
 
@@ -661,7 +679,7 @@
             <div class="guide-toc-title">User Guide</div>
             <ul>
                 <li>
-                    <a href="/guide" class="{% if not active_page %}active{% endif %}">
+                    <a href="/guide{{ guide_qs }}" class="{% if not active_page %}active{% endif %}">
                         <span class="guide-toc-num">📖</span>
                         <span>Guide Overview</span>
                     </a>
@@ -671,7 +689,7 @@
             <ol>
                 {% for p in guide_pages %}
                 <li>
-                    <a href="/guide/{{ p.slug }}" class="{% if active_page and active_page.slug == p.slug %}active{% endif %}">
+                    <a href="/guide/{{ p.slug }}{{ guide_qs }}" class="{% if active_page and active_page.slug == p.slug %}active{% endif %}">
                         <span class="guide-toc-num">{{ p.num }}.</span>
                         <span>{{ p.short_title }}</span>
                     </a>
@@ -691,9 +709,9 @@
             <details class="guide-toc-mobile">
                 <summary>{% if active_page %}Page {{ active_page.num }} of {{ guide_pages|length }}: {{ active_page.short_title }} — Jump to Page{% else %}Browse All {{ guide_pages|length }} Guide Pages{% endif %}</summary>
                 <ol>
-                    <li><a href="/guide" class="{% if not active_page %}active{% endif %}">📖 Guide Overview</a></li>
+                    <li><a href="/guide{{ guide_qs }}" class="{% if not active_page %}active{% endif %}">📖 Guide Overview</a></li>
                     {% for p in guide_pages %}
-                    <li><a href="/guide/{{ p.slug }}" class="{% if active_page and active_page.slug == p.slug %}active{% endif %}">{{ p.num }}. {{ p.short_title }}</a></li>
+                    <li><a href="/guide/{{ p.slug }}{{ guide_qs }}" class="{% if active_page and active_page.slug == p.slug %}active{% endif %}">{{ p.num }}. {{ p.short_title }}</a></li>
                     {% endfor %}
                 </ol>
             </details>
@@ -702,15 +720,15 @@
                 {% if not active_page %}
                     <!-- OVERVIEW / HUB PAGE -->
                     <div class="guide-hero">
-                        <h1>Simple Wiring — Logged-In User Guide</h1>
+                        <h1>Simple Wiring — User Guide</h1>
                         <div class="guide-hero-meta">
                             <span class="cad-version-badge">v{{ app_version }}</span>
                             <span>{{ guide_pages|length }} Illustrated Sections · Searchable Across All Pages</span>
                         </div>
                         <p>Simple Wiring is a browser-based SVG wiring schematic editor designed for creating clean, readable, multi-sheet electrical wiring harnesses, connector pinouts, and high-level system block diagrams. With a signed-in account, you can store up to <strong>50 multi-sheet projects</strong>, maintain a reusable library of up to <strong>100 custom connectors</strong>, toggle automatic cloud saving, export SVG, JSON, CSV, and printable pinout tables, and publish live read-only viewer or embeddable iframe links.</p>
                         <div class="guide-hero-actions">
-                            <a href="/guide/{{ guide_pages[0].slug }}" class="cad-btn cad-btn-primary">Start Reading: 1. {{ guide_pages[0].short_title }} →</a>
-                            <a href="/guide/shortcuts" class="cad-btn">⌨️ Keyboard &amp; Mouse Shortcuts</a>
+                            <a href="/guide/{{ guide_pages[0].slug }}{{ guide_qs }}" class="cad-btn cad-btn-primary">Start Reading: 1. {{ guide_pages[0].short_title }} →</a>
+                            <a href="/guide/shortcuts{{ guide_qs }}" class="cad-btn">⌨️ Keyboard &amp; Mouse Shortcuts</a>
                         </div>
                     </div>
 
@@ -722,7 +740,7 @@
                         </div>
                         <div class="guide-card-grid">
                             {% for p in guide_pages if p.group == group.id %}
-                            <a href="/guide/{{ p.slug }}" class="guide-card">
+                            <a href="/guide/{{ p.slug }}{{ guide_qs }}" class="guide-card">
                                 <div class="guide-card-top">
                                     <span class="guide-card-icon" aria-hidden="true">{{ p.icon }}</span>
                                     <span class="guide-card-num">Page {{ p.num }}</span>
@@ -737,7 +755,7 @@
                 {% else %}
                     <!-- INDIVIDUAL SECTION PAGE -->
                     <nav class="guide-breadcrumb" aria-label="Breadcrumb">
-                        <a href="/guide">User Guide</a>
+                        <a href="/guide{{ guide_qs }}">User Guide</a>
                         <span aria-hidden="true">/</span>
                         <span>Page {{ active_page.num }} of {{ guide_pages|length }}</span>
                     </nav>
@@ -753,24 +771,24 @@
 
                     <nav class="guide-pager" aria-label="Page navigation">
                         {% if prev_page %}
-                        <a href="/guide/{{ prev_page.slug }}" class="guide-pager-link prev">
+                        <a href="/guide/{{ prev_page.slug }}{{ guide_qs }}" class="guide-pager-link prev">
                             <span class="guide-pager-dir">← Previous</span>
                             <span class="guide-pager-title">{{ prev_page.num }}. {{ prev_page.title }}</span>
                         </a>
                         {% else %}
-                        <a href="/guide" class="guide-pager-link prev">
+                        <a href="/guide{{ guide_qs }}" class="guide-pager-link prev">
                             <span class="guide-pager-dir">← Overview</span>
                             <span class="guide-pager-title">Guide Overview</span>
                         </a>
                         {% endif %}
 
                         {% if next_page %}
-                        <a href="/guide/{{ next_page.slug }}" class="guide-pager-link next">
+                        <a href="/guide/{{ next_page.slug }}{{ guide_qs }}" class="guide-pager-link next">
                             <span class="guide-pager-dir">Next →</span>
                             <span class="guide-pager-title">{{ next_page.num }}. {{ next_page.title }}</span>
                         </a>
                         {% else %}
-                        <a href="/guide" class="guide-pager-link next">
+                        <a href="/guide{{ guide_qs }}" class="guide-pager-link next">
                             <span class="guide-pager-dir">Back to Start →</span>
                             <span class="guide-pager-title">Guide Overview</span>
                         </a>
@@ -779,13 +797,12 @@
                 {% endif %}
 
                 <footer class="guide-footer">
-                    <span>Simple Wiring v{{ app_version }} · Logged-In User Guide</span>
+                    <span>Simple Wiring v{{ app_version }} · User Guide</span>
+                    {% if not embed_guide %}
                     <div class="guide-footer-links">
-                        <a href="/guide" class="cad-btn cad-btn-sm">📖 Guide Home</a>
                         <a href="/" class="cad-btn cad-btn-sm cad-btn-primary">Open Editor</a>
-                        <a href="/privacy" class="cad-btn cad-btn-sm">🔒 Privacy</a>
-                        <a href="/terms" class="cad-btn cad-btn-sm">📄 Terms</a>
                     </div>
+                    {% endif %}
                 </footer>
             </main>
         </div>
@@ -794,6 +811,8 @@
     <script>
         (function () {
             "use strict";
+
+            const IS_EMBED_GUIDE = document.body.dataset.embedGuide === "1";
 
             // Sync theme with the main Simple Wiring editor preference
             const themeBtn = document.getElementById("guideThemeBtn");
@@ -812,6 +831,17 @@
             themeBtn?.addEventListener("click", () => {
                 applyTheme(!document.body.classList.contains("dark-mode"), true);
             });
+            if (IS_EMBED_GUIDE) {
+                document.getElementById("guideModalCloseInnerBtn")?.addEventListener("click", () => {
+                    try { window.parent.postMessage({ type: "simple-wiring:close-guide" }, window.location.origin); } catch (_) {}
+                });
+                window.addEventListener("message", (event) => {
+                    if (event.origin !== window.location.origin) return;
+                    if (event.data?.type === "simple-wiring:theme") {
+                        applyTheme(event.data.theme === "dark", false);
+                    }
+                });
+            }
 
             // Highlight active subsection in sidebar while scrolling
             const subLinks = Array.from(document.querySelectorAll("#guideSubToc a"));
@@ -953,6 +983,15 @@
                         return;
                     }
 
+                    const withEmbedParam = (rawUrl) => {
+                        if (!IS_EMBED_GUIDE) return rawUrl;
+                        const hashIdx = rawUrl.indexOf("#");
+                        if (hashIdx !== -1) {
+                            return `${rawUrl.slice(0, hashIdx)}?embed=1${rawUrl.slice(hashIdx)}`;
+                        }
+                        return `${rawUrl}?embed=1`;
+                    };
+
                     const metaHtml = `<div class="guide-search-meta"><span>${filtered.length} match${filtered.length === 1 ? "" : "es"} across ${matchedPages} page${matchedPages === 1 ? "" : "s"}</span><span>↑↓ · Enter · Esc</span></div>`;
                     const itemsHtml = top.map(({ entry }, i) => {
                         const heading = entry.sectionTitle
@@ -961,7 +1000,8 @@
                         const badge = `Page ${entry.num}: ${escapeHtml(entry.pageTitle)}`;
                         const snippetSrc = entry.sectionId ? entry.text : (entry.text || entry.summary);
                         const snippet = highlightTerms(makeSnippet(snippetSrc, terms), terms);
-                        return `<a href="${escapeHtml(entry.url)}" class="guide-search-item${i === 0 ? " active" : ""}" role="option" data-search-idx="${i}">
+                        const href = withEmbedParam(entry.url);
+                        return `<a href="${escapeHtml(href)}" class="guide-search-item${i === 0 ? " active" : ""}" role="option" data-search-idx="${i}">
                             <div class="guide-search-item-head">
                                 <span>${entry.icon || "📄"} ${heading}</span>
                                 <span class="guide-search-badge">${badge}</span>
@@ -1017,13 +1057,15 @@
                 }
             });
 
-            // Press "/" anywhere outside inputs to focus cross-page search
+            // Press "/" anywhere outside inputs to focus cross-page search; Esc closes embedded modal
             document.addEventListener("keydown", (e) => {
                 const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
                 if (e.key === "/" && tag !== "input" && tag !== "textarea" && !e.metaKey && !e.ctrlKey && !e.altKey) {
                     e.preventDefault();
                     searchInput?.focus();
                     searchInput?.select();
+                } else if (e.key === "Escape" && IS_EMBED_GUIDE && (!resultsBox || resultsBox.hidden)) {
+                    try { window.parent.postMessage({ type: "simple-wiring:close-guide" }, window.location.origin); } catch (_) {}
                 }
             });
         })();
