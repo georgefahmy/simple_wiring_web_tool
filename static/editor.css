@@ -366,10 +366,143 @@ body.dark-mode .cad-btn-danger { color: #f87171; }
     border-radius: 8px;
 }
 
-.cad-topbar-view-switch .cad-view-switch-btn {
+.cad-topbar-view-switch .cad-view-switch-btn,
+.cad-topbar-view-sizer {
     font-size: 0.75rem;
     padding: 0.22rem 0.56rem;
     border-radius: 6px;
+}
+
+/* Hover-expandable compact toolbar selectors (Tools & Workspace View) */
+.cad-expand-strip-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.14rem;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.cad-expand-strip-wrap:hover:not(.just-collapsed),
+.cad-expand-strip-wrap:has(:focus-visible),
+.cad-expand-strip-wrap.touch-open {
+    z-index: 50;
+}
+
+.cad-expand-strip-sizer {
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.cad-expand-strip-sizer::after,
+.cad-expand-strip > button.active::after {
+    content: "▾";
+    display: inline-block;
+    font-size: 0.62rem;
+    line-height: 1;
+    opacity: 0.85;
+    margin-left: 0.22rem;
+    transition: opacity 0.12s ease, margin-left 0.15s ease, max-width 0.15s ease;
+    max-width: 12px;
+    overflow: hidden;
+}
+
+.cad-expand-strip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    gap: 0;
+    z-index: 1;
+    transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease;
+}
+
+.cad-expand-strip > button {
+    white-space: nowrap;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition:
+        max-width 0.18s cubic-bezier(0.2, 0, 0, 1),
+        opacity 0.14s ease,
+        padding-left 0.16s ease,
+        padding-right 0.16s ease,
+        margin-left 0.16s ease,
+        background-color 0.12s ease,
+        color 0.12s ease;
+}
+
+.cad-expand-strip > button:not(.active) {
+    max-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    margin-left: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cad-expand-strip > button.active {
+    max-width: 180px;
+    opacity: 1;
+}
+
+.cad-expand-strip-wrap:hover:not(.just-collapsed) .cad-expand-strip,
+.cad-expand-strip-wrap:has(:focus-visible) .cad-expand-strip,
+.cad-expand-strip-wrap.touch-open .cad-expand-strip {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+}
+
+body.dark-mode .cad-expand-strip-wrap:hover:not(.just-collapsed) .cad-expand-strip,
+body.dark-mode .cad-expand-strip-wrap:has(:focus-visible) .cad-expand-strip,
+body.dark-mode .cad-expand-strip-wrap.touch-open .cad-expand-strip {
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+}
+
+.cad-expand-strip-wrap:hover:not(.just-collapsed) .cad-expand-strip > button,
+.cad-expand-strip-wrap:has(:focus-visible) .cad-expand-strip > button,
+.cad-expand-strip-wrap.touch-open .cad-expand-strip > button {
+    max-width: 160px;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.cad-expand-strip-wrap:hover:not(.just-collapsed) .cad-tool-strip > button,
+.cad-expand-strip-wrap:has(:focus-visible) .cad-tool-strip > button,
+.cad-expand-strip-wrap.touch-open .cad-tool-strip > button {
+    padding-left: 0.52rem;
+    padding-right: 0.52rem;
+}
+
+.cad-expand-strip-wrap:hover:not(.just-collapsed) .cad-topbar-view-switch > button,
+.cad-expand-strip-wrap:has(:focus-visible) .cad-topbar-view-switch > button,
+.cad-expand-strip-wrap.touch-open .cad-topbar-view-switch > button {
+    padding-left: 0.56rem;
+    padding-right: 0.56rem;
+}
+
+.cad-expand-strip-wrap:hover:not(.just-collapsed) .cad-expand-strip > button:not(:first-child),
+.cad-expand-strip-wrap:has(:focus-visible) .cad-expand-strip > button:not(:first-child),
+.cad-expand-strip-wrap.touch-open .cad-expand-strip > button:not(:first-child) {
+    margin-left: 0.14rem;
+}
+
+.cad-expand-strip-wrap:hover:not(.just-collapsed) .cad-expand-strip > button.active::after,
+.cad-expand-strip-wrap:has(:focus-visible) .cad-expand-strip > button.active::after,
+.cad-expand-strip-wrap.touch-open .cad-expand-strip > button.active::after {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cad-expand-strip,
+    .cad-expand-strip > button,
+    .cad-expand-strip > button.active::after {
+        transition: none;
+    }
 }
 
 .cad-search-input,

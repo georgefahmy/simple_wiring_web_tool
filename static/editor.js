@@ -5982,6 +5982,54 @@
         if (p) updateToolbarButtons(p);
     }
 
+    function syncExpandStripSizers() {
+        document.querySelectorAll(".cad-expand-strip-wrap").forEach((wrap) => {
+            const sizer = wrap.querySelector(".cad-expand-strip-sizer");
+            const activeBtn = wrap.querySelector(".cad-expand-strip > button.active");
+            if (sizer && activeBtn) {
+                sizer.textContent = activeBtn.textContent;
+            }
+        });
+    }
+
+    function setupExpandableStrips() {
+        const wraps = Array.from(document.querySelectorAll(".cad-expand-strip-wrap"));
+        wraps.forEach((wrap) => {
+            let lastPointerType = "";
+            wrap.addEventListener("mouseleave", () => {
+                wrap.classList.remove("just-collapsed");
+            });
+            wrap.addEventListener("pointerdown", (e) => {
+                lastPointerType = e.pointerType || "";
+            }, true);
+            wrap.addEventListener("click", (e) => {
+                const btn = e.target?.closest?.(".cad-expand-strip > button");
+                if (!btn) return;
+                if (lastPointerType === "touch" && btn.classList.contains("active") && !wrap.classList.contains("touch-open")) {
+                    e.stopPropagation();
+                    wraps.forEach((w) => {
+                        if (w !== wrap) w.classList.remove("touch-open");
+                    });
+                    wrap.classList.add("touch-open");
+                    return;
+                }
+                wrap.classList.remove("touch-open");
+                if (lastPointerType === "mouse" || lastPointerType === "pen") {
+                    wrap.classList.add("just-collapsed");
+                    btn.blur();
+                }
+            }, true);
+        });
+        document.addEventListener("pointerdown", (e) => {
+            wraps.forEach((wrap) => {
+                if (wrap.classList.contains("touch-open") && !wrap.contains(e.target)) {
+                    wrap.classList.remove("touch-open");
+                }
+            });
+        });
+        syncExpandStripSizers();
+    }
+
     function updateToolbarButtons(page) {
         document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === state.tool));
         const wl = document.getElementById("toggleWireLabelsBtn");
@@ -6019,6 +6067,7 @@
         if (vmSchem) vmSchem.classList.toggle("active", !isCompOpen);
         if (vmComp) vmComp.classList.toggle("active", isCompOpen);
         if (delBtn) delBtn.disabled = (state.project?.pages?.length || 0) <= 1 || !canEdit();
+        syncExpandStripSizers();
     }
 
     // =========================================================================
@@ -12542,6 +12591,7 @@
             schedulePostLayoutSvgRefresh(true);
         }
 
+        setupExpandableStrips();
         document.querySelectorAll(".tool-btn").forEach((b) => {
             b.addEventListener("click", () => setTool(b.dataset.tool));
         });

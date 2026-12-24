@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=52">
+    <link rel="stylesheet" href="/static/editor.css?v=53">
 </head>
 <body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}">
     <div id="appShell" class="cad-shell">
@@ -30,16 +30,22 @@
                 </a>
             </div>
 
-            <div class="cad-tool-strip" role="group" aria-label="Editor tools">
-                <button type="button" class="cad-tool-btn tool-btn active" data-tool="select" title="Select &amp; Move (V)">↖ Select</button>
-                <button type="button" class="cad-tool-btn tool-btn" data-tool="pan" title="Pan Canvas (H or Space+Drag)">✋ Pan</button>
-                <button type="button" class="cad-tool-btn tool-btn" data-tool="wire" title="Wire Pin-to-Pin (W)">🔌 Wire</button>
-                <button type="button" class="cad-tool-btn tool-btn" data-tool="term" title="Place Termination (T)">⏚ Term</button>
+            <div class="cad-expand-strip-wrap" data-expand-strip="tools">
+                <span class="cad-expand-strip-sizer cad-tool-btn" aria-hidden="true">↖ Select</span>
+                <div class="cad-tool-strip cad-expand-strip" role="group" aria-label="Editor tools">
+                    <button type="button" class="cad-tool-btn tool-btn active" data-tool="select" title="Select &amp; Move (V)">↖ Select</button>
+                    <button type="button" class="cad-tool-btn tool-btn" data-tool="pan" title="Pan Canvas (H or Space+Drag)">✋ Pan</button>
+                    <button type="button" class="cad-tool-btn tool-btn" data-tool="wire" title="Wire Pin-to-Pin (W)">🔌 Wire</button>
+                    <button type="button" class="cad-tool-btn tool-btn" data-tool="term" title="Place Termination (T)">⏚ Term</button>
+                </div>
             </div>
 
-            <div id="workspaceViewSwitch" class="cad-view-switch cad-topbar-view-switch" role="group" aria-label="Workspace view">
-                <button type="button" id="viewModeSchematicBtn" class="cad-view-switch-btn active" title="Show schematic canvas for the selected sheet">🗺 Schematic</button>
-                <button type="button" id="viewModeComponentsBtn" class="cad-view-switch-btn" title="Show searchable &amp; editable Components &amp; Pins directory">📋 Components</button>
+            <div class="cad-expand-strip-wrap" data-expand-strip="view-mode">
+                <span class="cad-expand-strip-sizer cad-view-switch-btn cad-topbar-view-sizer" aria-hidden="true">🗺 Schematic</span>
+                <div id="workspaceViewSwitch" class="cad-view-switch cad-topbar-view-switch cad-expand-strip" role="group" aria-label="Workspace view">
+                    <button type="button" id="viewModeSchematicBtn" class="cad-view-switch-btn active" title="Show schematic canvas for the selected sheet">🗺 Schematic</button>
+                    <button type="button" id="viewModeComponentsBtn" class="cad-view-switch-btn" title="Show searchable &amp; editable Components &amp; Pins directory">📋 Components</button>
+                </div>
             </div>
 
             <div id="viewOptionsMenuWrap" class="cad-menu-wrap">
@@ -71,7 +77,7 @@
             </div>
 
             <div class="cad-search-wrap">
-                <input id="searchInput" type="search" class="cad-search-input" placeholder="Search boxes, pins, wires (Enter)...">
+                <input id="searchInput" type="search" class="cad-search-input" placeholder="Search…" title="Search boxes, connectors, and pins on this sheet (press Enter)" aria-label="Search boxes, connectors, and pins">
             </div>
 
             <div class="cad-topbar-right">
@@ -739,6 +745,6 @@ TX1	22	White/Blue"></textarea>
     <div id="pinColorPopover" class="cad-pin-color-popover" hidden></div>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
-    <script src="/static/editor.js?v=70"></script>
+    <script src="/static/editor.js?v=71"></script>
 </body>
 </html>
