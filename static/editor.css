@@ -180,37 +180,74 @@ body.dark-mode .cad-pill-saving { color: #38bdf8; }
 
 body.dark-mode .cad-pill-err { color: #f87171; }
 
-.cad-autosave-btn {
-    gap: 0.32rem;
+.cad-feedback-btn {
+    gap: 0.28rem;
     padding: 0.3rem 0.52rem;
 }
 
-.cad-autosave-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--muted);
-    opacity: 0.55;
-    flex-shrink: 0;
-    transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+.cad-autosave-btn {
+    gap: 0.38rem;
+    padding: 0.3rem 0.54rem;
 }
 
-.cad-autosave-btn.active {
+.cad-autosave-switch {
+    width: 24px;
+    height: 14px;
+    border-radius: 999px;
+    padding: 2px;
+    display: inline-flex;
+    align-items: center;
+    background: #cbd5e1;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease;
+}
+
+body.dark-mode .cad-autosave-switch {
+    background: #475569;
+}
+
+.cad-autosave-thumb {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
+    transition: transform 0.15s ease;
+}
+
+.cad-btn.cad-autosave-btn.active {
     background: rgba(16, 185, 129, 0.15);
     border-color: rgba(16, 185, 129, 0.48);
     color: #047857;
 }
 
-body.dark-mode .cad-autosave-btn.active {
+.cad-btn.cad-autosave-btn.active:hover:not(:disabled) {
+    background: rgba(16, 185, 129, 0.22);
+}
+
+body.dark-mode .cad-btn.cad-autosave-btn.active {
     background: rgba(16, 185, 129, 0.18);
     border-color: rgba(52, 211, 153, 0.45);
     color: #34d399;
 }
 
-.cad-autosave-btn.active .cad-autosave-dot {
+body.dark-mode .cad-btn.cad-autosave-btn.active:hover:not(:disabled) {
+    background: rgba(16, 185, 129, 0.26);
+}
+
+.cad-autosave-btn.active .cad-autosave-switch {
     background: #10b981;
-    opacity: 1;
-    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.24);
+}
+
+.cad-autosave-btn.active .cad-autosave-thumb {
+    transform: translateX(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cad-autosave-switch,
+    .cad-autosave-thumb {
+        transition: none;
+    }
 }
 
 .cad-btn {
@@ -2908,6 +2945,7 @@ body.viewer-mode #undoBtn,
 body.viewer-mode #redoBtn,
 body.viewer-mode #autoSaveBtn,
 body.viewer-mode #saveBtn,
+body.viewer-mode #topFeedbackBtn,
 body.viewer-mode #userMenuWrap,
 body.viewer-mode #addPageBtn,
 body.viewer-mode #sheetActionsMenuWrap,

@@ -29,6 +29,7 @@
         activeProjectId: null,
         projects: [],
         pendingSaveAfterAuth: false,
+        pendingFeedbackAfterAuth: false,
         activePageId: null,
         tool: "select", // select | pan | wire | term
         pendingTermKind: "gnd",
@@ -300,10 +301,10 @@
         if (!btn) return;
         const on = Boolean(state.autoSave);
         btn.classList.toggle("active", on);
-        btn.setAttribute("aria-pressed", on ? "true" : "false");
+        btn.setAttribute("aria-checked", on ? "true" : "false");
         btn.title = on
-            ? "Autosave is ON — edits save automatically (click to turn off)"
-            : "Autosave is OFF — click to automatically save every edit";
+            ? "Auto-Save is ON — edits save automatically (click to turn off)"
+            : "Auto-Save is OFF — click to automatically save every edit";
     }
 
     function updateSaveStatusPill() {
@@ -11884,6 +11885,7 @@
         const btn = document.getElementById("authBtn");
         const saveBtn = document.getElementById("saveBtn");
         const autoSaveBtn = document.getElementById("autoSaveBtn");
+        const topFeedbackBtn = document.getElementById("topFeedbackBtn");
         const menuEmailEl = document.getElementById("userMenuEmail");
         const accountEmailEl = document.getElementById("accountSummaryEmail");
         const isAuthed = Boolean(state.auth.authenticated && state.auth.user);
@@ -11910,6 +11912,11 @@
             saveBtn.hidden = !isAuthed;
             saveBtn.disabled = state.saving;
             saveBtn.textContent = "💾 Save";
+        }
+        if (topFeedbackBtn) {
+            topFeedbackBtn.title = isAuthed
+                ? "Send feedback, report a bug, or request a feature"
+                : "Sign in to send feedback, report a bug, or request a feature";
         }
         syncActiveProjectLabel();
         updateSaveStatusPill();
@@ -11951,9 +11958,12 @@
         switchAuthTab(mode);
     }
 
-    function closeAuthModal() {
+    function closeAuthModal(clearPending = true) {
         const modal = document.getElementById("authModal");
         if (modal) modal.hidden = true;
+        if (clearPending) {
+            state.pendingFeedbackAfterAuth = false;
+        }
     }
 
     function closeProjectsModal() {
@@ -12323,7 +12333,11 @@
     }
 
     async function openProfileModal(initialTab = "overview") {
+        if (IS_READ_ONLY_VIEWER) return;
         if (!state.auth.authenticated) {
+            if (initialTab === "feedback") {
+                state.pendingFeedbackAfterAuth = true;
+            }
             openAuthModal("login");
             return;
         }
@@ -12335,6 +12349,9 @@
         }
         switchProfileTab(initialTab);
         modal.hidden = false;
+        if (initialTab === "feedback") {
+            requestAnimationFrame(() => document.getElementById("profileFeedbackMessage")?.focus());
+        }
         await refreshProfileData();
     }
 
@@ -12755,6 +12772,11 @@
         });
 
         document.getElementById("projectsBtn")?.addEventListener("click", openProjectsModal);
+        document.getElementById("topFeedbackBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
+            closeUserAccountMenu();
+            openProfileModal("feedback");
+        });
         document.getElementById("authBtn")?.addEventListener("click", () => {
             if (state.auth.authenticated && state.auth.user) {
                 toggleUserAccountMenu();
@@ -13247,7 +13269,9 @@
             }
             state.auth.authenticated = true;
             state.auth.user = data.user || null;
-            closeAuthModal();
+            const shouldOpenFeedback = Boolean(state.pendingFeedbackAfterAuth);
+            state.pendingFeedbackAfterAuth = false;
+            closeAuthModal(false);
             if (state.pendingSaveAfterAuth && state.dirty && state.project) {
                 state.pendingSaveAfterAuth = false;
                 const saveNew = await fetch("/api/projects", {
@@ -13268,6 +13292,7 @@
             await refreshUserConnectors();
             updateAuthUi();
             renderAll();
+            if (shouldOpenFeedback) openProfileModal("feedback");
         });
 
         document.getElementById("authRegisterForm")?.addEventListener("submit", async (e) => {
@@ -13313,7 +13338,9 @@
             state.auth.authenticated = true;
             state.auth.user = data.user || null;
             state.pendingSaveAfterAuth = false;
-            closeAuthModal();
+            const shouldOpenFeedback = Boolean(state.pendingFeedbackAfterAuth);
+            state.pendingFeedbackAfterAuth = false;
+            closeAuthModal(false);
             if (loadSampleProject && data.activeProjectId) {
                 await loadProjectById(data.activeProjectId);
             } else if (state.dirty && data.activeProjectId) {
@@ -13326,6 +13353,7 @@
             await refreshUserConnectors();
             updateAuthUi();
             renderAll();
+            if (shouldOpenFeedback) openProfileModal("feedback");
         });
     }
 
