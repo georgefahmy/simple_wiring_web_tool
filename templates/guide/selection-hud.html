@@ -1,0 +1,23 @@
+<h3 id="single-shift-click-multi-selection">Single &amp; <code>Shift+Click</code> Multi-Selection</h3>
+                    <ul>
+                        <li><strong>Boxes &amp; Terminations:</strong> Select one, then <kbd>Shift+Click</kbd> additional boxes and/or terminations. Dragging any selected box moves all selected boxes and terminations together; pressing <kbd>Delete</kbd>/<kbd>Backspace</kbd> deletes them all. <em>(Dragging empty canvas always pans.)</em></li>
+                        <li><strong>Wires:</strong> Select one wire, then <kbd>Shift+Click</kbd> others to open the <strong>Selected Wires (N)</strong> Inspector and multi-wire Context Menu for bulk Group/Shield or deletion.</li>
+                        <li><strong>Single-Select Only:</strong> Text Notes and Wire Group rings select individually.</li>
+                    </ul>
+
+                    <h3 id="canvas-context-menus-right-click">Canvas Context Menus (Right-Click)</h3>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Right-Clicked Element</th><th>Available Actions</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>Connector</strong></td><td>Lock/Unlock <em>(freeform)</em>, Edge/Facing, Gender, Orientation, Edge Alignment / Label Position, Edge Order, Auto-Connect (<code>from</code> / <code>to…</code>), Group Wires, Edit Details &amp; Pins, Copy/Paste/Apply Pins, Paste CSV, Save to My Library, Delete Connector.</td></tr>
+                                <tr><td><strong>Wire (Single or Multi)</strong></td><td>Group &amp; Shield / Group Selected <em>(multi)</em>, Edit Group, Toggle Group Shielding, Remove Wire from Group, Ungroup Cable, Group Wires from Connector, Reset Manual Routing, Delete Wire(s).</td></tr>
+                                <tr><td><strong>Wire Group Ring</strong></td><td>Toggle Cable Shielding, Toggle Canvas Label, Edit Group &amp; Wires…, Reset Shield Position, Ungroup Cable.</td></tr>
+                                <tr><td><strong>Text Note</strong></td><td>Edit Text, Delete Text Box.</td></tr>
+                                <tr><td><strong>Waypoint Handle</strong></td><td>Immediately deletes that single bend (no menu) and re-simplifies the wire.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 id="hover-hud-states">Hover HUD States</h3>
+                    <p>The bottom-left <strong>Hover HUD</strong> dynamically displays live pin details (and highlights connected wires), wire/group metadata, wire-draw snap targets or open-canvas termination prompts, live <code>(X, Y)</code> coordinates while dragging freeform connectors, Auto-Connect status/results, Auto-Deconflict confirmations, Bulk CSV paste summaries, and non-blocking Auto-Save failure alerts.</p>

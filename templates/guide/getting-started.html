@@ -1,0 +1,55 @@
+<h3 id="creating-an-account">Creating an Account</h3>
+                    <p>Click <strong>Sign In</strong> (or <strong>💾 Sign In to Save</strong> if you already made edits in Demo Mode) in the top-right corner of the toolbar, then select the <strong>Create Account</strong> tab in the <strong>Account Access</strong> modal.</p>
+                    <ul>
+                        <li><strong>Display Name (Optional):</strong> Up to <strong>80 characters</strong> shown in the top-right account menu button. If left blank, Simple Wiring displays your email address instead.</li>
+                        <li><strong>Email:</strong> Required, valid email address up to <strong>254 characters</strong> (trimmed and normalized to lowercase; one account per email).</li>
+                        <li><strong>Password &amp; Confirm Password:</strong> Must be at least <strong>8 characters</strong> long and include an uppercase letter (<code>A–Z</code>), a lowercase letter (<code>a–z</code>), a digit (<code>0–9</code>), and a special symbol from <code>!@#$%^&amp;*()_+-=[]{};':&quot;\|,.&lt;&gt;/?</code>.</li>
+                        <li><strong>Load the sample wiring project (optional):</strong> Unchecked by default so new accounts start blank. Check it to pre-load the 2-sheet starter schematic.</li>
+                        <li><strong>Terms &amp; Privacy Acceptance (required):</strong> Confirm acceptance of the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</li>
+                    </ul>
+                    <p>Newly created accounts automatically start with a <strong>30-day persistent session</strong>.</p>
+
+                    <h4>What Project Opens First?</h4>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead>
+                                <tr><th>Demo Mode Edits?</th><th>Load Sample Checked?</th><th>Initial Workspace Created</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>No</td><td>No</td><td>Creates and opens a blank <strong>Untitled Wiring Project</strong> with 1 empty sheet (<code>Sheet 1</code>).</td></tr>
+                                <tr><td>No</td><td>Yes</td><td>Creates and opens the 2-sheet <strong>Sample Wiring Schematic</strong>.</td></tr>
+                                <tr><td>Yes</td><td>No</td><td>Imports and opens your Demo Mode edits as your first saved project.</td></tr>
+                                <tr><td>Yes</td><td>Yes</td><td>Saves your Demo Mode edits as a project <strong>and</strong> creates the <strong>Sample Wiring Schematic</strong>, opening the sample schematic first.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 id="signing-in-30-day-sessions">Signing In &amp; 30-Day Sessions</h3>
+                    <ol>
+                        <li>Enter your registered <strong>Email</strong> and <strong>Password</strong> on the <strong>Sign In</strong> tab.</li>
+                        <li>Leave <strong>Keep me signed in for 30 days</strong> checked (default) for a 30-day persistent session, or uncheck it to sign out automatically when your browser closes.</li>
+                        <li>Click <strong>Sign In</strong>.</li>
+                    </ol>
+                    <p>After sign-in, unsaved Demo Mode edits (if any) are saved as a new project; otherwise, Simple Wiring loads your most recently updated project and your <strong>My Connector Library</strong>. If you clicked <strong>💬 Feedback</strong> while signed out, signing in takes you directly to the <strong>Feedback</strong> tab. Passwords are stored exclusively as salted <code>scrypt</code> hashes, and sessions use a single first-party <code>HttpOnly</code>, <code>SameSite=Lax</code> cookie.</p>
+
+                    <h3 id="the-user-account-menu-signing-out">The User Account Menu &amp; Signing Out</h3>
+                    <p>Click <strong>👤 &lt;Display Name&gt; ▾</strong> in the top-right corner to open the account menu (press <kbd>Esc</kbd> or click outside to close):</p>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Menu Item</th><th>Action</th></tr></thead>
+                            <tbody>
+                                <tr><td><code>&lt;your email&gt;</code></td><td>Read-only header confirming the signed-in account.</td></tr>
+                                <tr><td><strong>👤 Profile &amp; Account…</strong></td><td>Opens <strong>Profile &amp; Account</strong> on the <strong>Profile</strong> tab.</td></tr>
+                                <tr><td><strong>📁 My Projects…</strong></td><td>Opens the <strong>My Wiring Projects</strong> manager.</td></tr>
+                                <tr><td><strong>🔗 Share Active Project…</strong></td><td>Opens <strong>Share &amp; Embed Schematic</strong> for the open project.</td></tr>
+                                <tr><td><strong>⬇ Download SVG</strong></td><td>Exports the active sheet as a standalone <code>.svg</code> file.</td></tr>
+                                <tr><td><strong>⬇ Download JSON</strong></td><td>Exports the full multi-sheet project as <code>.json</code>.</td></tr>
+                                <tr><td><strong>⬇ Download CSV</strong></td><td>Exports an all-sheets 13-column wiring &amp; pinout <code>.csv</code>.</td></tr>
+                                <tr><td><strong>⬆ Import JSON…</strong></td><td>Imports a <code>.json</code> schematic file into the active workspace.</td></tr>
+                                <tr><td><strong>📖 User Guide</strong></td><td>Opens this guide (<code>/guide</code>) in a new tab.</td></tr>
+                                <tr><td><strong>💬 Send Feedback…</strong></td><td>Opens <strong>Profile &amp; Account</strong> on the <strong>Feedback</strong> tab.</td></tr>
+                                <tr><td><strong>🔒 Privacy Policy</strong> / <strong>📄 Terms &amp; Conditions</strong></td><td>Opens <code>/privacy</code> or <code>/terms</code> in a new tab.</td></tr>
+                                <tr><td><strong>Sign Out</strong></td><td>Ends your session, cancels pending auto-saves, clears account state, and returns to a blank Demo Mode canvas.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>

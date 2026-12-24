@@ -1,0 +1,54 @@
+<h3 id="my-wiring-projects-modal">My Wiring Projects Modal</h3>
+                    <p>Open <strong>My Wiring Projects</strong> from the top-left <strong>📁 &lt;Project Name&gt; ▾</strong> button or <strong>User Account Menu → 📁 My Projects…</strong>. Each account can store up to <strong>50 projects</strong> (up to <strong>16 MB</strong> per project).</p>
+                    <ul>
+                        <li><strong>+ Blank:</strong> Creates a new project (default name: <code>Untitled Wiring Project</code>, max 100 chars) with one empty Detailed Wiring sheet (<code>Sheet 1</code>).</li>
+                        <li><strong>+ Sample:</strong> Creates a 2-sheet starter schematic (<code>Wiring Harness (Starter)</code> and <code>System Overview</code>) illustrating multi-connector avionics boxes, dual-row D-subs, fan-out routing, solid/striped/shielded wires, open terminations, and notes.</li>
+                    </ul>
+
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Project Action</th><th>Behavior</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>Open</strong> / <strong>Current</strong></td><td>Loads the project onto the canvas (resets undo/redo history and fits the sheet to view).</td></tr>
+                                <tr><td><strong>🔗 Share</strong> / <strong>🔗 Shared</strong></td><td>Opens <strong>Share &amp; Embed Schematic</strong> for that project (highlighted with a green <strong>Shared</strong> badge when enabled).</td></tr>
+                                <tr><td><strong>Rename</strong></td><td>Prompts for a new project name (up to 100 chars) and saves immediately.</td></tr>
+                                <tr><td><strong>✕</strong> (Delete)</td><td>Permanently deletes the project after confirmation. Disabled when only <strong>1</strong> project remains. Deleting the active project automatically opens your next most recently updated project.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 id="manual-save-vs-auto-save">Manual Save vs. Auto-Save</h3>
+                    <ul>
+                        <li><strong>Manual Save:</strong> Click <strong>💾 Save</strong> or press <kbd>Cmd+S</kbd> / <kbd>Ctrl+S</kbd>. The button disables while the request is in flight and alerts if a manual save fails.</li>
+                        <li><strong>Auto-Save Switch:</strong> Located beside <strong>💾 Save</strong> (<strong>OFF</strong> by default, remembered per browser).
+                            <ul>
+                                <li>Turning <strong>Auto-Save ON</strong> immediately saves any pending unsaved changes (unless you are mid-drag).</li>
+                                <li>While ON, edits save automatically <code>800 ms</code> after your last change. Active drags defer saves by <code>500 ms</code> and flush <code>350 ms</code> after release; edits made while a save is already in flight queue a follow-up save (<code>350 ms</code> later).</li>
+                                <li>If a background auto-save fails, the pill turns red (<strong>Save err</strong>) and the Hover HUD displays a non-blocking <strong>⚠️ Autosave failed</strong> notice without losing your edits.</li>
+                                <li>Turning <strong>Auto-Save OFF</strong> cancels any pending auto-save timer.</li>
+                            </ul>
+                        </li>
+                    </ul>
+
+                    <h3 id="save-status-pill-reference">Save Status Pill Reference</h3>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Label</th><th>Color</th><th>Meaning</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>Saved</strong></td><td>Green</td><td>All changes are saved to the server (tooltip notes whether Auto-Save is ON).</td></tr>
+                                <tr><td><strong>Unsaved</strong></td><td>Amber</td><td>Local edits have not yet been saved (<kbd>Cmd/Ctrl+S</kbd> or autosave pending).</td></tr>
+                                <tr><td><strong>Saving…</strong></td><td>Blue</td><td>A save request is currently in flight.</td></tr>
+                                <tr><td><strong>Save err</strong></td><td>Red</td><td>The last save failed while changes remain unsaved (hover for the error).</td></tr>
+                                <tr><td><strong>Demo Mode</strong></td><td>Green</td><td>Shown only when signed out with no edits.</td></tr>
+                                <tr><td><strong>Read-Only</strong></td><td>Green</td><td>Shown on standalone <code>/view/&lt;token&gt;</code> public viewer pages (hidden in <code>/embed/</code>).</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="guide-callout warning">
+                        <span class="guide-callout-title">Warning — Unsaved-Changes Close Warning</span>
+                        Whenever you have unsaved edits or a save in flight, Simple Wiring triggers your browser's leave-page confirmation before closing the tab or reloading. Always wait for the pill to show <strong>Saved</strong> before closing your browser.
+                    </div>
+
+                    <h3 id="undo-redo">Undo &amp; Redo</h3>
+                    <p>Use <strong>↶</strong> (<kbd>Cmd/Ctrl+Z</kbd>) and <strong>↷</strong> (<kbd>Cmd/Ctrl+Shift+Z</kbd>) to step through up to <strong>40 in-memory undo snapshots</strong> per open project across all sheets (covering boxes, connectors, pins, wires, groups, terminations, notes, sheet actions, bulk pastes, and JSON imports). New edits after undoing clear the redo stack; switching or creating projects resets both stacks.</p>

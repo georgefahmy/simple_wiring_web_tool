@@ -1,0 +1,38 @@
+<p>Simple Wiring uses a full-viewport <strong>3-pane CAD layout</strong> framed by a top toolbar and a bottom sheet bar:</p>
+                    <ol>
+                        <li><strong>Top Toolbar:</strong> Project switcher, save status pill, Feedback &amp; Guide links, editor tools (<code>Select</code>, <code>Pan</code>, <code>Wire</code>, <code>Term</code>), workspace view switch (<code>Schematic</code> vs. <code>Components</code>), <code>View</code> menu, search box, Undo/Redo, Zoom/Fit, Auto-Save switch, Save button, Theme toggle, and Account menu.</li>
+                        <li><strong>Left Palette (<code>248px</code> wide; <code>210px</code> on narrow screens):</strong> Scrollable library with <strong>Components &amp; Boxes</strong>, <strong>My Connector Library</strong>, <strong>Unique Connectors</strong> (18 presets + custom 1–80 pins), <strong>Wire Terminations</strong> (5 types), and <strong>New Wire Style</strong>.</li>
+                        <li><strong>Center SVG Canvas:</strong> Expansive <code>25,000 × 25,000</code> canvas with <code>20px</code> minor dot grid and <code>100px</code> major grid lines across eight ordered SVG layers (notes, boxes/connectors, wires, wire group shields, pins &amp; inline pin labels, terminations, wire labels, and live overlays). Also hosts the bottom-left <strong>Hover HUD</strong>, <strong>Context Menus</strong>, and the <strong>Components &amp; Pins</strong> overlay.</li>
+                        <li><strong>Right Inspector (<code>292px</code> wide; <code>255px</code> on narrow screens):</strong> Context-sensitive property panel for the active sheet, box, connector/pins, single or multi-selected wires, wire group/cable, termination, or text note. Scroll position is preserved while editing the current selection.</li>
+                        <li><strong>Bottom Sheet Bar &amp; Footer:</strong> Browse All Sheets (<strong>☰</strong>), New Sheet (<strong>+</strong>), Sheet Actions (<strong>⋯</strong>), scrollable sheet tabs, live active-sheet stats, and the <code>v{{ app_version }}</code> badge.</li>
+                    </ol>
+
+                    <h3 id="top-toolbar-quick-reference">Top Toolbar Quick Reference</h3>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Group</th><th>Control</th><th>Shortcut</th><th>Purpose</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>Project</strong></td><td><strong>📁 &lt;Project Name&gt; ▾</strong></td><td>—</td><td>Open <strong>My Wiring Projects</strong> modal</td></tr>
+                                <tr><td><strong>Project</strong></td><td>Status Pill</td><td>—</td><td>Shows <code>Saved</code>, <code>Unsaved</code>, <code>Saving…</code>, or <code>Save err</code> (hover for details)</td></tr>
+                                <tr><td><strong>Project</strong></td><td><strong>💬 Feedback</strong></td><td>—</td><td>Jump straight to the Feedback submission tab</td></tr>
+                                <tr><td><strong>Project</strong></td><td><strong>📖 Guide</strong></td><td>—</td><td>Open this User Guide in a new tab</td></tr>
+                                <tr><td><strong>Tools</strong></td><td><strong>↖ Select</strong></td><td><kbd>V</kbd></td><td>Select, move, resize, multi-select (<kbd>Shift+Click</kbd>), drag-to-wire from pins</td></tr>
+                                <tr><td><strong>Tools</strong></td><td><strong>✋ Pan</strong></td><td><kbd>H</kbd> / hold <kbd>Space</kbd></td><td>Drag anywhere on canvas to pan</td></tr>
+                                <tr><td><strong>Tools</strong></td><td><strong>🔌 Wire</strong></td><td><kbd>W</kbd></td><td>Click-to-wire or drag-to-wire between pins and terminations</td></tr>
+                                <tr><td><strong>Tools</strong></td><td><strong>⏚ Term</strong></td><td><kbd>T</kbd></td><td>Click canvas to place the active termination type</td></tr>
+                                <tr><td><strong>Views</strong></td><td><strong>🗺 Schematic</strong></td><td><kbd>Esc</kbd></td><td>Interactive SVG schematic canvas (default)</td></tr>
+                                <tr><td><strong>Views</strong></td><td><strong>📋 Components</strong></td><td>Double-click box</td><td>Searchable, inline-editable Components &amp; Pins directory</td></tr>
+                                <tr><td><strong>Display</strong></td><td><strong>👁 View ▾</strong></td><td>—</td><td>Wire/pin labels, unpopulated pins, Focus Selected, grid snap, Auto-Deconflict</td></tr>
+                                <tr><td><strong>Search</strong></td><td>Search Box</td><td><kbd>Enter</kbd></td><td>Find and jump to boxes, connectors, and pins on the active sheet</td></tr>
+                                <tr><td><strong>History</strong></td><td><strong>↶</strong> / <strong>↷</strong></td><td><kbd>Cmd/Ctrl+Z</kbd> / <kbd>Shift+Z</kbd></td><td>Undo / Redo (up to 40 snapshots)</td></tr>
+                                <tr><td><strong>Zoom</strong></td><td><strong>−</strong> / <strong>100%</strong> / <strong>+</strong> / <strong>Fit</strong></td><td>Wheel / pinch</td><td>Zoom (<code>18%–350%</code>), reset <code>100%</code>, or fit diagram to screen</td></tr>
+                                <tr><td><strong>Save</strong></td><td><strong>Auto-Save</strong> switch</td><td>—</td><td>Automatically save edits to your account (OFF by default)</td></tr>
+                                <tr><td><strong>Save</strong></td><td><strong>💾 Save</strong></td><td><kbd>Cmd/Ctrl+S</kbd></td><td>Manually save the active project to the server</td></tr>
+                                <tr><td><strong>Theme</strong></td><td><strong>🌙</strong> / <strong>☀️</strong></td><td>—</td><td>Switch between Light Mode (default) and Dark Mode</td></tr>
+                                <tr><td><strong>Account</strong></td><td><strong>👤 &lt;Name&gt; ▾</strong></td><td>—</td><td>Profile, Projects, Share, Exports/Import, Guide, Feedback, Legal, Sign Out</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 id="light-dark-theme">Light &amp; Dark Theme</h3>
+                    <p>Click <strong>🌙</strong> (in Light Mode) or <strong>☀️</strong> (in Dark Mode) to switch themes immediately across the UI and SVG canvas. Your choice is saved per browser in <code>localStorage</code>. Append <code>?theme=dark</code> or <code>?theme=light</code> to the URL to override the theme for a single page load without changing your saved preference.</p>

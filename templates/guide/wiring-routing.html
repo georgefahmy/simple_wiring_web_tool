@@ -1,0 +1,51 @@
+<h3 id="drawing-wires-auto-connect">Drawing Wires &amp; Auto-Connect</h3>
+                    <ul>
+                        <li><strong>Drag-to-Wire (<code>Select</code> or <code>Wire</code> mode):</strong> Press on any pin and drag to a target pin or termination (snaps within <code>18px</code> with a green ring). Releasing on open canvas (<code>&gt; 18</code> world px) automatically creates a grid-snapped <strong>External</strong> termination.</li>
+                        <li><strong>Click-to-Wire (<code>Wire</code> mode <kbd>W</kbd>):</strong> Click a start pin, move to preview the orthogonal route, and click a target pin, termination, or open canvas (<kbd>Esc</kbd> cancels). You can also start wires from existing terminations in <code>Wire</code> mode.</li>
+                        <li><strong>Many-to-Many Wiring:</strong> Pins support multiple spliced wires with staggered exit stubs. Self-connections are prevented, and unwired pins are excluded from snap targets while <strong>◌ Hide Unpopulated Pins</strong> is active.</li>
+                        <li><strong>⚡ Auto-Connect Mode:</strong> Wire all matching pin numbers (case-insensitive) between two connectors in one undoable step—via <strong>⚡ Auto-Connect</strong> in the Connector Inspector, right-click → <strong>⚡ Auto-Connect to…</strong>, or direct 1-click right-click → <strong>⚡ Auto-Connect from &lt;SrcBox&gt; · &lt;SrcConn&gt;</strong> when a source connector is already selected.</li>
+                    </ul>
+
+                    <h3 id="new-wire-style-palette">New Wire Style Palette</h3>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Solid Colors (13)</th><th>Stripe Colors (12 + Solid)</th><th>Options</th></tr></thead>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        <span class="guide-swatch" style="background:#334155"></span>Slate <em>(default)</em>,
+                                        <span class="guide-swatch" style="background:#ef4444"></span>Red,
+                                        <span class="guide-swatch" style="background:#1e293b"></span>Black,
+                                        <span class="guide-swatch" style="background:#94a3b8"></span>White,
+                                        <span class="guide-swatch" style="background:#2563eb"></span>Blue,
+                                        <span class="guide-swatch" style="background:#0284c7"></span>Sky,
+                                        <span class="guide-swatch" style="background:#16a34a"></span>Green,
+                                        <span class="guide-swatch" style="background:#eab308"></span>Yellow,
+                                        <span class="guide-swatch" style="background:#f97316"></span>Orange,
+                                        <span class="guide-swatch" style="background:#9333ea"></span>Purple,
+                                        <span class="guide-swatch" style="background:#92400e"></span>Brown,
+                                        <span class="guide-swatch" style="background:#ec4899"></span>Pink,
+                                        <span class="guide-swatch" style="background:#06b6d4"></span>Cyan
+                                    </td>
+                                    <td><strong>Solid (no stripe)</strong> <em>(default)</em> or any of the 12 non-slate colors as a dashed tracer stripe.</td>
+                                    <td>
+                                        <strong>Shielded</strong> checkbox (braided gray underlay)<br>
+                                        <strong>AWG / Coax:</strong> <code>AWG --</code>, <code>22</code>, <strong><code>20 AWG</code></strong> <em>(default)</em>, <code>18</code>, <code>16</code>, <code>14</code>, <code>12</code>, <code>10</code>, <code>8 AWG</code>, or <code>Coax</code>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="guide-callout tip">
+                        <span class="guide-callout-title">Tip — Pin-Color Inheritance</span>
+                        Drawing a wire on the canvas from a pin with an assigned Pin Color automatically inherits that pin's solid and stripe color (while using the Left Palette's AWG and Shielded defaults). Wiring from <strong>📋 Components</strong> view checks the source pin's AWG &amp; color first, then the destination pin's, then the palette defaults.
+                    </div>
+
+                    <h3 id="routing-parallel-ribbons-auto-deconfliction-waypoints">Routing, Parallel Ribbons, Auto-Deconfliction &amp; Waypoints</h3>
+                    <ul>
+                        <li><strong>Orthogonal &amp; Ribbon Routing:</strong> Wires route orthogonally with rounded corners (up to <code>8px</code> radius) and <code>10px</code> routing lanes. Equal-pin-count connectors wired exclusively 1-to-1 automatically route as crossing-free parallel ribbons around obstacles.</li>
+                        <li><strong>Auto-Deconfliction:</strong> Enabled per sheet by default; clusters parallel corridors to minimize crossings, detours around other connectors and box headers, and keeps manually edited wires anchored. Re-run anytime via <strong>👁 View → ✨ Auto-Deconflict Wires</strong>.</li>
+                        <li><strong>Manual Segment &amp; Waypoint Editing:</strong> Select a wire and drag any segment or midpoint pill handle perpendicular to its axis; <strong>double-click</strong> a wire to insert an orthogonal bend; drag circular waypoint handles to move bends; <strong>right-click</strong> any waypoint handle to delete that single bend; or click <strong>Reset Manual Routing</strong> in the Wire Inspector/Context Menu.</li>
+                        <li><strong>Wire Labels &amp; Inspector:</strong> Label visibility follows Sheet master toggle → per-wire <strong>Label Visibility</strong> (<code>Auto</code> / <code>Force Show</code> / <code>Hide</code>) → per-connector <code>Hide wire labels</code>. Use <strong>Custom Label Override</strong> in the Wire Inspector to replace the auto-generated endpoint label.</li>
+                    </ul>

@@ -1,0 +1,30 @@
+<h3 id="grouping-wires-into-multi-conductor-cables">Grouping Wires into Multi-Conductor Cables</h3>
+                    <p>Bundle conductors into a logical shielded or unshielded cable rendered with a surrounding capsule/shield ring:</p>
+                    <ul>
+                        <li><strong>From Multi-Selected Wires (<kbd>Shift+Click</kbd> 2+ wires):</strong> Click <strong>🛡️ Group &amp; Shield Selected (N)</strong> (instant shielded cable with <code>GND</code> drain), <strong>🔗 Group Selected (N)</strong> (unshielded), or <strong>Edit Cable Group Details…</strong>.</li>
+                        <li><strong>From a Connector (<code>≥ 2</code> wires):</strong> Click <strong>🔗 Group Wires</strong> in the Connector Inspector, right-click the connector → <strong>🔗 Group Wires from Connector…</strong>, or launch from any member wire's Inspector/Context Menu.</li>
+                        <li><strong>Wire Group Modal Options:</strong> Optional <strong>Cable / Group Name</strong> (max 80 chars), <strong>🛡️ Shielded Cable</strong>, <strong>Twisted Conductors</strong> (appends <code> · TP</code> to canvas badge), <strong>Show label on canvas</strong> (default unchecked), <strong>Member Wires</strong> checklist (with Select All / Clear), and <strong>3 Shield Drain Modes</strong>:
+                            <ol>
+                                <li><strong>Ground Symbol (GND):</strong> Drain leader line ending in a 3-bar schematic ground symbol.</li>
+                                <li><strong>Shield Ring Only:</strong> Dashed oval shield ring with no drain lead.</li>
+                                <li><strong>Custom Drain Note:</strong> Drain leader with a custom pill note (max 40 chars, e.g., <code>Drain → Pin 4</code>).</li>
+                            </ol>
+                        </li>
+                        <li><strong>Slide &amp; Ungroup Safely:</strong> Drag any shield ring along the wire bundle to reposition it manually (<strong>Reset Shield Position</strong> restores auto-placement). Pressing <kbd>Delete</kbd>/<kbd>Backspace</kbd> on a selected ring <strong>ungroups the cable without deleting its wires</strong>.</li>
+                    </ul>
+
+                    <h3 id="wire-terminations-5-types">Wire Terminations (5 Types)</h3>
+                    <p>Place from the Left Palette, with <strong>⏚ Term</strong> (<kbd>T</kbd>), by dropping a wire onto open canvas, or from the Components Wire Picker:</p>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Type</th><th>Symbol</th><th>Canvas Appearance &amp; Default Label</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>Ground (GND)</strong></td><td><code>⏚</code></td><td>3-bar schematic ground symbol with centered <code>GND</code> label below.</td></tr>
+                                <tr><td><strong>External / Off-Sheet</strong></td><td><code>⇢</code></td><td>Sky-blue rounded pill (<code>EXTERNAL</code>, or <code>External</code> when auto-created by wire drop).</td></tr>
+                                <tr><td><strong>No Connect (NC)</strong></td><td><code>✕</code></td><td>Slate rounded pill (<code>NC</code>).</td></tr>
+                                <tr><td><strong>Splice / Junction</strong></td><td><code>●</code></td><td>Amber junction dot (<code>r = 6.5px</code>). Defaults to <code>SPLICE</code> above the dot; hides label only when cleared or set to Title-Case <code>Splice</code>.</td></tr>
+                                <tr><td><strong>Power Bus</strong></td><td><code>⚡</code></td><td>Red rounded pill (<code>POWER</code>).</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p>Drag to move, <strong>double-click</strong> to quick-rename, or use the <strong>Termination Properties</strong> Inspector to change label, switch termination type, or delete the termination and its attached wires.</p>

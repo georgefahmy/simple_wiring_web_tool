@@ -32,12 +32,19 @@ from catalog import (
     WIRE_COLORS,
 )
 from starter_project import build_starter_project
+from guide_content import (
+    GUIDE_GROUPS,
+    GUIDE_PAGES,
+    build_guide_search_index,
+    extract_page_subsections,
+    get_guide_page,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "2.4.1"
+APP_VERSION = "2.5.0"
 TERMS_VERSION = "2026-12-13"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -413,6 +420,42 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     def public_viewer(share_token: str):
         return _render_shared_viewer(share_token, "view")
 
+    @app.route("/guide")
+    def guide_overview_page():
+        return render_template(
+            "guide.html",
+            guide_groups=GUIDE_GROUPS,
+            guide_pages=GUIDE_PAGES,
+            active_page=None,
+            prev_page=None,
+            next_page=None,
+            subsections=[],
+        )
+
+    @app.route("/guide/search-index.json")
+    def guide_search_index():
+        templates_dir = os.path.join(BASE_DIR, "templates")
+        entries = build_guide_search_index(templates_dir, APP_VERSION)
+        return jsonify({"version": APP_VERSION, "entries": entries})
+
+    @app.route("/guide/<slug>")
+    def guide_section_page(slug: str):
+        found = get_guide_page(slug)
+        if not found:
+            return jsonify({"error": "Guide section not found."}), 404
+        page, prev_page, next_page = found
+        templates_dir = os.path.join(BASE_DIR, "templates")
+        subsections = extract_page_subsections(templates_dir, page, APP_VERSION)
+        return render_template(
+            "guide.html",
+            guide_groups=GUIDE_GROUPS,
+            guide_pages=GUIDE_PAGES,
+            active_page=page,
+            prev_page=prev_page,
+            next_page=next_page,
+            subsections=subsections,
+        )
+
     @app.route("/terms")
     def terms_page():
         return render_template("terms.html")
@@ -439,6 +482,11 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         base = get_public_base_url()
         urls = [
             (f"{base}/", "weekly", "1.0"),
+            (f"{base}/guide", "monthly", "0.8"),
+            *[
+                (f"{base}/guide/{p['slug']}", "monthly", "0.7")
+                for p in GUIDE_PAGES
+            ],
             (f"{base}/terms", "monthly", "0.3"),
             (f"{base}/privacy", "monthly", "0.3"),
         ]

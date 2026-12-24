@@ -135,6 +135,7 @@
                 else if (k === "style" && typeof v === "object") Object.assign(node.style, v);
                 else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
                 else if (k === "checked" || k === "disabled" || k === "hidden" || k === "selected") node[k] = Boolean(v);
+                else if (k === "value" && tag === "textarea") node.value = String(v);
                 else node.setAttribute(k, String(v));
             }
         }
@@ -9357,22 +9358,25 @@
             const note = (page.notes || []).find((n) => n.id === state.selection.id);
             if (!note) return;
             let noteUndoPushed = false;
-            host.replaceChildren(
+            body.replaceChildren(
                 domEl("div", { className: "cad-insp-card" }, [
                     domEl("h3", { textContent: "Text Note" }),
                     domEl("label", { className: "cad-field-label" }, [
                         domEl("span", { textContent: "Note Text" }),
                         domEl("textarea", {
                             className: "cad-textarea",
+                            rows: 4,
                             "data-inspector-note-text": note.id,
                             value: note.text || "",
                             disabled,
                             onInput: (e) => {
-                                if (!noteUndoPushed && canEdit()) {
+                                if (!canEdit()) return;
+                                if (!noteUndoPushed) {
                                     pushUndo();
                                     noteUndoPushed = true;
                                 }
                                 note.text = e.target.value;
+                                markDirty(true);
                                 renderNotesLayer(page);
                             },
                             onBlur: () => {
@@ -9393,6 +9397,7 @@
                     }),
                 ])
             );
+            restoreInspectorScroll();
         }
     }
 

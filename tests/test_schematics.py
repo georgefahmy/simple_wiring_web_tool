@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "2.4.1"
+    assert mod.APP_VERSION == "2.5.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -85,7 +85,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v2.4.1" in r_root.data
+    assert b"v2.5.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -117,6 +117,9 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"userMenuProfileBtn" in r_root.data
     assert b"userMenuFeedbackBtn" in r_root.data
     assert b'id="topFeedbackBtn"' in r_root.data
+    assert b'id="topGuideLink"' in r_root.data
+    assert b'id="userMenuGuideLink"' in r_root.data
+    assert b'href="/guide"' in r_root.data
     assert b'href="/privacy"' in r_root.data
     assert b'href="/terms"' in r_root.data
     assert b"exportSvgBtn" in r_root.data
@@ -134,14 +137,40 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"toggleRouteModeBtn" not in r_root.data
     assert b"newSheetRouting" not in r_root.data
 
+    r_guide = client.get("/guide")
+    assert r_guide.status_code == 200
+    assert b"v2.5.0" in r_guide.data
+    assert b"Logged-In User Guide" in r_guide.data
+    assert b"/guide/getting-started" in r_guide.data
+    assert b"/guide/shortcuts" in r_guide.data
+    assert b"guideSearchInput" in r_guide.data
+
+    r_guide_idx = client.get("/guide/search-index.json")
+    assert r_guide_idx.status_code == 200
+    idx_payload = r_guide_idx.get_json()
+    assert idx_payload["version"] == "2.5.0"
+    idx_entries = idx_payload["entries"]
+    idx_slugs = {e["slug"] for e in idx_entries}
+    assert len(idx_slugs) == 15
+    assert any(e["sectionId"] == "manual-save-vs-auto-save" for e in idx_entries)
+    assert any("Auto-Save" in e["text"] and e["slug"] == "projects-saving" for e in idx_entries)
+
+    for slug in sorted(idx_slugs):
+        r_sec = client.get(f"/guide/{slug}")
+        assert r_sec.status_code == 200, f"/guide/{slug} failed"
+        assert b"guideSearchInput" in r_sec.data
+        assert b"guide-pager" in r_sec.data
+
+    assert client.get("/guide/nonexistent-section").status_code == 404
+
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v2.4.1" in r_terms.data
+    assert b"v2.5.0" in r_terms.data
     assert b"CSV" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v2.4.1" in r_privacy.data
+    assert b"v2.5.0" in r_privacy.data
     assert b"CSV" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
@@ -159,6 +188,8 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     r_sitemap = client.get("/sitemap.xml")
     assert r_sitemap.status_code == 200
     assert "application/xml" in r_sitemap.content_type
+    assert b"/guide" in r_sitemap.data
+    assert b"/guide/shortcuts" in r_sitemap.data
     assert b"/terms" in r_sitemap.data
     assert b"/privacy" in r_sitemap.data
 
@@ -179,7 +210,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "2.4.1"
+    assert r_health.get_json()["version"] == "2.5.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -403,6 +434,10 @@ def test_wire_label_formatting_and_hover_expansion_present():
         assert symbol in js
     assert "Save / Sign In" not in js
     assert "Smooth Bezier Curve" not in js
+    note_insp_idx = js.index('else if (state.selection.type === "note")')
+    note_insp_slice = js[note_insp_idx:note_insp_idx + 500]
+    assert "body.replaceChildren(" in note_insp_slice
+    assert "host.replaceChildren(" not in note_insp_slice
     assert ".cad-pin-num-input" in css
     assert ".cad-wire-group-ring" in css
     assert ".cad-wire-group.dimmed" in css

@@ -180,9 +180,15 @@ body.dark-mode .cad-pill-saving { color: #38bdf8; }
 
 body.dark-mode .cad-pill-err { color: #f87171; }
 
-.cad-feedback-btn {
+.cad-feedback-btn,
+.cad-guide-btn {
     gap: 0.28rem;
     padding: 0.3rem 0.52rem;
+    text-decoration: none;
+}
+
+a.cad-btn {
+    text-decoration: none;
 }
 
 .cad-autosave-btn {
@@ -2946,6 +2952,7 @@ body.viewer-mode #redoBtn,
 body.viewer-mode #autoSaveBtn,
 body.viewer-mode #saveBtn,
 body.viewer-mode #topFeedbackBtn,
+body.viewer-mode #topGuideLink,
 body.viewer-mode #userMenuWrap,
 body.viewer-mode #addPageBtn,
 body.viewer-mode #sheetActionsMenuWrap,

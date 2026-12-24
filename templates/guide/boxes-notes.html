@@ -1,0 +1,37 @@
+<p>Add structural elements from <strong>Components &amp; Boxes</strong> in the Left Palette. New items spawn centered in your viewport, grid-snapped, selected, and undoable.</p>
+
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Palette Button</th><th>Initial Size</th><th>Default Title / Subtitle</th><th>Special Behavior</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>📦 + Avionics Box</strong></td><td><code>190 × 110</code></td><td><code>New Avionics Box</code></td><td>Standard equipment enclosure; connectors attach to outer edges.</td></tr>
+                                <tr><td><strong>🧩 + System Diagram Block</strong></td><td><code>190 × 110</code></td><td><code>Avionics System</code> / <code>System Block</code></td><td>Sky Cyan header; pre-attached with one bottom 1-pin <code>SV-NET</code> port.</td></tr>
+                                <tr><td><strong>🎛️ + Custom Layout Box</strong></td><td><code>420 × 320</code></td><td><code>Custom Interface Board</code> / <code>Freeform Layout</code></td><td>Freeform interior layout where connectors can be dragged anywhere inside.</td></tr>
+                                <tr><td><strong>📝 + Text Note</strong></td><td>Auto (<code>140–900</code> W × <code>≥ 32</code> H)</td><td><code>New schematic note</code></td><td>Lightweight canvas annotation box with live Right Inspector editing.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 id="styling-resizing-managing-boxes">Styling, Resizing &amp; Managing Boxes</h3>
+                    <ul>
+                        <li><strong>Box Label, Subtitle &amp; Header Color:</strong> Edit in the Right Inspector. Choose from 8 header presets: Slate, Cobalt Blue, Sky Cyan, Teal, Violet, Crimson, Amber, and Emerald.</li>
+                        <li><strong>Resize:</strong> Drag the bottom-right resize handle (grid-snapped; min <code>100 × 70</code>) or type exact Width/Height (min <code>90 × 60</code> standard; <code>160 × 120</code> Custom Layout). Boxes expand automatically so attached connectors and left/right pin labels never clip.</li>
+                        <li><strong>Duplicate &amp; Delete:</strong> <strong>Duplicate</strong> clones the box, connectors, and pinouts into a nearby non-overlapping spot. <strong>Delete Box</strong> (or <kbd>Delete</kbd>/<kbd>Backspace</kbd>) removes the box and all attached wires.</li>
+                        <li><strong>Standard Edge Alignment &amp; Order:</strong> Align connectors per edge (<code>Left / Center / Spread / Right</code> or <code>Top / Center / Spread / Bottom</code>) and reorder siblings with <strong>◀ Move Left</strong> / <strong>Move Right ▶</strong> (or <strong>▲ Up</strong> / <strong>Down ▼</strong>).</li>
+                        <li><strong>Quick Directory Jump:</strong> <strong>Double-click</strong> any box body or header (outside its connectors) to jump straight to that component in <strong>📋 Components</strong> view.</li>
+                    </ul>
+
+                    <h3 id="custom-layout-freeform-boxes-locking">Custom Layout (Freeform) Boxes &amp; Locking</h3>
+                    <p>Model circuit boards, distribution panels, or switch decks with connectors placed anywhere inside the box:</p>
+                    <ul>
+                        <li>New connectors auto-place in the first open interior grid slot; drag any connector shell inside an unlocked box to reposition it freely with live <code>(X, Y)</code> coordinates in the Hover HUD.</li>
+                        <li>In the Right Inspector, enter exact numeric <strong>Position (X, Y)</strong>, toggle <strong>Label Position</strong> (<strong>Below</strong> or <strong>Above</strong>), and set <strong>Wire Exit / Facing</strong> (<code>Top</code>, <code>Bottom</code>, <code>Left</code>, <code>Right</code>).</li>
+                        <li>Click <strong>🔓 Lock Connector Positions</strong> (in the Box Inspector or Connector Context Menu) to freeze interior connectors, display a <code>🔒</code> badge in the header, and allow dragging anywhere on the box to move the whole assembly cleanly.</li>
+                    </ul>
+
+                    <h3 id="text-notes">Text Notes</h3>
+                    <ul>
+                        <li>Click <strong>📝 + Text Note</strong> to place an auto-sizing annotation box (<code>140–900px</code> wide, <code>≥ 32px</code> tall).</li>
+                        <li><strong>Edit Text:</strong> Select a Text Note, <strong>double-click</strong> it, or right-click → <strong>Edit Text</strong> to open and focus the <strong>Note Text</strong> textarea in the Right Inspector. Changes update the canvas live as you type and integrate with Undo and Auto-Save.</li>
+                        <li><strong>Move &amp; Delete:</strong> Drag on canvas to move (grid-snapped), or remove via <strong>Delete Text Box</strong> (Inspector or right-click menu) or <kbd>Delete</kbd>/<kbd>Backspace</kbd>.</li>
+                    </ul>

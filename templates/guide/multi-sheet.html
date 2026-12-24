@@ -1,0 +1,20 @@
+<p>Organize large harnesses across multiple sheets inside a single project (for example, Power Distribution, Audio &amp; Comms, Avionics Bus, and a top-level System Overview).</p>
+
+                    <h3 id="detailed-wiring-vs-system-overview-modes">Detailed Wiring vs. System Overview Modes</h3>
+                    <ul>
+                        <li><strong>🔌 Detailed Wiring (<code>detailed</code>):</strong> Pin-to-pin wiring harnesses with gauges, colors, connectors, shields, and terminations.</li>
+                        <li><strong>🧩 System Overview (<code>system</code>):</strong> High-level avionics/equipment block and bus architecture diagrams.</li>
+                    </ul>
+
+                    <h3 id="creating-a-new-sheet">Creating a New Sheet</h3>
+                    <p>Click <strong>+</strong> in the bottom-left footer bar to open the <strong>New Schematic Sheet</strong> modal. Enter a <strong>Sheet Name</strong> (up to <strong>80 characters</strong>; pre-filled with a unique default), choose <strong>🔌 Detailed Wiring</strong> or <strong>🧩 System Overview</strong>, set initial <strong>Show wire labels</strong> and <strong>Show pin labels</strong> toggles (both ON by default), and click <strong>Create Sheet</strong>.</p>
+
+                    <h3 id="sheet-tabs-reordering-browse-actions">Sheet Tabs, Reordering, Browse &amp; Actions</h3>
+                    <ul>
+                        <li><strong>Switch &amp; Scroll:</strong> Click any tab to switch sheets (clears selection and fits view). Scroll your mouse wheel vertically over the tab strip to scroll horizontally through overflowing tabs.</li>
+                        <li><strong>Quick Rename:</strong> <strong>Double-click</strong> any sheet tab, or edit <strong>Sheet Name</strong> in the Right Inspector when nothing is selected.</li>
+                        <li><strong>Drag-to-Reorder:</strong> With 2+ sheets, drag any tab left or right over another tab (watch the drop indicator) and release to reorder, or use <strong>◀ Move Left</strong> / <strong>Move Right ▶</strong> in the Sheet Inspector.</li>
+                        <li><strong>Browse All Sheets (☰):</strong> Opens an upward menu listing every sheet with a checkmark (<code>✓</code>) on the active sheet, mode icon, name, and <code>&lt;boxes&gt;b · &lt;wires&gt;w</code> summary.</li>
+                        <li><strong>Sheet Actions (⋯):</strong> <strong>✎ Rename Sheet</strong>, <strong>⧉ Duplicate Sheet</strong> (deep-clones as <code>&lt;Name&gt; (Copy)</code>), and <strong>🗑 Delete Sheet</strong> (disabled when only 1 sheet remains; all undoable).</li>
+                        <li><strong>Sheet Inspector &amp; Footer Stats:</strong> With nothing selected on canvas, adjust Sheet Name, Diagram Mode, Sheet Order, <code>Auto-deconflict parallel wires</code>, <code>Dim unselected wires on selection</code>, <strong>✨ Auto-Deconflict All Wires</strong>, and (when SV-Net / SkyView Net connectors are present) one-click <strong>Hide All SV-Net</strong> / <strong>Show All SV-Net</strong> label toggles. The bottom-right footer displays live counts: <code>&lt;N&gt; boxes · &lt;N&gt; connectors · &lt;N&gt; pins · &lt;N&gt; wires · &lt;N&gt; terminations</code>.</li>
+                    </ul>

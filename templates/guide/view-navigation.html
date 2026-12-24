@@ -1,0 +1,30 @@
+<h3 id="zoom-pan-fit-zoom-far-label-culling">Zoom, Pan, Fit &amp; Zoom-Far Label Culling</h3>
+                    <ul>
+                        <li><strong>Zoom (<code>18%–350%</code>):</strong> Scroll wheel or trackpad pinch zooms smoothly around your cursor. Toolbar buttons offer <strong>−</strong> (<code>0.82×</code>), <strong>&lt;N&gt;%</strong> (reset to <code>100%</code>), <strong>+</strong> (<code>1.2×</code>), and <strong>Fit</strong> (frames all boxes and terminations with <code>60px</code> padding, clamped to <code>20%–115%</code>).</li>
+                        <li><strong>Zoom-Far Label Culling:</strong> Below <strong><code>30%</code></strong> zoom, unselected and unhighlighted wire labels hide automatically to keep large diagrams legible; zooming back to <code>≥ 30%</code> restores them.</li>
+                        <li><strong>Pan (4 Ways):</strong> Left-drag empty canvas, hold <kbd>Space</kbd> + left-drag anywhere, middle-click drag anywhere, or activate <strong>✋ Pan</strong> (<kbd>H</kbd>) and left-drag.</li>
+                    </ul>
+
+                    <h3 id="view-options-menu-view">View Options Menu (<code>👁 View ▾</code>)</h3>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Option</th><th>Scope</th><th>Default</th><th>What It Does</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>🏷 Wire Labels</strong></td><td>Active sheet</td><td><strong>ON</strong></td><td>Master toggle for wire label pills on the active sheet.</td></tr>
+                                <tr><td><strong>📍 Pin Labels</strong></td><td>Active sheet</td><td><strong>ON</strong></td><td>Inline signal labels beside vertical, non-circular left/right connectors with leader lines, <code>Pin#: Signal</code> multi-row prefixes, and wire-crossing avoidance.</td></tr>
+                                <tr><td><strong>◌ Hide Unpopulated Pins</strong></td><td>Global (saved)</td><td><strong>OFF</strong></td><td>Hides pins with zero connected wires (plus their inline labels and wire-draw snap targets) for cleaner as-built views.</td></tr>
+                                <tr><td><strong>🔦 Focus Selected</strong></td><td>Global (saved)</td><td><strong>ON</strong></td><td>Dims non-focused wires, labels, and cable rings to <code>24%</code> opacity (<code>85%</code> on hover) when a wire, multi-selected wires, wire group, or connector is selected.</td></tr>
+                                <tr><td><strong>⊞ Grid Snap (10px)</strong> <em>(dynamic: 25px / 10px / 5px / Off)</em></td><td>Global (saved)</td><td><strong>ON</strong></td><td>Snaps moves, resizes, freeform connectors, terminations, notes, wire segments, waypoints, and shield rings to the chosen increment (rounds to <code>1px</code> when OFF).</td></tr>
+                                <tr><td><strong>25px</strong> | <strong>10px</strong> | <strong>5px</strong></td><td>Global (saved)</td><td><strong>10px</strong></td><td>Selects the grid snap step size and enables Grid Snap.</td></tr>
+                                <tr><td><strong>✨ Auto-Deconflict Wires</strong></td><td>Active sheet</td><td>—</td><td>Re-enables auto-deconfliction, clears manual bends/overrides, and re-routes all wires into clean non-overlapping corridors.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 id="global-search">Global Search</h3>
+                    <p>Type in the top toolbar search bar (<strong>Search boxes, pins, wires (Enter)...</strong>) and press <kbd>Enter</kbd> to match case-insensitively across the active sheet's box labels, box subtitles, connector labels, pin labels, and exact pin numbers. All matching boxes highlight with a <code>3px</code> amber outline, and the viewport centers and zooms (<code>≥ 90%</code>) onto the first hit. Clear the input to clear highlights.</p>
+
+                    <div class="guide-callout tip">
+                        <span class="guide-callout-title">Tip — Search Across All Sheets</span>
+                        To search across every sheet at once—or filter by wire custom labels, AWG, circuit breaker, or connected destination—switch to <strong>📋 Components</strong> view and select <strong>All Sheets</strong>.
+                    </div>

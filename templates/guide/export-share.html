@@ -1,0 +1,37 @@
+<p>All file exports and JSON imports execute <strong>100% locally in your browser</strong>.</p>
+
+                    <h3 id="download-svg-json-csv-printable-pinouts">Download SVG, JSON, CSV &amp; Printable Pinouts</h3>
+                    <ul>
+                        <li><strong>⬇ Download SVG:</strong> Exports the active sheet as <code>wiring_&lt;sheet_name&gt;.svg</code> with a tight content bounding box (<code>40px</code> padding, min <code>400 × 300</code>), solid Light (<code>#ffffff</code>) or Dark (<code>#111419</code>) background matching your active theme, and embedded CSS for crisp rendering anywhere.</li>
+                        <li><strong>⬇ Download JSON:</strong> Exports the entire multi-sheet project (schema <code>"version": 1</code>) as pretty-printed <code>wiring_project.json</code>—ideal for local backups.</li>
+                        <li><strong>⬇ Download CSV:</strong> Exports all sheets in the project as RFC-4180 <code>&lt;project&gt;_wiring.csv</code> with <strong>13 columns</strong>: <code>Sheet</code>, <code>Component</code>, <code>Subtitle</code>, <code>Connector</code>, <code>Pin #</code>, <code>Pin Label</code>, <code>AWG</code>, <code>Wire Color</code>, <code>Shielded</code>, <code>Breaker</code>, <code>Connected To</code>, <code>Wire Label</code>, and <code>Notes</code>.</li>
+                        <li><strong>Printable Pinout / PDF:</strong> In <strong>📋 Components</strong> view, click <strong>↗ New Tab</strong> for a print-formatted pinout report with <strong>🖨 Print / Save PDF</strong>. To print the schematic itself, export SVG and print from your browser or vector editor.</li>
+                    </ul>
+
+                    <h3 id="import-json-import-json">Import JSON (<code>⬆ Import JSON…</code>)</h3>
+                    <p>Select a valid <code>.json</code> schematic file (non-empty <code>pages</code> array) from the User Account Menu. Simple Wiring records an undo snapshot first (so you can undo with <kbd>Cmd/Ctrl+Z</kbd>), replaces the active workspace's data in place, and marks the project dirty for manual save or Auto-Save. To import into a separate project, create a <strong>+ Blank</strong> project in <strong>My Wiring Projects</strong> first.</p>
+
+                    <h3 id="public-read-only-share-links-iframe-embeds">Public Read-Only Share Links &amp; Iframe Embeds</h3>
+                    <p>Open <strong>User Account Menu → 🔗 Share Active Project…</strong> (or <strong>🔗 Share</strong> inside <strong>My Wiring Projects</strong>) and check <strong>Enable public read-only link &amp; embed</strong>:</p>
+                    <ul>
+                        <li>Copy the <strong>Embed URL</strong> (<code>/embed/&lt;token&gt;</code>), <strong>Standalone Viewer URL</strong> (<code>/view/&lt;token&gt;</code>, with <strong>Open ↗</strong>), or ready-to-paste responsive <strong>HTML <code>&lt;iframe&gt;</code> Embed Code</strong>.</li>
+                        <li><strong>Live Sync:</strong> Links always serve your latest saved data. Unchecking the toggle immediately disables public access while keeping the token if you re-enable later.</li>
+                        <li><strong>Read-Only Viewers:</strong> Editing tools, Save/Auto-Save, Feedback, Guide, Account Menu, Grid Snap, and Auto-Deconflict are hidden (plus brand logo and <code>Read-Only</code> pill in <code>/embed/</code>). Viewers can still switch sheets, use <strong>📋 Components</strong> (with CSV &amp; printable views), pan/zoom/fit/search, toggle display options, switch Light/Dark theme, and open the collapsible <strong>ⓘ Details</strong> inspector. Shared pages never expose your email or account ID and send <code>X-Robots-Tag: noindex, nofollow</code>.</li>
+                    </ul>
+
+                    <div class="guide-callout warning">
+                        <span class="guide-callout-title">Warning — Rotating a Share Link</span>
+                        Clicking <strong>↻ Regenerate Link</strong> generates a new 128-bit token and <strong>immediately revokes</strong> all previous <code>/view/</code> and <code>/embed/</code> URLs.
+                    </div>
+
+                    <h4>Theme URL Override &amp; Embed <code>postMessage</code> API</h4>
+                    <p>Append <code>?theme=dark</code> or <code>?theme=light</code> to any shared URL to force the initial theme. For <code>/embed/</code> iframes, parent pages can dynamically switch themes and listen for lifecycle events:</p>
+                    <pre><code>// Host → Embed: switch theme at runtime
+iframe.contentWindow.postMessage(
+  { type: "simple-wiring:theme", theme: "dark" }, // or "light"
+  "*"
+);
+
+// Embed → Host events emitted to window.parent:
+// { type: "simple-wiring:ready", projectName, sheetCount, updatedAt }
+// { type: "simple-wiring:sheet-change", sheetIndex, sheetName }</code></pre>
