@@ -193,6 +193,9 @@
         dimUnselectedWires: (() => {
             try { return localStorage.getItem("sw_dim_unselected_wires") !== "0"; } catch (_) { return true; }
         })(),
+        lockPositions: (() => {
+            try { return localStorage.getItem("sw_lock_positions") === "1"; } catch (_) { return false; }
+        })(),
         hideUnpopulatedPins: (() => {
             try { return localStorage.getItem("sw_hide_unpopulated_pins") === "1"; } catch (_) { return false; }
         })(),
@@ -6125,6 +6128,16 @@
         if (p) updateToolbarButtons(p);
     }
 
+    function setLockPositions(enabled) {
+        state.lockPositions = Boolean(enabled);
+        try {
+            localStorage.setItem("sw_lock_positions", state.lockPositions ? "1" : "0");
+        } catch (_) {}
+        document.body.classList.toggle("positions-locked", state.lockPositions && !IS_READ_ONLY_VIEWER);
+        const p = activePage();
+        if (p) updateToolbarButtons(p);
+    }
+
     function setGridSnapSize(size) {
         const parsed = parseInt(size, 10);
         if (!VALID_GRID_SNAP_SIZES.includes(parsed)) return;
@@ -6192,6 +6205,10 @@
         const pl = document.getElementById("togglePinLabelsBtn");
         const hup = document.getElementById("toggleHideUnpopulatedPinsBtn");
         const dw = document.getElementById("toggleDimWiresBtn");
+        const lpMenu = document.getElementById("toggleLockPositionsBtn");
+        const lpBtn = document.getElementById("lockPositionsBtn");
+        const lpIcon = document.getElementById("lockPositionsIcon");
+        const lpText = document.getElementById("lockPositionsText");
         const gs = document.getElementById("toggleGridSnapBtn");
         const gsLbl = document.getElementById("gridSnapLabel");
         const gsGroup = document.getElementById("gridSnapSizeGroup");
@@ -6208,6 +6225,18 @@
         syncCheckBtn(pl, Boolean(page.showAllPinLabels));
         syncCheckBtn(hup, Boolean(state.hideUnpopulatedPins));
         syncCheckBtn(dw, Boolean(state.dimUnselectedWires));
+        syncCheckBtn(lpMenu, Boolean(state.lockPositions));
+        document.body.classList.toggle("positions-locked", Boolean(state.lockPositions) && !IS_READ_ONLY_VIEWER);
+        if (lpBtn) {
+            const locked = Boolean(state.lockPositions);
+            lpBtn.classList.toggle("active", locked);
+            lpBtn.setAttribute("aria-pressed", locked ? "true" : "false");
+            lpBtn.title = locked
+                ? "Component positions are LOCKED — dragging over boxes pans the canvas (click or press L to unlock)"
+                : "Lock component positions so dragging over boxes pans the canvas (L)";
+            if (lpIcon) lpIcon.textContent = locked ? "🔒" : "🔓";
+            if (lpText) lpText.textContent = locked ? "Locked" : "Lock";
+        }
         syncCheckBtn(gs, state.gridSnap);
         if (gsLbl) {
             gsLbl.textContent = state.gridSnap ? `⊞ Grid Snap (${state.gridSnapSize}px)` : "⊞ Grid Snap (Off)";
@@ -10655,6 +10684,9 @@
             } else if (e.key.toLowerCase() === "t") {
                 if (!canEdit()) return;
                 setTool("term");
+            } else if (e.key.toLowerCase() === "l" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                if (IS_READ_ONLY_VIEWER) return;
+                setLockPositions(!state.lockPositions);
             }
         });
 
@@ -10933,7 +10965,7 @@
 
             // Resize handle
             const resizeBoxId = target.getAttribute("data-resize-box");
-            if (resizeBoxId && canEdit()) {
+            if (resizeBoxId && canEdit() && !state.lockPositions) {
                 const box = page.boxes.find((b) => b.id === resizeBoxId);
                 if (box) {
                     pushUndo();
@@ -11076,6 +11108,20 @@
                         renderAll();
                         return;
                     }
+                    if (state.lockPositions && e.button === 0) {
+                        state.drag = {
+                            kind: "pan",
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            origViewX: state.view.x,
+                            origViewY: state.view.y,
+                            clearOnClick: false,
+                            moved: false,
+                            pendingTermClick: { tid },
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                        return;
+                    }
                     state.selection = { type: "term", id: tid };
                     state.multiSelectedIds.clear();
                     if (canEdit()) {
@@ -11100,6 +11146,28 @@
                         renderAll();
                         return;
                     }
+                    const clickedConnId = target.getAttribute("data-conn-id");
+                    const canBoxDblClick = !e.shiftKey && e.button === 0 && !clickedConnId && state.tool === "select";
+                    if (state.lockPositions && e.button === 0) {
+                        state.drag = {
+                            kind: "pan",
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            origViewX: state.view.x,
+                            origViewY: state.view.y,
+                            clearOnClick: false,
+                            moved: false,
+                            pendingBoxClick: {
+                                box,
+                                bid,
+                                clickedConnId,
+                                canBoxDblClick,
+                                prevBoxClick,
+                            },
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                        return;
+                    }
                     const prevSelConnId = state.selectedConnector && state.selectedConnector.boxId === bid ? state.selectedConnector.connId : null;
                     const prevExpandedConnId = state.expandedConnectorId;
                     const alreadySoleSelected =
@@ -11111,7 +11179,6 @@
                         state.multiSelectedIds.clear();
                     }
                     state.selection = { type: "box", id: bid };
-                    const clickedConnId = target.getAttribute("data-conn-id");
                     if (clickedConnId) {
                         state.expandedConnectorId = clickedConnId;
                         state.selectedConnector = { boxId: bid, connId: clickedConnId };
@@ -11125,7 +11192,6 @@
                         alreadySoleSelected &&
                         nextSelConnId === prevSelConnId &&
                         state.expandedConnectorId === prevExpandedConnId;
-                    const canBoxDblClick = !e.shiftKey && e.button === 0 && !clickedConnId && state.tool === "select";
 
                     if (isFreeformBox(box) && !isFreeformConnectorsLocked(box) && clickedConnId && !e.shiftKey && canEdit()) {
                         const clickedConn = (box.connectors || []).find((c) => c.id === clickedConnId);
@@ -11192,6 +11258,20 @@
                 const nid = noteEl.getAttribute("data-note-id");
                 const note = (page.notes || []).find((n) => n.id === nid);
                 if (note) {
+                    if (state.lockPositions && e.button === 0) {
+                        state.drag = {
+                            kind: "pan",
+                            startClientX: e.clientX,
+                            startClientY: e.clientY,
+                            origViewX: state.view.x,
+                            origViewY: state.view.y,
+                            clearOnClick: false,
+                            moved: false,
+                            pendingNoteClick: { nid: note.id },
+                        };
+                        svg.setPointerCapture(e.pointerId);
+                        return;
+                    }
                     state.selection = { type: "note", id: note.id };
                     state.multiSelectedIds.clear();
                     if (canEdit()) {
@@ -11550,15 +11630,67 @@
 
             state.drag = null;
             if (drag.kind === "pan") {
-                if (
-                    drag.clearOnClick &&
-                    !drag.moved &&
-                    (state.selection || state.selectedConnector || state.multiSelectedIds.size > 0)
-                ) {
-                    state.selection = null;
-                    state.selectedConnector = null;
-                    state.multiSelectedIds.clear();
-                    renderAll();
+                if (!drag.moved) {
+                    if (drag.pendingBoxClick && page) {
+                        const { box, bid, clickedConnId, canBoxDblClick, prevBoxClick } = drag.pendingBoxClick;
+                        state.multiSelectedIds.clear();
+                        state.selection = { type: "box", id: bid };
+                        if (clickedConnId) {
+                            state.expandedConnectorId = clickedConnId;
+                            state.selectedConnector = { boxId: bid, connId: clickedConnId };
+                        } else if ((box.connectors || []).length === 1) {
+                            state.selectedConnector = { boxId: bid, connId: box.connectors[0].id };
+                        } else {
+                            state.selectedConnector = null;
+                        }
+                        renderAll();
+                        if (clickedConnId) {
+                            requestAnimationFrame(() => scrollInspectorToConnector(clickedConnId));
+                        }
+                        if (canBoxDblClick) {
+                            const now = performance.now();
+                            if (
+                                prevBoxClick &&
+                                prevBoxClick.pageId === page.id &&
+                                prevBoxClick.boxId === bid &&
+                                now - prevBoxClick.time <= 420 &&
+                                Math.hypot(e.clientX - prevBoxClick.clientX, e.clientY - prevBoxClick.clientY) <= 8
+                            ) {
+                                lastBoxClick = null;
+                                openComponentInComponentsView(page.id, bid);
+                            } else {
+                                lastBoxClick = {
+                                    pageId: page.id,
+                                    boxId: bid,
+                                    time: now,
+                                    clientX: e.clientX,
+                                    clientY: e.clientY,
+                                };
+                            }
+                        }
+                        return;
+                    }
+                    if (drag.pendingTermClick && page) {
+                        state.selection = { type: "term", id: drag.pendingTermClick.tid };
+                        state.multiSelectedIds.clear();
+                        renderAll();
+                        return;
+                    }
+                    if (drag.pendingNoteClick && page) {
+                        state.selection = { type: "note", id: drag.pendingNoteClick.nid };
+                        state.multiSelectedIds.clear();
+                        renderAll();
+                        return;
+                    }
+                    if (
+                        drag.clearOnClick &&
+                        (state.selection || state.selectedConnector || state.multiSelectedIds.size > 0)
+                    ) {
+                        state.selection = null;
+                        state.selectedConnector = null;
+                        state.multiSelectedIds.clear();
+                        renderAll();
+                    }
                 }
                 return;
             }
@@ -12969,6 +13101,12 @@
         });
         document.getElementById("toggleDimWiresBtn")?.addEventListener("click", () => {
             setDimUnselectedWires(!state.dimUnselectedWires);
+        });
+        document.getElementById("toggleLockPositionsBtn")?.addEventListener("click", () => {
+            setLockPositions(!state.lockPositions);
+        });
+        document.getElementById("lockPositionsBtn")?.addEventListener("click", () => {
+            setLockPositions(!state.lockPositions);
         });
         document.getElementById("toggleGridSnapBtn")?.addEventListener("click", () => {
             setGridSnapEnabled(!state.gridSnap);

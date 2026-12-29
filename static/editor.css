@@ -181,10 +181,43 @@ body.dark-mode .cad-pill-saving { color: #38bdf8; }
 body.dark-mode .cad-pill-err { color: #f87171; }
 
 .cad-feedback-btn,
-.cad-guide-btn {
+.cad-guide-btn,
+.cad-lock-btn {
     gap: 0.28rem;
     padding: 0.3rem 0.52rem;
     text-decoration: none;
+}
+
+.cad-btn.cad-lock-btn.active {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.5);
+    color: #b45309;
+}
+
+.cad-btn.cad-lock-btn.active:hover:not(:disabled) {
+    background: rgba(245, 158, 11, 0.24);
+}
+
+body.dark-mode .cad-btn.cad-lock-btn.active {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fbbf24;
+}
+
+body.dark-mode .cad-btn.cad-lock-btn.active:hover:not(:disabled) {
+    background: rgba(245, 158, 11, 0.26);
+}
+
+body.positions-locked .cad-box-body,
+body.positions-locked .cad-box-header,
+body.positions-locked .cad-box-group.freeform-box:not(.connectors-locked) .cad-conn-body,
+body.positions-locked .cad-term-group,
+body.positions-locked .cad-note-group {
+    cursor: grab;
+}
+
+body.positions-locked .cad-resize-handle {
+    display: none;
 }
 
 a.cad-btn {
@@ -3169,6 +3202,8 @@ body.viewer-mode #userMenuWrap,
 body.viewer-mode #addPageBtn,
 body.viewer-mode #sheetActionsMenuWrap,
 body.viewer-mode #toggleGridSnapBtn,
+body.viewer-mode #toggleLockPositionsBtn,
+body.viewer-mode #lockPositionsBtn,
 body.viewer-mode #gridSnapSizeGroup,
 body.viewer-mode #deconflictNowBtn,
 body.viewer-mode #viewOptionsMenu .cad-ctx-divider {
