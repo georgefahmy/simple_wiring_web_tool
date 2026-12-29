@@ -47,7 +47,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "2.6.3"
+APP_VERSION = "2.7.0"
 TERMS_VERSION = "2026-12-13"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -279,6 +279,25 @@ _SCANNER_PROBE_PREFIXES = (
     "/cgi-bin",
 )
 
+_RESERVED_TOP_LEVEL_SLUGS = frozenset(
+    {
+        "api",
+        "static",
+        "guide",
+        "terms",
+        "privacy",
+        "view",
+        "embed",
+        "admin",
+        "wp-admin",
+        "wp-login",
+        "wp-content",
+        "wp-includes",
+        "phpmyadmin",
+        "cgi-bin",
+    }
+)
+
 
 def _is_scanner_probe_path(path: str) -> bool:
     """Return True for common automated CMS/exploit scanner paths."""
@@ -286,6 +305,21 @@ def _is_scanner_probe_path(path: str) -> bool:
     if not norm:
         return False
     return norm.endswith(".php") or any(norm.startswith(prefix) for prefix in _SCANNER_PROBE_PREFIXES)
+
+
+def _is_valid_sheet_slug_candidate(slug: str) -> bool:
+    """Return True if a single-segment path looks like a sheet slug rather than a reserved/file/probe path."""
+    raw = (slug or "").strip()
+    if not raw or len(raw) > 120:
+        return False
+    if "." in raw or "/" in raw or "\\" in raw:
+        return False
+    lower = raw.lower()
+    if lower in _RESERVED_TOP_LEVEL_SLUGS:
+        return False
+    if _is_scanner_probe_path("/" + lower):
+        return False
+    return any(ch.isalnum() for ch in raw)
 
 
 def _configure_activity_logger(log_path: str) -> logging.Logger:
@@ -430,7 +464,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         elif path == "/guide/search-index.json" and response.status_code == 200:
             response.headers["Cache-Control"] = "public, max-age=300"
-        elif path == "/" and response.status_code == 200:
+        elif getattr(g, "is_editor_html", False) and response.status_code == 200:
             response.headers["Cache-Control"] = "private, no-store"
             _add_vary(response, "Cookie")
         elif path.startswith("/api/") and not path.startswith("/api/public/") and path != "/api/health":
@@ -510,8 +544,8 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     def inject_app_meta():
         return {"app_version": APP_VERSION}
 
-    @app.route("/")
-    def index():
+    def _render_editor_page(initial_sheet_slug: str = ""):
+        g.is_editor_html = True
         user = current_user()
         pub_user = _public_user(user)
         latest_meta = db.get_latest_user_project_meta(db_path, user["id"]) if user else None
@@ -528,15 +562,21 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             }
             if latest_meta
             else None,
+            "initialSheetSlug": initial_sheet_slug or "",
         }
         return render_template(
             "index.html",
             initial_user=pub_user,
             initial_project_meta=latest_meta,
+            initial_sheet_slug=initial_sheet_slug or "",
             initial_bootstrap_json=_safe_inline_json(bootstrap),
         )
 
-    def _render_shared_viewer(share_token: str, mode: str):
+    @app.route("/")
+    def index():
+        return _render_editor_page("")
+
+    def _render_shared_viewer(share_token: str, mode: str, initial_sheet_slug: str = ""):
         proj = db.get_public_shared_project_meta(db_path, share_token)
         if not proj:
             not_found_html = (
@@ -560,15 +600,18 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             viewer_mode=mode,
             share_token=proj["shareToken"],
             viewer_project_name=proj["name"],
+            initial_sheet_slug=initial_sheet_slug or "",
         )
 
     @app.route("/embed/<share_token>")
-    def embed_viewer(share_token: str):
-        return _render_shared_viewer(share_token, "embed")
+    @app.route("/embed/<share_token>/<sheet_slug>")
+    def embed_viewer(share_token: str, sheet_slug: str = ""):
+        return _render_shared_viewer(share_token, "embed", initial_sheet_slug=sheet_slug)
 
     @app.route("/view/<share_token>")
-    def public_viewer(share_token: str):
-        return _render_shared_viewer(share_token, "view")
+    @app.route("/view/<share_token>/<sheet_slug>")
+    def public_viewer(share_token: str, sheet_slug: str = ""):
+        return _render_shared_viewer(share_token, "view", initial_sheet_slug=sheet_slug)
 
     @app.route("/guide")
     def guide_overview_page():
@@ -1305,6 +1348,13 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             wires,
         )
         return jsonify({"ok": True, "projectId": saved["id"], "updatedAt": saved["updatedAt"]})
+
+    @app.route("/<sheet_slug>")
+    @app.route("/<sheet_slug>/")
+    def sheet_permalink(sheet_slug: str):
+        if not _is_valid_sheet_slug_candidate(sheet_slug):
+            return Response("Not Found", status=404, mimetype="text/plain; charset=utf-8")
+        return _render_editor_page(sheet_slug)
 
     return app
 

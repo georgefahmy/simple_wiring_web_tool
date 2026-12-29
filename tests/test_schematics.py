@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "2.6.3"
+    assert mod.APP_VERSION == "2.7.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -85,7 +85,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v2.6.3" in r_root.data
+    assert b"v2.7.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -141,7 +141,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_guide = client.get("/guide")
     assert r_guide.status_code == 200
-    assert b"v2.6.3" in r_guide.data
+    assert b"v2.7.0" in r_guide.data
     assert b"Simple Wiring \xe2\x80\x94 User Guide" in r_guide.data
     assert b"/guide/getting-started" in r_guide.data
     assert b"/guide/shortcuts" in r_guide.data
@@ -150,7 +150,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     r_guide_idx = client.get("/guide/search-index.json")
     assert r_guide_idx.status_code == 200
     idx_payload = r_guide_idx.get_json()
-    assert idx_payload["version"] == "2.6.3"
+    assert idx_payload["version"] == "2.7.0"
     idx_entries = idx_payload["entries"]
     idx_slugs = {e["slug"] for e in idx_entries}
     assert len(idx_slugs) == 15
@@ -173,12 +173,12 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v2.6.3" in r_terms.data
+    assert b"v2.7.0" in r_terms.data
     assert b"CSV" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v2.6.3" in r_privacy.data
+    assert b"v2.7.0" in r_privacy.data
     assert b"CSV" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
@@ -218,7 +218,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "2.6.3"
+    assert r_health.get_json()["version"] == "2.7.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -444,6 +444,10 @@ def test_wire_label_formatting_and_hover_expansion_present():
         "closeGuideModal",
         "collectRepeatingConnectorGroups",
         "normalizeRepeatingConnectorGroup",
+        "slugifySheetName",
+        "computeProjectSheetSlugs",
+        "resolveSheetBySlug",
+        "syncSheetUrl",
     ):
         assert symbol in js
     assert "Save / Sign In" not in js
@@ -1004,6 +1008,14 @@ def test_public_project_sharing_and_embed_viewer(tmp_path):
     assert b'data-viewer-mode="view"' in r_view.data
     assert f'data-share-token="{token}"'.encode("utf-8") in r_view.data
 
+    # Shared viewer & embed deep-link to a specific sheet slug (including spaces)
+    r_view_sheet = anon.get(f"/view/{token}/system-overview")
+    assert r_view_sheet.status_code == 200
+    assert b'data-initial-sheet="system-overview"' in r_view_sheet.data
+    r_embed_sheet = anon.get(f"/embed/{token}/System%20Overview")
+    assert r_embed_sheet.status_code == 200
+    assert b'data-initial-sheet="System Overview"' in r_embed_sheet.data
+
     # Regenerating token invalidates old token and activates new token
     r_regen = owner.post(f"/api/projects/{proj_id}/share", json={"enabled": True, "regenerate": True})
     assert r_regen.status_code == 200
@@ -1089,6 +1101,38 @@ def test_performance_gzip_etag_caching_and_ssr_auth(tmp_path):
     assert r_proj_after.status_code == 200
     assert r_proj_after.get_json()["name"] == "Updated Fast Schematic"
     assert r_proj_after.headers.get("ETag") != etag
+
+
+def test_sheet_permalink_routes_and_probe_safety(tmp_path):
+    mod = _load_module("simple_wiring_app_sheet_urls", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
+    client = test_app.test_client()
+
+    # Single-segment sheet slugs (hyphenated, URL-encoded spaces, trailing slash) render editor HTML
+    for path, expected_attr in (
+        ("/full-harness", b'data-initial-sheet="full-harness"'),
+        ("/full-harness/", b'data-initial-sheet="full-harness"'),
+        ("/Full%20Harness", b'data-initial-sheet="Full Harness"'),
+    ):
+        resp = client.get(path)
+        assert resp.status_code == 200, f"Expected 200 for {path}"
+        assert expected_attr in resp.data
+        assert "no-store" in (resp.headers.get("Cache-Control") or "")
+
+    # Scanner probes, dotted files, reserved paths, and unknown nested routes must still 404
+    for bad_path in (
+        "/wp-login.php",
+        "/wp-admin",
+        "/wp-admin/",
+        "/.env",
+        "/.git",
+        "/phpmyadmin",
+        "/unknown.txt",
+        "/foo/bar",
+        "/api/nonexistent",
+    ):
+        assert client.get(bad_path).status_code == 404, f"Expected 404 for {bad_path}"
+
 
 
 

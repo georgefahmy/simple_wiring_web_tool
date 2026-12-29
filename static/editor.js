@@ -11,8 +11,117 @@
 
     const VIEWER_MODE = (document.body?.dataset?.viewerMode || "").trim();
     const SHARE_TOKEN = (document.body?.dataset?.shareToken || "").trim();
+    const INITIAL_SHEET_SLUG = (
+        document.body?.dataset?.initialSheet ||
+        new URLSearchParams(window.location.search).get("sheet") ||
+        ""
+    ).trim();
     const IS_READ_ONLY_VIEWER = Boolean((VIEWER_MODE === "embed" || VIEWER_MODE === "view") && SHARE_TOKEN);
     const IS_EMBED_MODE = VIEWER_MODE === "embed" && Boolean(SHARE_TOKEN);
+    const RESERVED_SHEET_SLUGS = new Set([
+        "api", "static", "guide", "terms", "privacy", "view", "embed",
+        "admin", "wp-admin", "wp-login", "wp-content", "wp-includes",
+        "phpmyadmin", "cgi-bin",
+    ]);
+
+    function slugifySheetName(name) {
+        const slug = String(name || "")
+            .normalize("NFKD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .replace(/&/g, " and ")
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-+|-+$/g, "");
+        return slug || "sheet";
+    }
+
+    function computeProjectSheetSlugs(project) {
+        const pages = project?.pages || [];
+        const byId = new Map();
+        const used = new Set();
+        for (const p of pages) {
+            let base = slugifySheetName(p?.name || p?.id || "sheet");
+            if (RESERVED_SHEET_SLUGS.has(base)) base = `sheet-${base}`;
+            let candidate = base;
+            let suffix = 2;
+            while (used.has(candidate)) {
+                candidate = `${base}-${suffix}`;
+                suffix += 1;
+            }
+            used.add(candidate);
+            byId.set(p.id, candidate);
+        }
+        return byId;
+    }
+
+    function resolveSheetBySlug(project, rawSlug) {
+        const pages = project?.pages || [];
+        if (!rawSlug || !pages.length) return null;
+        let decoded = String(rawSlug);
+        try {
+            decoded = decodeURIComponent(decoded);
+        } catch (_) {}
+        decoded = decoded.replace(/^\/+|\/+$/g, "").trim();
+        if (!decoded) return null;
+        const lowerRaw = decoded.toLowerCase();
+        const normSlug = slugifySheetName(decoded);
+        const slugMap = computeProjectSheetSlugs(project);
+
+        // 1. Exact match against deterministic project sheet slugs (handles duplicates & reserved prefixes)
+        for (const p of pages) {
+            const s = slugMap.get(p.id);
+            if (s === lowerRaw || s === normSlug) return p;
+        }
+        // 2. Exact case-insensitive match against raw sheet name (handles spaces directly)
+        for (const p of pages) {
+            if (String(p.name || "").trim().toLowerCase() === lowerRaw) return p;
+        }
+        // 3. Slugified match against individual sheet names or page IDs
+        for (const p of pages) {
+            if (slugifySheetName(p.name) === normSlug || p.id === decoded) return p;
+        }
+        return null;
+    }
+
+    function extractSheetSlugFromLocation() {
+        const path = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
+        if (IS_READ_ONLY_VIEWER) {
+            const prefix = `/${VIEWER_MODE}/${SHARE_TOKEN}`;
+            if (path.startsWith(prefix + "/")) {
+                return path.slice(prefix.length + 1);
+            }
+            return new URLSearchParams(window.location.search).get("sheet") || "";
+        }
+        if (path === "/") {
+            return new URLSearchParams(window.location.search).get("sheet") || "";
+        }
+        const seg = path.slice(1);
+        if (!seg || seg.includes("/")) return "";
+        return seg;
+    }
+
+    function syncSheetUrl(options = {}) {
+        const { replace = true } = options || {};
+        if (IS_EMBED_MODE || !state.project || !state.activePageId || !window.history?.replaceState) return;
+        const slugMap = computeProjectSheetSlugs(state.project);
+        const slug = slugMap.get(state.activePageId);
+        if (!slug) return;
+        const basePath = IS_READ_ONLY_VIEWER ? `/${VIEWER_MODE}/${encodeURIComponent(SHARE_TOKEN)}` : "";
+        const targetPath = `${basePath}/${slug}`;
+        const params = new URLSearchParams(window.location.search);
+        params.delete("sheet");
+        const qs = params.toString();
+        const targetUrl = `${targetPath}${qs ? `?${qs}` : ""}${window.location.hash || ""}`;
+        const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash || ""}`;
+        if (currentUrl === targetUrl) return;
+        try {
+            if (replace) {
+                window.history.replaceState({ pageId: state.activePageId, slug }, "", targetUrl);
+            } else {
+                window.history.pushState({ pageId: state.activePageId, slug }, "", targetUrl);
+            }
+        } catch (_) {}
+    }
 
     const state = {
         project: null,
@@ -25,6 +134,7 @@
         wireGroupModalState: null,
         shareModalProject: null,
         roLastSelectionKey: "",
+        pendingInitialSheetSlug: INITIAL_SHEET_SLUG,
         auth: { authRequired: true, authenticated: false, user: null },
         activeProjectId: null,
         projects: [],
@@ -5834,11 +5944,13 @@
         return reorderProjectPages(idx, idx + delta);
     }
 
-    function switchToSheet(pageId) {
+    function switchToSheet(pageId, options = {}) {
+        const { skipHistory = false, replaceUrl = false } = options || {};
         if (!pageId || !state.project) return;
         const page = (state.project.pages || []).find((p) => p.id === pageId);
         if (!page) return;
         state.activePageId = page.id;
+        state.pendingInitialSheetSlug = "";
         state.selection = null;
         state.selectedConnector = null;
         state.pendingAutoConnect = null;
@@ -5852,6 +5964,9 @@
         if (!state.componentsView.open) {
             recomputePagePinIndex(page);
             fitViewToContent();
+        }
+        if (!skipHistory) {
+            syncSheetUrl({ replace: Boolean(replaceUrl) });
         }
         renderAll();
         if (!state.componentsView.open) {
@@ -5971,6 +6086,9 @@
             } else if (tabRight > viewRight - 8) {
                 host.scrollTo({ left: tabRight - host.clientWidth + 12, behavior: "smooth" });
             }
+        }
+        if (!state.pendingInitialSheetSlug) {
+            syncSheetUrl({ replace: true });
         }
     }
 
@@ -11863,7 +11981,13 @@
         const proj = await resp.json();
         state.project = proj;
         state.activeProjectId = proj.projectId || null;
-        state.activePageId = proj.pages?.[0]?.id || null;
+        const matchedInitial = state.pendingInitialSheetSlug
+            ? resolveSheetBySlug(state.project, state.pendingInitialSheetSlug)
+            : null;
+        if (state.auth.authenticated || matchedInitial) {
+            state.pendingInitialSheetSlug = "";
+        }
+        state.activePageId = matchedInitial?.id || proj.pages?.[0]?.id || null;
         state.selection = null;
         state.selectedConnector = null;
         state.pendingAutoConnect = null;
@@ -12719,7 +12843,11 @@
                 projData.name = pubPayload.name || projData.name || "Wiring Schematic";
                 state.project = projData;
                 state.activeProjectId = null;
-                state.activePageId = state.project.pages?.[0]?.id || null;
+                const matchedPubSheet = state.pendingInitialSheetSlug
+                    ? resolveSheetBySlug(state.project, state.pendingInitialSheetSlug)
+                    : null;
+                state.pendingInitialSheetSlug = "";
+                state.activePageId = matchedPubSheet?.id || state.project.pages?.[0]?.id || null;
 
                 updateAuthUi();
                 setupCanvasInteractions();
@@ -12737,9 +12865,10 @@
                     updatedAt: pubPayload.updatedAt || state.project.updatedAt || "",
                 });
                 if (initialPage) {
+                    const initialIdx = Math.max(0, (state.project.pages || []).findIndex((p) => p.id === initialPage.id));
                     emitEmbedMessage({
                         type: "simple-wiring:sheet-change",
-                        sheetIndex: 0,
+                        sheetIndex: initialIdx,
                         sheetName: initialPage.name,
                     });
                 }
@@ -12787,7 +12916,13 @@
                 state.userConnectors = state.catalog.userConnectors || [];
                 state.project = projData;
                 state.activeProjectId = state.project.projectId || null;
-                state.activePageId = state.project.pages[0]?.id || null;
+                const matchedInitial = state.pendingInitialSheetSlug
+                    ? resolveSheetBySlug(state.project, state.pendingInitialSheetSlug)
+                    : null;
+                if (state.auth.authenticated || matchedInitial) {
+                    state.pendingInitialSheetSlug = "";
+                }
+                state.activePageId = matchedInitial?.id || state.project.pages[0]?.id || null;
 
                 renderCatalogPalette();
                 updateAuthUi();
@@ -12804,6 +12939,14 @@
         }
 
         setupExpandableStrips();
+        window.addEventListener("popstate", () => {
+            if (!state.project) return;
+            const slug = extractSheetSlugFromLocation();
+            const matched = slug ? resolveSheetBySlug(state.project, slug) : state.project.pages?.[0];
+            if (matched && matched.id !== state.activePageId) {
+                switchToSheet(matched.id, { skipHistory: true });
+            }
+        });
         document.querySelectorAll(".tool-btn").forEach((b) => {
             b.addEventListener("click", () => setTool(b.dataset.tool));
         });
