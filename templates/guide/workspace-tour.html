@@ -1,7 +1,7 @@
 <p>Simple Wiring uses a full-viewport <strong>3-pane CAD layout</strong> framed by a top toolbar and a bottom sheet bar:</p>
                     <ol>
-                        <li><strong>Top Toolbar:</strong> Project switcher, save status pill, Feedback &amp; Guide links, editor tools (<code>Select</code>, <code>Pan</code>, <code>Wire</code>, <code>Term</code>), workspace view switch (<code>Schematic</code> vs. <code>Components</code>), <code>View</code> menu, search box, Undo/Redo, Zoom/Fit, Auto-Save switch, Save button, Theme toggle, and Account menu.</li>
-                        <li><strong>Left Palette (<code>248px</code> wide; <code>210px</code> on narrow screens):</strong> Scrollable library with <strong>Components &amp; Boxes</strong>, <strong>My Connector Library</strong>, <strong>Unique Connectors</strong> (18 presets + custom 1–80 pins), <strong>Wire Terminations</strong> (5 types), and <strong>New Wire Style</strong>.</li>
+                        <li><strong>Top Toolbar:</strong> Project switcher, <strong>⚙️ Systems</strong> (Project Settings) button with active-system count badge, save status pill, Feedback &amp; Guide links, editor tools (<code>Select</code>, <code>Pan</code>, <code>Wire</code>, <code>Term</code>), workspace view switch (<code>Schematic</code> vs. <code>Components</code>), <code>👁 View</code> menu (including <code>🔒 Lock Positions</code>), search box, Undo/Redo, Zoom/Fit, Auto-Save switch, Save button, Theme toggle, and Account menu.</li>
+                        <li><strong>Left Palette (<code>248px</code> wide; <code>210px</code> on narrow screens):</strong> Scrollable library with <strong>✈️ Avionics Parts Library</strong> (active systems, Main/Secondary toggle, inline <em>Search all systems…</em>, <strong>⤢</strong> pop-out / <strong>Browse</strong> modal, <strong>⚙️ Systems</strong>, and <strong>⚡ Auto-Wire Sheet…</strong>), followed by <strong>Custom Components &amp; Boxes</strong>, <strong>My Connector Library</strong>, <strong>Generic Connectors</strong> (18 presets + custom 1–128 pins), <strong>Wire Terminations</strong> (5 types), and <strong>New Wire Style</strong>.</li>
                         <li><strong>Center SVG Canvas:</strong> Expansive <code>25,000 × 25,000</code> canvas with <code>20px</code> minor dot grid and <code>100px</code> major grid lines across eight ordered SVG layers (notes, boxes/connectors, wires, wire group shields, pins &amp; inline pin labels, terminations, wire labels, and live overlays). Also hosts the bottom-left <strong>Hover HUD</strong>, <strong>Context Menus</strong>, and the <strong>Components &amp; Pins</strong> overlay.</li>
                         <li><strong>Right Inspector (<code>292px</code> wide; <code>255px</code> on narrow screens):</strong> Context-sensitive property panel for the active sheet, box, connector/pins, single or multi-selected wires, wire group/cable, termination, or text note. Scroll position is preserved while editing the current selection.</li>
                         <li><strong>Bottom Sheet Bar &amp; Footer:</strong> Browse All Sheets (<strong>☰</strong>), New Sheet (<strong>+</strong>), Sheet Actions (<strong>⋯</strong>), scrollable sheet tabs, live active-sheet stats, and the <code>v{{ app_version }}</code> badge.</li>
@@ -13,6 +13,7 @@
                             <thead><tr><th>Group</th><th>Control</th><th>Shortcut</th><th>Purpose</th></tr></thead>
                             <tbody>
                                 <tr><td><strong>Project</strong></td><td><strong>📁 &lt;Project Name&gt; ▾</strong></td><td>—</td><td>Open <strong>My Wiring Projects</strong> modal</td></tr>
+                                <tr><td><strong>Project</strong></td><td><strong>⚙️ Systems</strong></td><td>—</td><td>Open <strong>Project Settings</strong> to select active avionics systems (badge shows active count)</td></tr>
                                 <tr><td><strong>Project</strong></td><td>Status Pill</td><td>—</td><td>Shows <code>Saved</code>, <code>Unsaved</code>, <code>Saving…</code>, or <code>Save err</code> (hover for details)</td></tr>
                                 <tr><td><strong>Project</strong></td><td><strong>💬 Feedback</strong></td><td>—</td><td>Jump straight to the Feedback submission tab</td></tr>
                                 <tr><td><strong>Project</strong></td><td><strong>📖 Guide</strong></td><td>—</td><td>Open this User Guide in an in-app popup modal</td></tr>
@@ -22,16 +23,21 @@
                                 <tr><td><strong>Tools</strong></td><td><strong>⏚ Term</strong></td><td><kbd>T</kbd></td><td>Click canvas to place the active termination type</td></tr>
                                 <tr><td><strong>Views</strong></td><td><strong>🗺 Schematic</strong></td><td><kbd>Esc</kbd></td><td>Interactive SVG schematic canvas (default)</td></tr>
                                 <tr><td><strong>Views</strong></td><td><strong>📋 Components</strong></td><td>Double-click box</td><td>Searchable, inline-editable Components &amp; Pins directory</td></tr>
-                                <tr><td><strong>Display</strong></td><td><strong>👁 View ▾</strong></td><td>—</td><td>Wire/pin labels, unpopulated pins, Focus Selected, grid snap, Auto-Deconflict</td></tr>
+                                <tr><td><strong>Display</strong></td><td><strong>👁 View ▾</strong></td><td>—</td><td>Wire/pin labels, Hide Unpopulated Pins, Focus Selected, <strong>🔒 Lock Positions (<kbd>L</kbd>)</strong>, Grid Snap, Auto-Deconflict</td></tr>
                                 <tr><td><strong>Search</strong></td><td>Search Box</td><td><kbd>Enter</kbd></td><td>Find and jump to boxes, connectors, and pins on the active sheet</td></tr>
                                 <tr><td><strong>History</strong></td><td><strong>↶</strong> / <strong>↷</strong></td><td><kbd>Cmd/Ctrl+Z</kbd> / <kbd>Shift+Z</kbd></td><td>Undo / Redo (up to 40 snapshots)</td></tr>
                                 <tr><td><strong>Zoom</strong></td><td><strong>−</strong> / <strong>100%</strong> / <strong>+</strong> / <strong>Fit</strong></td><td>Wheel / pinch</td><td>Zoom (<code>18%–350%</code>), reset <code>100%</code>, or fit diagram to screen</td></tr>
                                 <tr><td><strong>Save</strong></td><td><strong>Auto-Save</strong> switch</td><td>—</td><td>Automatically save edits to your account (OFF by default)</td></tr>
                                 <tr><td><strong>Save</strong></td><td><strong>💾 Save</strong></td><td><kbd>Cmd/Ctrl+S</kbd></td><td>Manually save the active project to the server</td></tr>
                                 <tr><td><strong>Theme</strong></td><td><strong>🌙</strong> / <strong>☀️</strong></td><td>—</td><td>Switch between Light Mode (default) and Dark Mode</td></tr>
-                                <tr><td><strong>Account</strong></td><td><strong>👤 &lt;Name&gt; ▾</strong></td><td>—</td><td>Profile, Projects, Share, Exports/Import, Guide, Feedback, Legal, Sign Out</td></tr>
+                                <tr><td><strong>Account</strong></td><td><strong>👤 &lt;Name&gt; ▾</strong></td><td>—</td><td>Profile, Projects, Project Settings, Share, Exports/Import, Guide, Feedback, Legal, Sign Out</td></tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div class="guide-callout note">
+                        <span class="guide-callout-title">Note — Where to Find Lock Positions &amp; Auto-Wire</span>
+                        <strong>🔒 Lock Positions</strong> lives inside the <strong>👁 View ▾</strong> menu (or toggle anytime with <kbd>L</kbd>), and <strong>⚡ Auto-Wire Sheet…</strong> lives inside the Left Palette directly beneath the <strong>✈️ Avionics Parts Library</strong> list—keeping the top toolbar clean and uncluttered.
                     </div>
 
                     <h3 id="light-dark-theme">Light &amp; Dark Theme</h3>

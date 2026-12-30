@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if active_page %}{{ active_page.num }}. {{ active_page.title }} — Simple Wiring User Guide{% else %}User Guide — Simple Wiring{% endif %}</title>
-    <meta name="description" content="{% if active_page %}{{ active_page.summary }}{% else %}Comprehensive user guide for Simple Wiring SVG Wiring Schematic Editor — projects, sheets, connectors, bulk CSV pin paste, cable shields, Components view, exports, sharing, and keyboard shortcuts.{% endif %}">
+    <meta name="description" content="{% if active_page %}{{ active_page.summary }}{% else %}Comprehensive user guide for Simple Wiring SVG Wiring Schematic Editor — 18-system Avionics Parts Library, Automatic Panel Wiring (Auto-Wire), Project Settings, multi-sheet schematics, connectors, bulk CSV pin paste, cable shields, Components view, exports, sharing, and keyboard shortcuts.{% endif %}">
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=58">
+    <link rel="stylesheet" href="/static/editor.css?v=72">
     <style>
         html, body {
             overflow: visible;
@@ -653,7 +653,7 @@
                 type="search"
                 id="guideSearchInput"
                 class="guide-search-input"
-                placeholder="Search all {{ guide_pages|length }} guide pages (e.g., Auto-Save, CSV, D-Sub)…"
+                placeholder="Search all {{ guide_pages|length }} guide pages (e.g., Auto-Wire, Garmin CAN, Project Settings, CSV)…"
                 aria-label="Search across all user guide pages"
                 autocomplete="off"
                 spellcheck="false"
@@ -725,9 +725,11 @@
                             <span class="cad-version-badge">v{{ app_version }}</span>
                             <span>{{ guide_pages|length }} Illustrated Sections · Searchable Across All Pages</span>
                         </div>
-                        <p>Simple Wiring is a browser-based SVG wiring schematic editor designed for creating clean, readable, multi-sheet electrical wiring harnesses, connector pinouts, and high-level system block diagrams. With a signed-in account, you can store up to <strong>50 multi-sheet projects</strong>, maintain a reusable library of up to <strong>100 custom connectors</strong>, toggle automatic cloud saving, export SVG, JSON, CSV, and printable pinout tables, and publish live read-only viewer or embeddable iframe links.</p>
+                        <p>Simple Wiring is a browser-based SVG wiring schematic editor designed for creating clean, readable, multi-sheet electrical wiring harnesses, connector pinouts, and high-level system block diagrams. Choose from <strong>18 built-in experimental avionics &amp; airframe systems</strong> (<strong>422 components</strong>, <strong>937 connectors</strong>, and <strong>12,029 pre-populated pins</strong>), connect complete panels automatically with <strong>Auto-Wire</strong>, store up to <strong>50 multi-sheet projects</strong> and <strong>100 custom connectors</strong>, toggle automatic cloud saving, export SVG, JSON, CSV, and printable pinout tables, and publish live read-only viewer or embeddable iframe links.</p>
                         <div class="guide-hero-actions">
                             <a href="/guide/{{ guide_pages[0].slug }}{{ guide_qs }}" class="cad-btn cad-btn-primary">Start Reading: 1. {{ guide_pages[0].short_title }} →</a>
+                            <a href="/guide/avionics-library{{ guide_qs }}" class="cad-btn">✈️ Avionics Parts Library</a>
+                            <a href="/guide/auto-wire{{ guide_qs }}" class="cad-btn">⚡ Auto-Wire Sheet</a>
                             <a href="/guide/shortcuts{{ guide_qs }}" class="cad-btn">⌨️ Keyboard &amp; Mouse Shortcuts</a>
                         </div>
                     </div>

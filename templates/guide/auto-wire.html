@@ -1,0 +1,61 @@
+<p><strong>Auto-Wire</strong> inspects the avionics boxes on your active sheet and builds a complete, previewable interconnect plan—wiring avionics data buses, serial/ARINC links, audio paths, engine sensor packs, power-distribution circuits, lighting sync, ignition feeds, and ELT interfaces in seconds while respecting real-world bus topologies and safety rules.</p>
+
+                    <h3 id="auto-wire-workflow">Step-by-Step Auto-Wire Workflow</h3>
+                    <ol>
+                        <li><strong>Place Your Panel Components:</strong> Add the boxes for your panel onto the active sheet from the <a href="/guide/avionics-library{{ guide_qs }}">Avionics Parts Library</a> (either individually or via batch placement in the <strong>⤢</strong> Library Browser). You need at least <strong>2 avionics boxes</strong> on the sheet.</li>
+                        <li><strong>Launch Auto-Wire:</strong> Click <strong>⚡ Auto-Wire Sheet…</strong> at the bottom of the <strong>✈️ Avionics Parts Library</strong> section in the Left Palette.</li>
+                        <li><strong>Review the Preview Modal:</strong> Simple Wiring analyzes all components and existing wires on the active sheet and opens the <strong>⚡ Auto-Wire Avionics Sheet</strong> modal—nothing is modified on your canvas until you confirm.</li>
+                        <li><strong>Select Groups &amp; Options:</strong> Inspect Bus Topology Banners, read any Safety Advisories, expand connection groups to verify individual pin-to-pin wires, and check or uncheck any group you want to include or skip.</li>
+                        <li><strong>Apply (or Undo in 1 Step):</strong> Click <strong>⚡ Apply Auto-Wire (N wires)</strong>. All selected wires, shielded/twisted multi-conductor cable groups, and deconflicted routing corridors are created in a single undoable transaction—press <kbd>Cmd/Ctrl+Z</kbd> to revert the entire Auto-Wire batch immediately.</li>
+                    </ol>
+
+                    <h3 id="auto-wire-preview-modal">Inside the Auto-Wire Preview Modal</h3>
+                    <ul>
+                        <li><strong>Bus Topology Banners:</strong> High-level architecture cards at the top of the modal confirm how detected networks will be wired—such as linear Garmin CAN bus daisy-chain order and physical termination endpoints, Dynon <code>SV-NET</code> hub vs. daisy-chain routing, Advanced Flight Systems <code>ACM</code> central-hub mode, or Vertical Power <code>VP-X</code>/<code>PPS</code> distribution.</li>
+                        <li><strong>Selectable Connection Groups by Category:</strong> Proposed wires are grouped logically and tagged by signal category so you can selectively apply only the subsystems you want (with <strong>Select All</strong> and <strong>Select None</strong> buttons):
+                            <div class="guide-table-wrap">
+                                <table class="guide-table">
+                                    <thead><tr><th>Category</th><th>Typical Interconnects</th></tr></thead>
+                                    <tbody>
+                                        <tr><td><strong>CAN Bus</strong></td><td>Garmin G3X / AXIS / G5 linear CAN daisy-chains, MGL 3-bus CAN networks, Kanardia CANaerospace buses</td></tr>
+                                        <tr><td><strong>SV-NET</strong></td><td>Dynon SkyView Network hub &amp; chain connections (data pairs + power where permitted)</td></tr>
+                                        <tr><td><strong>Power</strong></td><td>VP-X / PPS power &amp; shunt feeds, ACM power feeds, alternator/regulator/battery BMS circuits</td></tr>
+                                        <tr><td><strong>Engine Sensors</strong></td><td>Full multi-cylinder EGT/CHT, oil/fuel pressure &amp; temp, MAP, RPM, shunt &amp; Rotax FADEC sensor packs</td></tr>
+                                        <tr><td><strong>Dedicated</strong></td><td>System-specific discrete links (autopilot disconnect, trim, strobe sync, ELT remote switch, ignition tach/P-lead)</td></tr>
+                                        <tr><td><strong>RS-232</strong></td><td>Serial GPS/NMEA, transponder, COM tuning, ADS-B, VP-X status, and cross-brand EFIS serial links</td></tr>
+                                        <tr><td><strong>ARINC 429</strong></td><td>IFR navigator (GTN / GNS / IFD / SL30 / GPS 175) high/low-speed ARINC 429 Tx/Rx channels</td></tr>
+                                        <tr><td><strong>Audio</strong></td><td>EFIS alerts, COM/NAV audio, intercom/audio panel inputs &amp; shielded audio pairs</td></tr>
+                                        <tr><td><strong>Ethernet</strong></td><td>HSDB / Ethernet display-to-display and navigator-to-EFIS high-speed data links</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </li>
+                        <li><strong>Safety Advisories:</strong> Highlighted callouts surface installation-critical notes (for example, external 120&Omega; resistor reminders, items intentionally left for manual breaker sizing, starter-switch interlocks, or single-point shield grounding rules).</li>
+                        <li><strong>Idempotent Re-Runs (<code>Skip pins that already have wires</code>):</strong> Checked by default. If you wire part of a panel, tweak routes manually, and later add a new radio, ELT, or sensor pack, running Auto-Wire again automatically skips already-wired pins so existing work is preserved without duplicate wires.</li>
+                        <li><strong>Auto-Deconfliction &amp; Shielded Cable Grouping:</strong> With <strong>Auto-deconflict wires after wiring</strong> checked (default), Simple Wiring routes newly created wires into clean non-overlapping corridors and automatically bundles differential data buses, RS-232, ARINC 429, audio, and Ethernet pairs into properly tagged shielded and/or twisted multi-conductor wire groups.</li>
+                    </ul>
+
+                    <h3 id="built-in-bus-topologies-safety-rules">Built-In Bus Topologies &amp; Real-World Safety Rules</h3>
+                    <p>Auto-Wire incorporates manufacturer-specific bus topologies and experimental-aircraft wiring practices across all 18 systems:</p>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>System / Domain</th><th>Auto-Wire Architecture &amp; Safety Behavior</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>Garmin CAN Bus (G3X / AXIS / G5)</strong></td><td>Wires all CAN-capable LRUs in a proper <strong>linear daisy-chain</strong> (never a star) and enables <strong>120&Omega; CAN termination only at the two physical ends</strong> of the chain—never at middle nodes.</td></tr>
+                                <tr><td><strong>Dynon <code>SV-NET</code> &amp; Servos</strong></td><td>Detects <code>SV-NET-HUB</code> units for clean star/chain network wiring and enforces the <strong>4-pin data-only autopilot servo rule</strong> (servos receive SV-NET data pairs only; servo power is kept off SV-NET and wired via dedicated breaker/VP-X power).</td></tr>
+                                <tr><td><strong>Advanced Flight Systems ACM</strong></td><td>Automatically activates <strong>central-hub mode</strong> when an <code>ACM</code> is present on the sheet, routing EFIS displays, ADAHRS, radios, transponders, and accessories through the ACM's dedicated plug-and-play hub ports.</td></tr>
+                                <tr><td><strong>Vertical Power VP-X &amp; PPS</strong></td><td>Applies <strong>starter-switch safety wiring</strong> between the Primary Power System (<code>PPS</code>) and starter controls, plus EFIS serial status links and alternator/battery current-shunt sensing leads.</td></tr>
+                                <tr><td><strong>MGL iEFIS (3-Bus CAN)</strong></td><td>Respects MGL's <strong>3-bus separated CAN architecture</strong> so primary flight, RDAC engine monitoring, and autopilot/accessory CAN buses stay cleanly isolated on their designated ports.</td></tr>
+                                <tr><td><strong>Kanardia CANaerospace</strong></td><td>Builds CANaerospace network links across Nesis, Horis, EMSIS, Daqu, sensors, and autopilot servos with proper bus termination guidance.</td></tr>
+                                <tr><td><strong>Engine Sensor Packs</strong></td><td>Automatically wires matching probes in <code>EMSKIT-*</code>, Garmin EIS, GRT EIS, AFS, MGL RDAC, and Kanardia Daqu packs to their designated EMS/EIS channels with factory wire colors and twisted thermocouple/sensor groupings.</td></tr>
+                                <tr><td><strong>Lighting (Aveo ZipTips &amp; AeroLEDs)</strong></td><td>Wires wingtip-to-wingtip <strong>strobe synchronization</strong> leads and position/landing/wig-wag control signals for Aveo ZipTips (Premiere, ZipTips III, Vegas) and AeroLEDs Pulsar/SunSpot fixtures.</td></tr>
+                                <tr><td><strong>Ignition, Power &amp; Trim</strong></td><td>Connects Electronic Ignition &amp; EFI modules (P-Mag, SDS, SureFly, Plasma, Electroair) to EFIS RPM/tach &amp; monitoring inputs, wires EarthX lithium battery <strong>BMS fault annunciation</strong>, and wires Ray Allen trim servos, relay decks, indicators, and stick grips.</td></tr>
+                                <tr><td><strong>406 MHz ELTs</strong></td><td>Connects remote panel switches, audio alert buzzers, and <strong>GPS NMEA position feeds</strong> from your EFIS or IFR navigator to ACK, Artex, and Kannad 406 MHz ELTs.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="guide-callout warning">
+                        <span class="guide-callout-title">Mandatory Verification — Check Official Installation Manuals</span>
+                        Auto-Wire is an independent schematic planning aid and is <strong>not associated with or endorsed by any listed avionics manufacturer</strong>. Aircraft configurations, software versions, optional jumpers, circuit breaker ratings, wire gauges, and termination requirements vary by airframe and revision. <strong>Always verify every generated wire, pin number, gauge, breaker, and termination against the official manufacturer installation manuals</strong> before fabricating or energizing any harness. See our <a href="/terms#third-party-disclaimer" target="_blank" rel="noopener">Third-Party Disclaimer</a>.
+                    </div>

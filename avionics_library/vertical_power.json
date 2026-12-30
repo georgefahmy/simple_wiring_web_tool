@@ -1,0 +1,2790 @@
+{
+  "system": {
+    "id": "vertical-power",
+    "name": "Vertical Power (VP-X / PPS)",
+    "shortName": "Vertical Power",
+    "manufacturer": "Vertical Power (Astronics)",
+    "description": "VP-X Sport & Pro Electronic Circuit Breaker systems and Primary Power System (PPS) solid-state power distribution.",
+    "color": "#0f766e",
+    "category": "supplemental",
+    "manualTitle": "VP-X Pro / VP-X Sport Installation and Operating Manual; Primary Power System (PPS) Installation and Operating Manual",
+    "manualRevision": "VP-X Rev. G3 (December 7, 2022, SW v1.6) / PPS Rev. D1 (October 29, 2020)"
+  },
+  "components": [
+    {
+      "id": "vp-x-pro",
+      "systemId": "vertical-power",
+      "name": "Vertical Power VP-X Pro",
+      "shortName": "VP-X Pro",
+      "subtitle": "Dual-Bank Electronic Circuit Breaker System (14/28V)",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#0f766e",
+      "description": "Flagship Dual-Bank Electronic Circuit Breaker (ECB) power distribution unit (2.1 lb / 1.0 kg, 7.375 x 7.900 x 1.705 in) for 14V or 28V experimental aircraft. Features two independent internal power supplies and microprocessors (Bank A & Bank B), 30+ configurable ECB power outputs (J8, J10, J12, J1), integrated reversing flap & dual-axis pitch/roll trim controllers with 14V regulated trim output, automatic landing-light wig-wag, over-voltage protection, starter lockout above 600 RPM, aux battery voltage sensing (J2-12), and 57600 bps RS-232 EFIS telemetry.",
+      "manualRef": "VP-X Manual Rev. G3 Sec 4.4-4.6 (pp.15-18), Sec 5.5-5.27 (pp.27-52), App A-D (pp.72-78)",
+      "connectors": [
+        {
+          "id": "pwr-lug",
+          "label": "Main Power Lug (1/4\"-20)",
+          "shortName": "Power Lug",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "1/4\"-20 Copper Alloy Power Stud (Mates w/ 1/4\" / 0.250\" Ring Terminal + Molded Plastic Cover)",
+          "notes": "Primary aircraft bus power input. Feeds both Bank A and Bank B internal power busses on VP-X Pro. Connect from PPS MAIN BUS OUT stud (or switched side of conventional battery contactor / starter contactor). Use 6 AWG if run > 4 ft or planned load > 45A; 8 AWG otherwise. Torque nyloc nut to 36 in-lb (3 ft-lb) max accounting for drag torque \u2014 soft copper alloy lug will break if over-torqued. VP-X has NO reverse polarity protection. Max total continuous actual load: 60A.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Main Bus In",
+              "awg": "6/8",
+              "breaker": "60A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Main Power Bus Input (1/4\"-20 stud, 60A max total actual continuous load across VP-X). Connect to PPS MAIN BUS OUT stud (preferred) or switched side of conventional battery contactor. Use 6 AWG if run > 4 ft or planned load > 45A; 8 AWG otherwise. Torque to 36 in-lb max. No reverse polarity protection."
+            }
+          ]
+        },
+        {
+          "id": "j10",
+          "label": "J10 Power (10-Pin)",
+          "shortName": "J10",
+          "presetId": "vpx-j10",
+          "layout": "dual-grid",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "10-Pin Molex High-Current Power Header (Mates w/ 10-Pin Female Power Connector)",
+          "notes": "2x5 dual-row high-current Molex power connector (pins 1-5 top row, 6-10 bottom row). On VP-X Pro, J10 power circuits are on Bank B except Starter (J10-1) which can be powered by either Bank A or Bank B. Pin 9 (GND) is one of two mandatory redundant 18 AWG Black ground leads (with J12-4) \u2014 run each separately to the firewall/main ground block.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Starter Pwr Out",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Starter | Bank A or B (redundant \u2014 either bank can power starter) | Configurable 1-10A ECB output (set to 1A when using Vertical Power PPS; 10A max for conventional starter contactor). ALWAYS ON whenever engine RPM < 600 (automatically disabled above 600 RPM). MUST wire through a momentary Starter Switch OFF-(ON) in series to PPS J1-3 (MAIN BATT START EN) or conventional starter contactor 'S' terminal. 18 AWG White lead."
+            },
+            {
+              "number": "2",
+              "label": "5A-8 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-8 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "3",
+              "label": "10A-2 (Bank B)",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-2 | Bank B | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "4",
+              "label": "5A-9 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-9 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "5",
+              "label": "10A-3 (Bank B)",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-3 | Bank B | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "6",
+              "label": "15A-1 (Bank B)",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 15A-1 | Bank B | Configurable 1-15A ECB output (15A CB max). 14 AWG White harness lead."
+            },
+            {
+              "number": "7",
+              "label": "5A-10 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-10 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "8",
+              "label": "5A-11 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-11 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "9",
+              "label": "Power GND 1",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "VP-X Ground 1 (redundant with J12-4). Supplies ground for internal VP-X electronics, trim motors, and flap motor. Connect directly to firewall/main ground block using 18 AWG Black wire with its own terminal \u2014 do NOT splice together with J12-4 into a single wire."
+            },
+            {
+              "number": "10",
+              "label": "5A-12 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-12 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            }
+          ]
+        },
+        {
+          "id": "j12",
+          "label": "J12 Power (12-Pin)",
+          "shortName": "J12",
+          "presetId": "vpx-j12",
+          "layout": "dual-grid",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "12-Pin Molex High-Current Power Header (Mates w/ 12-Pin Female Power Connector)",
+          "notes": "2x6 dual-row high-current Molex power connector (pins 1-6 top row, 7-12 bottom row). On VP-X Pro, J12 power circuits are on Bank A except Flap motor (J12-5 & J12-6) which is on Bank B. Pin 4 (GND) is redundant with J10-9 \u2014 run separate 18 AWG Black wires to the firewall/main ground block. Pin 9 (EFIS) is factory ALWAYS ON and must power the same primary EFIS connected to J1-20/21/22. Pin 11 (Alternator Field) provides built-in over-voltage shutoff and dual-alternator lockout.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "10A-4 (Bank A)",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-4 | Bank A | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "2",
+              "label": "15A-2 (Bank A)",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 15A-2 | Bank A | Configurable 1-15A ECB output (15A CB max). 14 AWG White harness lead."
+            },
+            {
+              "number": "3",
+              "label": "10A-5 (Bank A)",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-5 | Bank A | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "4",
+              "label": "Power GND 2",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "VP-X Ground 2 (redundant with J10-9). Supplies ground for internal VP-X electronics, trim motors, and flap motor. Connect directly to firewall/main ground block using 18 AWG Black wire with its own terminal \u2014 do NOT splice together with J10-9 into a single wire."
+            },
+            {
+              "number": "5",
+              "label": "Flap Motor A",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Flap | Bank B | Reversing solid-state flap motor drive output A (paired with J12-6; polarity reversible in VP-X Configurator). Configurable 1-10A ECB (setting > 5A requires VP-X S/N 1350 or higher). Max 45s run time protection. 18 AWG White lead."
+            },
+            {
+              "number": "6",
+              "label": "Flap Motor B",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Flap | Bank B | Reversing solid-state flap motor drive output B (paired with J12-5; polarity reversible in VP-X Configurator). Configurable 1-10A ECB (setting > 5A requires VP-X S/N 1350 or higher). Do NOT install external flap controller/FPS. 18 AWG White lead."
+            },
+            {
+              "number": "7",
+              "label": "10A-6 (Bank A)",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-6 | Bank A | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "8",
+              "label": "5A-13 (Bank A)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-13 | Bank A | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "9",
+              "label": "Primary EFIS Pwr",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: EFIS | Bank A | Dedicated Primary EFIS power output (1-5A ECB, factory ALWAYS ON; cannot be assigned to a switch in operation). MUST power the exact same primary EFIS connected to VP-X serial data pins J1-20/21/22. For Dynon SkyView D37, solder Pins 1 & 20 together to this single 20 AWG wire (do NOT feed D37 pins 1 & 20 from separate VP-X pins)."
+            },
+            {
+              "number": "10",
+              "label": "3A-1 (Bank A)",
+              "awg": "20",
+              "breaker": "3A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 3A-1 | Bank A | Configurable 1-3A ECB output (3A CB max). Cannot be assigned as secondary alternator (Sec 6.10). 20 AWG White lead."
+            },
+            {
+              "number": "11",
+              "label": "Pri Alt Field",
+              "awg": "18",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Field_Pri | Bank A | Dedicated Primary Alternator Field / External Voltage Regulator Bus power output (1-5A ECB; typically set to 5A). Controlled via assigned VP-X switch input (do NOT place switch in series on J12-11). Includes automatic over-voltage shutoff (16V/32V) and dual-alternator lockout. CRITICAL PPS WARNING: With B&C LR3C/LR3D regulator + PPS, J12-11 feeds LR3C/LR3D Pin 6 (Bus), while Pin 3 (V Sense) MUST connect via 1A fuse directly to PPS B-Lead post (not a VP-X pin) or PPS will be damaged. 18 AWG White harness lead (20 AWG min)."
+            },
+            {
+              "number": "12",
+              "label": "15A-3 (Bank A)",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 15A-3 | Bank A | Configurable 1-15A ECB output (15A CB max). 14 AWG White harness lead."
+            }
+          ]
+        },
+        {
+          "id": "j8",
+          "label": "J8 Power (8-Pin)",
+          "shortName": "J8",
+          "presetId": "vpx-j8",
+          "layout": "dual-grid",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "8-Pin Molex High-Current Power Header (Mates w/ 8-Pin Female Power Connector)",
+          "notes": "VP-X Pro ONLY (not installed on VP-X Sport). 2x4 dual-row high-current Molex power connector (pins 1-4 top row, 5-8 bottom row). Pins 1-5 are on Bank A; pins 6-8 are on Bank B. Harness kit supplies pre-crimped White Tefzel power leads (20 AWG for 5A, 18 AWG for 10A). Use 14-22 AWG wire. Never fully remove white secondary-lock insert when inserting/removing pins.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "5A-1 (Bank A)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-1 | Bank A | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "2",
+              "label": "10A-1 (Bank A)",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-1 | Bank A | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead. Suitable for HID lights (10A CB required) or higher-current loads."
+            },
+            {
+              "number": "3",
+              "label": "5A-2 (Bank A)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-2 | Bank A | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "4",
+              "label": "5A-3 (Bank A)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-3 | Bank A | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "5",
+              "label": "5A-4 (Bank A)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-4 | Bank A | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "6",
+              "label": "5A-5 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-5 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "7",
+              "label": "5A-6 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-6 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "8",
+              "label": "5A-7 (Bank B)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-7 | Bank B | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            }
+          ]
+        },
+        {
+          "id": "j1",
+          "label": "J1 Trim / Data (D25)",
+          "shortName": "J1",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male Machined-Barrel Gold-Plated (Top D-Sub; Mates w/ Female DB-25 Harness Connector)",
+          "notes": "Top 25-pin D-sub connector on VP-X (Male on unit, Female on wiring harness). Carries two 2A ECB power outputs (pins 1-2), Roll Trim motor & position sensor (pins 3-7, 24 AWG 5C unshielded), Pitch Trim motor & position sensor (pins 8-12, 24 AWG 5C unshielded), Flap position sensor (pins 17-19, 24 AWG 3C), and EFIS RS-232 serial data at 57600 bps (pins 20-22, M27500-24TG3T14 24 AWG 3C shielded). On VP-X Pro, serial/Ethernet and trim/flap +2.5V reference are served by Bank A.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "2A-1 Power Out",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 2A-1 | Bank A | Configurable 1-2A ECB low-current power output (2A CB max). M22759/16-22 (22 AWG Tefzel White)."
+            },
+            {
+              "number": "2",
+              "label": "2A-2 Power Out",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 2A-2 | Bank A | Configurable 1-2A ECB low-current power output (2A CB max). M22759/16-22 (22 AWG Tefzel White)."
+            },
+            {
+              "number": "3",
+              "label": "Roll Trim +2.5V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Roll Trim Position Sensor +2.5V Reference Voltage Output. Bank A | 24 AWG 5-conductor unshielded trim cable: Blue (formerly White/Blue) to Ray Allen roll trim servo Blue lead."
+            },
+            {
+              "number": "4",
+              "label": "Roll Trim GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Roll Trim Position Sensor Ground. 24 AWG 5-conductor unshielded trim cable: Orange (formerly White/Orange) to Ray Allen roll trim servo Orange lead."
+            },
+            {
+              "number": "5",
+              "label": "Roll Trim Pos",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Roll Trim Position Feedback Input (0-255 range reported to EFIS over serial). 24 AWG 5-conductor unshielded trim cable: Green (formerly White/Green) to Ray Allen roll trim servo Green lead."
+            },
+            {
+              "number": "6",
+              "label": "Roll Trim Mtr A",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Trim Roll | Bank A (14V regulated for 14V/28V systems on Pro) | Fixed 1A ECB (non-configurable) reversing trim motor drive A (paired with J1-7; connect either way, polarity reversible in Configurator). 24 AWG White to Ray Allen roll trim servo White lead (or Garmin GSA 28 Pin 11 for auto-trim)."
+            },
+            {
+              "number": "7",
+              "label": "Roll Trim Mtr B",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "System Name: Trim Roll | Bank A (14V regulated for 14V/28V systems on Pro) | Fixed 1A ECB (non-configurable) reversing trim motor drive B (paired with J1-6; connect either way). 24 AWG Gray (formerly White) to Ray Allen roll trim servo Gray lead (or Garmin GSA 28 Pin 12 for auto-trim)."
+            },
+            {
+              "number": "8",
+              "label": "Pitch Trim +2.5V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pitch Trim Position Sensor +2.5V Reference Voltage Output. Bank A | 24 AWG 5-conductor unshielded trim cable: Blue (formerly White/Blue) to Ray Allen pitch trim servo Blue lead."
+            },
+            {
+              "number": "9",
+              "label": "Pitch Trim GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pitch Trim Position Sensor Ground. 24 AWG 5-conductor unshielded trim cable: Orange (formerly White/Orange) to Ray Allen pitch trim servo Orange lead."
+            },
+            {
+              "number": "10",
+              "label": "Pitch Trim Pos",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pitch Trim Position Feedback Input (0-255 range reported to EFIS over serial). 24 AWG 5-conductor unshielded trim cable: Green (formerly White/Green) to Ray Allen pitch trim servo Green lead."
+            },
+            {
+              "number": "11",
+              "label": "Pitch Trim Mtr A",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Trim Pitch | Bank A and B (both processors must agree to run pitch trim; 14V regulated for 14V/28V systems on Pro) | Fixed 1A ECB (non-configurable) reversing trim motor drive A (paired with J1-12; connect either way, supports airspeed-based variable trim speed). 24 AWG White to Ray Allen pitch trim servo White lead (or Garmin GSA 28 Pin 11 / TruTrak Pin 8 / Trio A)."
+            },
+            {
+              "number": "12",
+              "label": "Pitch Trim Mtr B",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "System Name: Trim Pitch | Bank A and B (both processors must agree to run pitch trim; 14V regulated for 14V/28V systems on Pro) | Fixed 1A ECB (non-configurable) reversing trim motor drive B (paired with J1-11; connect either way). 24 AWG Gray (formerly White) to Ray Allen pitch trim servo Gray lead (or Garmin GSA 28 Pin 12 / TruTrak Pin 11 / Trio B)."
+            },
+            {
+              "number": "13",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "14",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "15",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "17",
+              "label": "Flap Pos Sig",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Flap Position Sensor Feedback Input (0-255 range; required for Position mode / intermediate stops / RV-10 reflex). 24 AWG 3-conductor cable: Green (formerly White/Green) to Ray Allen POS-12 Green lead."
+            },
+            {
+              "number": "18",
+              "label": "Flap Pos GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Flap Position Sensor Ground. 24 AWG 3-conductor cable: Orange (formerly White/Orange) to Ray Allen POS-12 Orange lead."
+            },
+            {
+              "number": "19",
+              "label": "Flap Pos +2.5V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Flap Position Sensor +2.5V Reference Voltage Output. Bank A | 24 AWG 3-conductor cable: Blue (formerly White/Blue) to Ray Allen POS-12 Blue lead."
+            },
+            {
+              "number": "20",
+              "label": "EFIS RS232 TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#16a34a",
+              "colorName": "White / Green",
+              "notes": "EFIS Serial RS-232 Transmit Output (57600 bps). Bank A | Wire to EFIS Serial RX (must be same EFIS powered by J12-9). Use M27500-24TG3T14 (3-conductor 24 AWG shielded): White or White/Green. Dynon SkyView: split TX/RX in parallel to BOTH PFD & MFD open serial port (e.g. D37 Port 2 RX Pin 5). Garmin G3X Touch: connect to PFD or MFD open RS-232 RX (non-Touch G3X: MFD)."
+            },
+            {
+              "number": "21",
+              "label": "EFIS Serial GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White / Orange",
+              "notes": "EFIS Serial RS-232 Signal Ground. Use M27500-24TG3T14 (3-conductor 24 AWG shielded): White/Orange; tie cable shield drain (<= 1.5 in unshielded) to Serial GND at VP-X end (leave shield floating at EFIS end for Dynon SkyView). Connect to EFIS serial GND (Dynon SkyView D37 GND pins 21-24; Garmin G3X associated RS-232 Signal GND). Note: Per Sec 5.11-5.12, AFS and GRT EFISs should share airframe ground and NOT connect VP-X J1-21."
+            },
+            {
+              "number": "22",
+              "label": "EFIS RS232 RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White / Blue",
+              "notes": "EFIS Serial RS-232 Receive Input (57600 bps). Bank A | Wire to EFIS Serial TX (must be same EFIS powered by J12-9). Use M27500-24TG3T14 (3-conductor 24 AWG shielded): White/Blue. Dynon SkyView: split RX/TX in parallel to BOTH PFD & MFD open serial port (e.g. D37 Port 2 TX Pin 6 \u2014 Dynon arbitrates TX between displays). Garmin G3X Touch: connect to PFD or MFD open RS-232 TX (non-Touch G3X: MFD)."
+            },
+            {
+              "number": "23",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "24",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Switches / In (D25)",
+          "shortName": "J2",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DB-25 Female Machined-Barrel Gold-Plated (Bottom D-Sub; Mates w/ Male DB-25 Harness Connector)",
+          "notes": "Bottom 25-pin D-sub connector on VP-X (Female on unit, Male on wiring harness). All switch inputs (pins 1-10, 14-19) are active-low discrete inputs grounded by panel or stick switches (use M22759/16-22, 22 AWG Tefzel; switches carry negligible current and must return to the same ground block as VP-X). Lighted switches require isolated lamp circuit + 1N4005 blocking diode per Sec 5.21b. Pin 11 is Starter Annunciator input; Pin 12 is Aux Battery Voltage sense (Pro only).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Switch Input 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S1 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "2",
+              "label": "Switch Input 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S2 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "3",
+              "label": "Switch Input 3",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S3 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "4",
+              "label": "Switch Input 4",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S4 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "5",
+              "label": "Switch Input 5",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S5 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "6",
+              "label": "Switch Input 6",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S6 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "7",
+              "label": "Switch Input 7",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S7 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "8",
+              "label": "Switch Input 8",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S8 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "9",
+              "label": "Switch Input 9",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S9 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "10",
+              "label": "Switch Input 10",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S10 | Bank A or B (readable by both processors; single switch can control loads on both banks) | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "11",
+              "label": "Starter Annun In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Starter Annunciator Input (reports STARTER engaged annunciator to EFIS). With Vertical Power PPS: connect directly to PPS J1-10 (STARTER ACTIVE) \u2014 no resistor required (22 AWG). With conventional starter contactor: connect via 1k Ohm, 1W in-line resistor near contactor to switched output stud or 'I' terminal (20-22 AWG)."
+            },
+            {
+              "number": "12",
+              "label": "Aux Batt Volts",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "VP-X Pro ONLY (Sec 5.27): Auxiliary Battery Voltage Measurement Input (reported to EFIS). Connect to Aux Battery (+) terminal using 20 or 22 AWG wire with a 1k Ohm, 1W resistor soldered in-line near the aux battery positive terminal for wire fault protection."
+            },
+            {
+              "number": "13",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "14",
+              "label": "Flap Up Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Flap Up Switch Input (active-low to GND). MUST use momentary (ON)-OFF-(ON) SPDT/DPDT switch \u2014 do NOT use latching ON-OFF-(ON) switch. Triggers FLAP RUNAWAY fault if both Up & Dn active >= 3s. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "15",
+              "label": "Flap Dn Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Flap Down Switch Input (active-low to GND). MUST use momentary (ON)-OFF-(ON) SPDT/DPDT switch. Disabled above configured Max Flap Speed. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "16",
+              "label": "Roll Trim L Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Roll Trim Left Switch Input (active-low to GND). Momentary SPST OFF-(ON) or SPDT (ON)-OFF-(ON) pilot/co-pilot stick switch. Holding opposite trim >= 3s faults runaway trim. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "17",
+              "label": "Roll Trim R Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Roll Trim Right Switch Input (active-low to GND). Momentary SPST OFF-(ON) or SPDT (ON)-OFF-(ON) pilot/co-pilot stick switch. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "18",
+              "label": "Pitch Trim Up Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pitch Trim Up Switch Input (active-low to GND). Momentary pilot/co-pilot stick switch (normally aft switch). Active at power-on triggers TRIM DISABLE fault. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "19",
+              "label": "Pitch Trim Dn Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pitch Trim Down Switch Input (active-low to GND). Momentary pilot/co-pilot stick switch (normally forward switch). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "20",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "21",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "22",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "23",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "24",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            }
+          ]
+        },
+        {
+          "id": "eth",
+          "label": "Ethernet Config (RJ45)",
+          "shortName": "Ethernet",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "RJ-45 Dual Stacked Jack (Top Port Active; Bottom Port Unused; Crossover Cable Included)",
+          "notes": "Top RJ-45 Ethernet port used to connect a Windows PC running the VP-X Configurator application (device setup, switch verification, trim/flap calibration, fault diagnostics, and firmware updates). Bottom Ethernet jack is not used. Blinking orange LEDs indicate VP-X is powered on. Connected to Bank A microprocessor on VP-X Pro.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "PC Config Port",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Top RJ-45 Ethernet jack for Windows PC VP-X Configurator & firmware updates (crossover Ethernet cable included with VP-X). Bottom RJ-45 jack is unused."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-x-sport",
+      "systemId": "vertical-power",
+      "name": "Vertical Power VP-X Sport",
+      "shortName": "VP-X Sport",
+      "subtitle": "Single-Bank Electronic Circuit Breaker System (14V)",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#0f766e",
+      "description": "Single-bank Electronic Circuit Breaker (ECB) power distribution unit (1.8 lb / 0.8 kg, 7.375 x 7.900 x 1.705 in) for 14V experimental and LSA aircraft. Shares the identical physical footprint and J10/J12/J1/J2/Ethernet pinout as the VP-X Pro, with J8 omitted (8 fewer power circuits) and without Dual Bank redundancy or J2-12 aux battery voltage sense. Integrates ECB switching, flap & pitch/roll trim control, wig-wag, over-voltage protection, and 57600 bps RS-232 EFIS telemetry.",
+      "manualRef": "VP-X Manual Rev. G3 Sec 1.1, 4.6 (pp.7, 17-18), Sec 5.5-5.21 (pp.27-45), App A-D (pp.72-78)",
+      "connectors": [
+        {
+          "id": "pwr-lug",
+          "label": "Main Power Lug (1/4\"-20)",
+          "shortName": "Power Lug",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "1/4\"-20 Copper Alloy Power Stud (Mates w/ 1/4\" / 0.250\" Ring Terminal + Molded Plastic Cover)",
+          "notes": "Primary aircraft bus power input. Feeds the single internal power bus on VP-X Sport. Connect from PPS MAIN BUS OUT stud (or switched side of conventional battery contactor / starter contactor). Use 6 AWG if run > 4 ft or planned load > 45A; 8 AWG otherwise. Torque nyloc nut to 36 in-lb (3 ft-lb) max accounting for drag torque \u2014 soft copper alloy lug will break if over-torqued. VP-X has NO reverse polarity protection. Max total continuous actual load: 60A.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Main Bus In",
+              "awg": "6/8",
+              "breaker": "60A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Main Power Bus Input (1/4\"-20 stud, 60A max total actual continuous load across VP-X). Connect to PPS MAIN BUS OUT stud (preferred) or switched side of conventional battery contactor. Use 6 AWG if run > 4 ft or planned load > 45A; 8 AWG otherwise. Torque to 36 in-lb max. No reverse polarity protection."
+            }
+          ]
+        },
+        {
+          "id": "j10",
+          "label": "J10 Power (10-Pin)",
+          "shortName": "J10",
+          "presetId": "vpx-j10",
+          "layout": "dual-grid",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "10-Pin Molex High-Current Power Header (Mates w/ 10-Pin Female Power Connector)",
+          "notes": "2x5 dual-row high-current Molex power connector (pins 1-5 top row, 6-10 bottom row). Pin 9 (GND) is one of two mandatory redundant 18 AWG Black ground leads (with J12-4) \u2014 run each separately to the firewall/main ground block.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Starter Pwr Out",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Starter | Configurable 1-10A ECB output (set to 1A when using Vertical Power PPS; 10A max for conventional starter contactor). ALWAYS ON whenever engine RPM < 600 (automatically disabled above 600 RPM). MUST wire through a momentary Starter Switch OFF-(ON) in series to PPS J1-3 (MAIN BATT START EN) or conventional starter contactor 'S' terminal. 18 AWG White lead."
+            },
+            {
+              "number": "2",
+              "label": "5A-8",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-8 | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "3",
+              "label": "10A-2",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-2 | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "4",
+              "label": "5A-9",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-9 | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "5",
+              "label": "10A-3",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-3 | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "6",
+              "label": "15A-1",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 15A-1 | Configurable 1-15A ECB output (15A CB max). 14 AWG White harness lead."
+            },
+            {
+              "number": "7",
+              "label": "5A-10",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-10 | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "8",
+              "label": "5A-11",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-11 | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "9",
+              "label": "Power GND 1",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "VP-X Ground 1 (redundant with J12-4). Supplies ground for internal VP-X electronics, trim motors, and flap motor. Connect directly to firewall/main ground block using 18 AWG Black wire with its own terminal \u2014 do NOT splice together with J12-4 into a single wire."
+            },
+            {
+              "number": "10",
+              "label": "5A-12",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-12 | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            }
+          ]
+        },
+        {
+          "id": "j12",
+          "label": "J12 Power (12-Pin)",
+          "shortName": "J12",
+          "presetId": "vpx-j12",
+          "layout": "dual-grid",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "12-Pin Molex High-Current Power Header (Mates w/ 12-Pin Female Power Connector)",
+          "notes": "2x6 dual-row high-current Molex power connector (pins 1-6 top row, 7-12 bottom row). Pin 4 (GND) is redundant with J10-9 \u2014 run separate 18 AWG Black wires to the firewall/main ground block. Pin 9 (EFIS) is factory ALWAYS ON and must power the same primary EFIS connected to J1-20/21/22. Pin 11 (Alternator Field) provides built-in over-voltage shutoff and dual-alternator lockout.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "10A-4",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-4 | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "2",
+              "label": "15A-2",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 15A-2 | Configurable 1-15A ECB output (15A CB max). 14 AWG White harness lead."
+            },
+            {
+              "number": "3",
+              "label": "10A-5",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-5 | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "4",
+              "label": "Power GND 2",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "VP-X Ground 2 (redundant with J10-9). Supplies ground for internal VP-X electronics, trim motors, and flap motor. Connect directly to firewall/main ground block using 18 AWG Black wire with its own terminal \u2014 do NOT splice together with J10-9 into a single wire."
+            },
+            {
+              "number": "5",
+              "label": "Flap Motor A",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Flap | Reversing solid-state flap motor drive output A (paired with J12-6; polarity reversible in VP-X Configurator). Configurable 1-10A ECB (setting > 5A requires VP-X S/N 1350 or higher). Max 45s run time protection. 18 AWG White lead."
+            },
+            {
+              "number": "6",
+              "label": "Flap Motor B",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Flap | Reversing solid-state flap motor drive output B (paired with J12-5; polarity reversible in VP-X Configurator). Configurable 1-10A ECB (setting > 5A requires VP-X S/N 1350 or higher). Do NOT install external flap controller/FPS. 18 AWG White lead."
+            },
+            {
+              "number": "7",
+              "label": "10A-6",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 10A-6 | Configurable 1-10A ECB output (10A CB max). 18 AWG White harness lead."
+            },
+            {
+              "number": "8",
+              "label": "5A-13",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 5A-13 | Configurable 1-5A ECB output (5A CB max). 20 AWG White harness lead."
+            },
+            {
+              "number": "9",
+              "label": "Primary EFIS Pwr",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: EFIS | Dedicated Primary EFIS power output (1-5A ECB, factory ALWAYS ON; cannot be assigned to a switch in operation). MUST power the exact same primary EFIS connected to VP-X serial data pins J1-20/21/22. For Dynon SkyView D37, solder Pins 1 & 20 together to this single 20 AWG wire (do NOT feed D37 pins 1 & 20 from separate VP-X pins)."
+            },
+            {
+              "number": "10",
+              "label": "3A-1",
+              "awg": "20",
+              "breaker": "3A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 3A-1 | Configurable 1-3A ECB output (3A CB max). Cannot be assigned as secondary alternator (Sec 6.10). 20 AWG White lead."
+            },
+            {
+              "number": "11",
+              "label": "Pri Alt Field",
+              "awg": "18",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Field_Pri | Dedicated Primary Alternator Field / External Voltage Regulator Bus power output (1-5A ECB; typically set to 5A). Controlled via assigned VP-X switch input (do NOT place switch in series on J12-11). Includes automatic over-voltage shutoff (16V/32V) and dual-alternator lockout. CRITICAL PPS WARNING: With B&C LR3C/LR3D regulator + PPS, J12-11 feeds LR3C/LR3D Pin 6 (Bus), while Pin 3 (V Sense) MUST connect via 1A fuse directly to PPS B-Lead post (not a VP-X pin) or PPS will be damaged. 18 AWG White harness lead (20 AWG min)."
+            },
+            {
+              "number": "12",
+              "label": "15A-3",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 15A-3 | Configurable 1-15A ECB output (15A CB max). 14 AWG White harness lead."
+            }
+          ]
+        },
+        {
+          "id": "j1",
+          "label": "J1 Trim / Data (D25)",
+          "shortName": "J1",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male Machined-Barrel Gold-Plated (Top D-Sub; Mates w/ Female DB-25 Harness Connector)",
+          "notes": "Top 25-pin D-sub connector on VP-X (Male on unit, Female on wiring harness). Carries two 2A ECB power outputs (pins 1-2), Roll Trim motor & position sensor (pins 3-7, 24 AWG 5C unshielded), Pitch Trim motor & position sensor (pins 8-12, 24 AWG 5C unshielded), Flap position sensor (pins 17-19, 24 AWG 3C), and EFIS RS-232 serial data at 57600 bps (pins 20-22, M27500-24TG3T14 24 AWG 3C shielded). ",
+          "pins": [
+            {
+              "number": "1",
+              "label": "2A-1 Power Out",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 2A-1 | Configurable 1-2A ECB low-current power output (2A CB max). M22759/16-22 (22 AWG Tefzel White)."
+            },
+            {
+              "number": "2",
+              "label": "2A-2 Power Out",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: 2A-2 | Configurable 1-2A ECB low-current power output (2A CB max). M22759/16-22 (22 AWG Tefzel White)."
+            },
+            {
+              "number": "3",
+              "label": "Roll Trim +2.5V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Roll Trim Position Sensor +2.5V Reference Voltage Output. 24 AWG 5-conductor unshielded trim cable: Blue (formerly White/Blue) to Ray Allen roll trim servo Blue lead."
+            },
+            {
+              "number": "4",
+              "label": "Roll Trim GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Roll Trim Position Sensor Ground. 24 AWG 5-conductor unshielded trim cable: Orange (formerly White/Orange) to Ray Allen roll trim servo Orange lead."
+            },
+            {
+              "number": "5",
+              "label": "Roll Trim Pos",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Roll Trim Position Feedback Input (0-255 range reported to EFIS over serial). 24 AWG 5-conductor unshielded trim cable: Green (formerly White/Green) to Ray Allen roll trim servo Green lead."
+            },
+            {
+              "number": "6",
+              "label": "Roll Trim Mtr A",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Trim Roll | Fixed 1A ECB (non-configurable) reversing trim motor drive A (paired with J1-7; connect either way, polarity reversible in Configurator). 24 AWG White to Ray Allen roll trim servo White lead (or Garmin GSA 28 Pin 11 for auto-trim)."
+            },
+            {
+              "number": "7",
+              "label": "Roll Trim Mtr B",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "System Name: Trim Roll | Fixed 1A ECB (non-configurable) reversing trim motor drive B (paired with J1-6; connect either way). 24 AWG Gray (formerly White) to Ray Allen roll trim servo Gray lead (or Garmin GSA 28 Pin 12 for auto-trim)."
+            },
+            {
+              "number": "8",
+              "label": "Pitch Trim +2.5V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pitch Trim Position Sensor +2.5V Reference Voltage Output. 24 AWG 5-conductor unshielded trim cable: Blue (formerly White/Blue) to Ray Allen pitch trim servo Blue lead."
+            },
+            {
+              "number": "9",
+              "label": "Pitch Trim GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pitch Trim Position Sensor Ground. 24 AWG 5-conductor unshielded trim cable: Orange (formerly White/Orange) to Ray Allen pitch trim servo Orange lead."
+            },
+            {
+              "number": "10",
+              "label": "Pitch Trim Pos",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pitch Trim Position Feedback Input (0-255 range reported to EFIS over serial). 24 AWG 5-conductor unshielded trim cable: Green (formerly White/Green) to Ray Allen pitch trim servo Green lead."
+            },
+            {
+              "number": "11",
+              "label": "Pitch Trim Mtr A",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: Trim Pitch | Fixed 1A ECB (non-configurable) reversing trim motor drive A (paired with J1-12; connect either way, supports airspeed-based variable trim speed). 24 AWG White to Ray Allen pitch trim servo White lead (or Garmin GSA 28 Pin 11 / TruTrak Pin 8 / Trio A)."
+            },
+            {
+              "number": "12",
+              "label": "Pitch Trim Mtr B",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "System Name: Trim Pitch | Fixed 1A ECB (non-configurable) reversing trim motor drive B (paired with J1-11; connect either way). 24 AWG Gray (formerly White) to Ray Allen pitch trim servo Gray lead (or Garmin GSA 28 Pin 12 / TruTrak Pin 11 / Trio B)."
+            },
+            {
+              "number": "13",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "14",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "15",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "17",
+              "label": "Flap Pos Sig",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Flap Position Sensor Feedback Input (0-255 range; required for Position mode / intermediate stops / RV-10 reflex). 24 AWG 3-conductor cable: Green (formerly White/Green) to Ray Allen POS-12 Green lead."
+            },
+            {
+              "number": "18",
+              "label": "Flap Pos GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Flap Position Sensor Ground. 24 AWG 3-conductor cable: Orange (formerly White/Orange) to Ray Allen POS-12 Orange lead."
+            },
+            {
+              "number": "19",
+              "label": "Flap Pos +2.5V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Flap Position Sensor +2.5V Reference Voltage Output. 24 AWG 3-conductor cable: Blue (formerly White/Blue) to Ray Allen POS-12 Blue lead."
+            },
+            {
+              "number": "20",
+              "label": "EFIS RS232 TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#16a34a",
+              "colorName": "White / Green",
+              "notes": "EFIS Serial RS-232 Transmit Output (57600 bps). Wire to EFIS Serial RX (must be same EFIS powered by J12-9). Use M27500-24TG3T14 (3-conductor 24 AWG shielded): White or White/Green. Dynon SkyView: split TX/RX in parallel to BOTH PFD & MFD open serial port (e.g. D37 Port 2 RX Pin 5). Garmin G3X Touch: connect to PFD or MFD open RS-232 RX (non-Touch G3X: MFD)."
+            },
+            {
+              "number": "21",
+              "label": "EFIS Serial GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White / Orange",
+              "notes": "EFIS Serial RS-232 Signal Ground. Use M27500-24TG3T14 (3-conductor 24 AWG shielded): White/Orange; tie cable shield drain (<= 1.5 in unshielded) to Serial GND at VP-X end (leave shield floating at EFIS end for Dynon SkyView). Connect to EFIS serial GND (Dynon SkyView D37 GND pins 21-24; Garmin G3X associated RS-232 Signal GND). Note: Per Sec 5.11-5.12, AFS and GRT EFISs should share airframe ground and NOT connect VP-X J1-21."
+            },
+            {
+              "number": "22",
+              "label": "EFIS RS232 RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White / Blue",
+              "notes": "EFIS Serial RS-232 Receive Input (57600 bps). Wire to EFIS Serial TX (must be same EFIS powered by J12-9). Use M27500-24TG3T14 (3-conductor 24 AWG shielded): White/Blue. Dynon SkyView: split RX/TX in parallel to BOTH PFD & MFD open serial port (e.g. D37 Port 2 TX Pin 6 \u2014 Dynon arbitrates TX between displays). Garmin G3X Touch: connect to PFD or MFD open RS-232 TX (non-Touch G3X: MFD)."
+            },
+            {
+              "number": "23",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "24",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J1 (do not connect)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Switches / In (D25)",
+          "shortName": "J2",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DB-25 Female Machined-Barrel Gold-Plated (Bottom D-Sub; Mates w/ Male DB-25 Harness Connector)",
+          "notes": "Bottom 25-pin D-sub connector on VP-X (Female on unit, Male on wiring harness). All switch inputs (pins 1-10, 14-19) are active-low discrete inputs grounded by panel or stick switches (use M22759/16-22, 22 AWG Tefzel; switches carry negligible current and must return to the same ground block as VP-X). Lighted switches require isolated lamp circuit + 1N4005 blocking diode per Sec 5.21b. Pin 11 is Starter Annunciator input.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Switch Input 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S1 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "2",
+              "label": "Switch Input 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S2 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "3",
+              "label": "Switch Input 3",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S3 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "4",
+              "label": "Switch Input 4",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S4 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "5",
+              "label": "Switch Input 5",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S5 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "6",
+              "label": "Switch Input 6",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S6 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "7",
+              "label": "Switch Input 7",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S7 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "8",
+              "label": "Switch Input 8",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S8 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "9",
+              "label": "Switch Input 9",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S9 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "10",
+              "label": "Switch Input 10",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "System Name: S10 | Configurable active-low panel switch input (ground to activate assigned power pin(s)). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "11",
+              "label": "Starter Annun In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Starter Annunciator Input (reports STARTER engaged annunciator to EFIS). With Vertical Power PPS: connect directly to PPS J1-10 (STARTER ACTIVE) \u2014 no resistor required (22 AWG). With conventional starter contactor: connect via 1k Ohm, 1W in-line resistor near contactor to switched output stud or 'I' terminal (20-22 AWG)."
+            },
+            {
+              "number": "12",
+              "label": "Not Used (Sport)",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Not supported on VP-X Sport (Aux Battery Voltage Measurement is VP-X Pro only per Sec 5.27). Leave unconnected."
+            },
+            {
+              "number": "13",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "14",
+              "label": "Flap Up Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Flap Up Switch Input (active-low to GND). MUST use momentary (ON)-OFF-(ON) SPDT/DPDT switch \u2014 do NOT use latching ON-OFF-(ON) switch. Triggers FLAP RUNAWAY fault if both Up & Dn active >= 3s. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "15",
+              "label": "Flap Dn Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Flap Down Switch Input (active-low to GND). MUST use momentary (ON)-OFF-(ON) SPDT/DPDT switch. Disabled above configured Max Flap Speed. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "16",
+              "label": "Roll Trim L Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Roll Trim Left Switch Input (active-low to GND). Momentary SPST OFF-(ON) or SPDT (ON)-OFF-(ON) pilot/co-pilot stick switch. Holding opposite trim >= 3s faults runaway trim. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "17",
+              "label": "Roll Trim R Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Roll Trim Right Switch Input (active-low to GND). Momentary SPST OFF-(ON) or SPDT (ON)-OFF-(ON) pilot/co-pilot stick switch. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "18",
+              "label": "Pitch Trim Up Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pitch Trim Up Switch Input (active-low to GND). Momentary pilot/co-pilot stick switch (normally aft switch). Active at power-on triggers TRIM DISABLE fault. M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "19",
+              "label": "Pitch Trim Dn Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pitch Trim Down Switch Input (active-low to GND). Momentary pilot/co-pilot stick switch (normally forward switch). M22759/16-22 (22 AWG White)."
+            },
+            {
+              "number": "20",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "21",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "22",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "23",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "24",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin on J2 (do not connect)."
+            }
+          ]
+        },
+        {
+          "id": "eth",
+          "label": "Ethernet Config (RJ45)",
+          "shortName": "Ethernet",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "RJ-45 Dual Stacked Jack (Top Port Active; Bottom Port Unused; Crossover Cable Included)",
+          "notes": "Top RJ-45 Ethernet port used to connect a Windows PC running the VP-X Configurator application (device setup, switch verification, trim/flap calibration, fault diagnostics, and firmware updates). Bottom Ethernet jack is not used. Blinking orange LEDs indicate VP-X is powered on.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "PC Config Port",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Top RJ-45 Ethernet jack for Windows PC VP-X Configurator & firmware updates (crossover Ethernet cable included with VP-X). Bottom RJ-45 jack is unused."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-pps",
+      "systemId": "vertical-power",
+      "name": "Vertical Power PPS (Primary Power System)",
+      "shortName": "Vertical Power PPS",
+      "subtitle": "Solid-State Contactor, Starter & Shunt Module (8-36V)",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#0f766e",
+      "description": "Solid-state Primary Power System (1.6 lb / 0.72 kg, 4.7 x 8.65 in, 8-36 VDC) replacing traditional battery contactor, starter contactor, ANL B-lead fuse, and alternator/battery shunts in a single firewall-mounted sealed enclosure. Provides 80A continuous Main Bus contactor (160A instantaneous trip), 80A continuous Alternator contactor (supports 1 or 2 alternators, 160A inst trip), 300A continuous / 1200A intermittent Starter contactor (1500A inst trip), reverse-current protection, dual 1 mV/A (7.5V ref) current-sense outputs, and latched fault LED outputs.",
+      "manualRef": "PPS Manual Rev. D1 Sec 2.1-2.4 (pp.6-8), Sec 4.1b-4.2c (pp.13-20), Sec 7 (p.23)",
+      "connectors": [
+        {
+          "id": "power-studs",
+          "label": "Power Terminals (Studs)",
+          "shortName": "Studs",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "5/16\"-18 (BATT, START), 1/4\"-20 (ALT, BUS), 10-32 (GND) Studs",
+          "notes": "High-current primary power studs plus mandatory 10-32 GND stud (Table 4.2b, p.19). Use electrical anti-corrosion inhibitor lube on all cable connections and torque strictly to spec: 5/16\"-18 = 85-90 in-lb (7.1-7.5 ft-lb); 1/4\"-20 = 40-45 in-lb (3.3-3.7 ft-lb); 10-32 GND = 20-25 in-lb (1.6-2.1 ft-lb). CRITICAL: GND stud resistance to airframe/battery ground MUST be <= 2.5 mOhm or PPS will be damaged.",
+          "pins": [
+            {
+              "number": "BATT",
+              "label": "Main Battery In",
+              "awg": "2",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Main Battery Positive Input Stud (5/16\"-18, torque 85-90 in-lb / 7.1-7.5 ft-lb). Connect to aircraft main battery (+). Remote/aft batteries may add an external battery contactor near the battery (Sec 4.1b, p.14). Also serves as tie point for E-Bus / small backup battery circuits."
+            },
+            {
+              "number": "ALT",
+              "label": "Alt 1&2 B-Lead",
+              "awg": "4",
+              "breaker": "80A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Alternator 1 & 2 B-Lead Input Stud (1/4\"-20, torque 40-45 in-lb / 3.3-3.7 ft-lb). 80A max continuous (emulates 80A slow-blow fuse; 160A instantaneous trip). No external ANL fuse required. 4 AWG rec for 80A (6-8 AWG typical primary B-lead). CRITICAL: When using B&C LR3C/LR3D external VR, connect VR Pin 3 (V Sense) via 1A fuse directly to this stud."
+            },
+            {
+              "number": "BUS",
+              "label": "Main Bus Out",
+              "awg": "4",
+              "breaker": "80A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Main Bus Power Output Stud (1/4\"-20, torque 40-45 in-lb / 3.3-3.7 ft-lb). 80A max continuous (emulates 80A slow-blow fuse; 160A instantaneous trip). Connects to VP-X Main Power Lug (6 AWG if > 4 ft or > 45A; 8 AWG otherwise) or traditional aircraft Main Bus (4 AWG for 80A)."
+            },
+            {
+              "number": "START",
+              "label": "Starter Out",
+              "awg": "2",
+              "breaker": "300A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Starter Motor Power Output Stud (5/16\"-18, torque 85-90 in-lb / 7.1-7.5 ft-lb). 300A max continuous / 1200A max intermittent / 1500A instantaneous trip. Duty cycle: <= 20s crank, 60s rest, 10 min cool-down after 3 attempts. 2 AWG recommended."
+            },
+            {
+              "number": "GND",
+              "label": "GND Stud (10-32)",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "PPS Case / Reference Ground Stud (10-32 threaded stud, torque 20-25 in-lb / 1.6-2.1 ft-lb). CRITICAL: Connection resistance SHALL be <= 2.5 mOhm to airframe/battery ground or PPS will be damaged and create an unsafe condition. 18 AWG wire is sufficient."
+            }
+          ]
+        },
+        {
+          "id": "j1",
+          "label": "J1 Control / Status (28-Pin)",
+          "shortName": "J1",
+          "presetId": "pps-j1",
+          "layout": "circular",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "TE Connectivity 28-Pos CPC Female (Mates w/ Male 206039-1; Backshell Str 206070-8 / RA 1546349-2; 20-ga Pins 1-66506-0 / 205089-1)",
+          "notes": "28-pin female circular plastic connector on PPS (PPS Manual Sec 2.4, 4.1b, 4.2c, pp.7-8, 15-16, 19-20). All control/status harness wires are 22 AWG. Both pins 26 & 27 MUST be connected to GND (max length 24 in). Twist current sense pairs together (pins 9 & 20 for Battery; pins 19 & 18 for Alternator) to reduce common-mode noise. Lamp outputs (pins 10, 13, 14) are current-limited to 10 mA max for panel LEDs and require no external fuse.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Batt Dist En",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "BATT DIST EN | Open/GND Input (Closed/GND = ON, Open = OFF; 0-36V, <=100 Ohm GND threshold, >=500 kOhm Open). Closes Main Battery Distribution contactor (requires MASTER closed & no fault). Basic install: tie permanently to GND (cycle Master to reset fault). Comprehensive install: wire via SPST OFF-ON Main Battery Fault Reset switch to GND."
+            },
+            {
+              "number": "2",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "3",
+              "label": "Main Start En",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "MAIN BATT START EN | BUS/Open Input (+12/24V >=7.8V = ON, Open = OFF; 0-36V). Closes Main Battery Start contactor when MASTER is closed & no fault. With VP-X: wire from VP-X J10-1 (configured to 1A ECB) through momentary Starter Switch OFF-(ON). Traditional: wire from Main Bus via 1A breaker & Starter Switch."
+            },
+            {
+              "number": "4",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "5",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "6",
+              "label": "Master Alt In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "MASTER ALTERNATE | Open/GND Input (Closed/GND = ON, Open = OFF). Optional redundant Master switch input (redundant with pin 7 MASTER)."
+            },
+            {
+              "number": "7",
+              "label": "Master Sw In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "MASTER | Open/GND Input (Closed/GND = ON, Open = OFF; <=100 Ohm GND threshold). Primary Master switch input \u2014 ground via SPST OFF-ON Master Switch to turn on PPS and close enabled contactors (redundant with pin 6)."
+            },
+            {
+              "number": "8",
+              "label": "Alt Dist En",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ALT DIST EN | Open/GND Input (Closed/GND = ON, Open = OFF). Closes Alternator Distribution contactor (requires MASTER closed & no fault). Basic install: tie permanently to GND (cycle Master to reset fault). Comprehensive install: wire via SPST OFF-ON Alternator Fault Reset switch to GND."
+            },
+            {
+              "number": "9",
+              "label": "Batt Curr +",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "BATT CURRENT+ | Analog Output (1 mV/A relative to 7.5V ref on pin 20; 2.5-12.5V range; short-circuit protected). Positive delta = forward current (battery discharging to loads); negative = reverse (battery charging). Optional \u2014 twist together with pin 20 (BATT CURRENT-) to EFIS/EMS shunt (+) input."
+            },
+            {
+              "number": "10",
+              "label": "Starter Active",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "STARTER ACTIVE | BUS/GND Output (+12/24V whenever voltage is present at Starter Out terminal; current-limited 10 mA max, no external fuse required). With VP-X: connect directly to VP-X J2-11 (Starter Annunciator input, no resistor needed). Traditional: connect to panel Starter Engaged LED (10 mA max) to GND."
+            },
+            {
+              "number": "11",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "12",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "13",
+              "label": "Alt Dist Fault",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ALT DIST FAULT | BUS/GND Output (+12/24V on latched alternator contactor over-current fault; current-limited 10 mA max, no external fuse required). Basic install: tie together with pin 14 to single Fault LED. Comprehensive install: connect to dedicated Alternator Fault LED (10 mA max) to GND."
+            },
+            {
+              "number": "14",
+              "label": "Batt Dist Fault",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "BATT DIST FAULT | BUS/GND Output (+12/24V on latched main bus contactor over-current fault; current-limited 10 mA max, no external fuse required). Basic install: tie together with pin 13 to single Fault LED. Comprehensive install: connect to dedicated Main Battery Fault LED (10 mA max) to GND."
+            },
+            {
+              "number": "15",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "16",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "17",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "18",
+              "label": "Alt Curr -",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ALT CURRENT- | Analog Output (7.5V common-mode reference for Alternator current sense; short-circuit protected). Recommended \u2014 twist together with pin 19 (ALT CURRENT+) to EFIS/EMS shunt (-) input (e.g. Dynon SV-EMS-220 Pin 25 or Garmin GEA 24 Shunt -)."
+            },
+            {
+              "number": "19",
+              "label": "Alt Curr +",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ALT CURRENT+ | Analog Output (1 mV/A relative to 7.5V ref on pin 18; 2.5-12.5V range; short-circuit protected). Recommended \u2014 twist together with pin 18 (ALT CURRENT-) to EFIS/EMS shunt (+) input (e.g. Dynon SV-EMS-220 Pin 24 or Garmin GEA 24 Shunt +)."
+            },
+            {
+              "number": "20",
+              "label": "Batt Curr -",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "BATT CURRENT- | Analog Output (7.5V common-mode reference for Main Battery current sense; short-circuit protected). Optional \u2014 twist together with pin 9 (BATT CURRENT+) to EFIS/EMS shunt (-) input."
+            },
+            {
+              "number": "21",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "22",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "23",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "24",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "25",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            },
+            {
+              "number": "26",
+              "label": "Ground 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND | Control/Logic Ground 1. MANDATORY: BOTH pins 26 and 27 MUST be connected to GND. Maximum wire length: 24 inches (22 AWG)."
+            },
+            {
+              "number": "27",
+              "label": "Ground 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND | Control/Logic Ground 2. MANDATORY: BOTH pins 26 and 27 MUST be connected to GND. Maximum wire length: 24 inches (22 AWG)."
+            },
+            {
+              "number": "28",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RSVD \u2014 Reserved (do not connect)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-pps-controls",
+      "systemId": "vertical-power",
+      "name": "PPS Master / Starter / Fault Panel Controls",
+      "shortName": "PPS Panel Controls",
+      "subtitle": "Master, Starter, Fault Reset Switches & 10mA Fault LEDs",
+      "category": "Switch / Control",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Cockpit switches and status LEDs documented in PPS Manual Sec 4.1b (pp.15-16) for Basic or Comprehensive PPS installations: SPST Master Switch, momentary Starter Switch OFF-(ON), optional Main Battery & Alternator Fault Reset SPST switches, and current-limited panel fault/starter LEDs (10 mA max, no external fuse required).",
+      "manualRef": "PPS Manual Rev. D1 Sec 2.4 (pp.7-8), Sec 4.1b (pp.15-16)",
+      "connectors": [
+        {
+          "id": "switches",
+          "label": "Control Switches",
+          "shortName": "Switches",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Panel SPST OFF-ON & Momentary OFF-(ON) Switches",
+          "notes": "Connects to PPS J1 control inputs and VP-X J10-1 starter power (22 AWG at PPS J1; 18 AWG from VP-X J10-1). In Basic mode, PPS J1-1 and J1-8 tie directly to GND instead of using separate reset switches.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Master Sw Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "SPST OFF-ON Master Switch to PPS J1-7 (MASTER) and optionally J1-6 (MASTER ALTERNATE). Grounds pin to energize PPS."
+            },
+            {
+              "number": "2",
+              "label": "Master Sw GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Common ground return for Master Switch."
+            },
+            {
+              "number": "3",
+              "label": "Starter Sw In",
+              "awg": "18",
+              "breaker": "1A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Momentary Starter Switch OFF-(ON) input (+12/24V) from VP-X J10-1 (set to 1A ECB) or traditional Main Bus 1A breaker."
+            },
+            {
+              "number": "4",
+              "label": "Starter Sw Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Momentary Starter Switch OFF-(ON) switched output (+12/24V) to PPS J1-3 (MAIN BATT START EN)."
+            },
+            {
+              "number": "5",
+              "label": "Batt Reset Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Comprehensive install: SPST OFF-ON Main Battery Fault Reset switch to PPS J1-1 (BATT DIST EN). Toggle open/closed to reset latched Main Bus fault."
+            },
+            {
+              "number": "6",
+              "label": "Alt Reset Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Comprehensive install: SPST OFF-ON Alternator Fault Reset switch to PPS J1-8 (ALT DIST EN). Toggle open/closed to reset latched Alternator fault."
+            },
+            {
+              "number": "7",
+              "label": "Reset Sw GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Common ground return for Main Battery & Alternator Fault Reset switches."
+            }
+          ]
+        },
+        {
+          "id": "leds",
+          "label": "Status LEDs (10mA Max)",
+          "shortName": "LEDs",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "Panel Indicator LEDs (10 mA Max; Current-Limited by PPS)",
+          "notes": "PPS lamp outputs (J1-10, J1-13, J1-14) are internally current-limited to 10 mA max and do not require external fuses.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Batt Fault LED+",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Main Battery Fault LED anode (10 mA max) from PPS J1-14 (BATT DIST FAULT). In Basic install, tie J1-13 & J1-14 together to a single Fault LED."
+            },
+            {
+              "number": "2",
+              "label": "Alt Fault LED+",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Alternator Fault LED anode (10 mA max) from PPS J1-13 (ALT DIST FAULT)."
+            },
+            {
+              "number": "3",
+              "label": "Starter LED+",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Optional Starter Engaged LED anode (10 mA max) from PPS J1-10 (STARTER ACTIVE) in traditional installs (with VP-X, wire J1-10 to VP-X J2-11 instead)."
+            },
+            {
+              "number": "4",
+              "label": "LEDs Common GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Common cathode ground return for PPS panel indicator LEDs."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-ray-allen-trim",
+      "systemId": "vertical-power",
+      "name": "Ray Allen Trim Servo (T2-7A / T2-10A / T3-12A)",
+      "shortName": "Ray Allen Trim Servo",
+      "subtitle": "Pitch or Roll Trim Motor & Position Sensor (5-Wire)",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#0284c7",
+      "description": "Self-contained 14V electric trim servo with integrated position potentiometer (Ray Allen T2-7A-TS, T2-10A-TS, or T3-12A-TS) directly driven by VP-X J1 (Pitch: J1-8..12; Roll: J1-3..7) with no external trim relays, speed controllers, or indicators required. VP-X Pro regulates trim motor output to 14V in 14V or 28V aircraft. Updated Rev. F+ wire colors match VP-X harness color-to-color.",
+      "manualRef": "VP-X Manual Rev. G3 Sec 5.19, 5.19a, 5.19b (pp.37-39), App A2 (p.74)",
+      "connectors": [
+        {
+          "id": "leads",
+          "label": "5-Wire Pigtail",
+          "shortName": "Pigtail",
+          "presetId": "qd-5",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "5-Conductor 26 AWG Integral Servo Leads (Mates w/ VP-X 24 AWG 5C Harness)",
+          "notes": "Wire color-to-color to VP-X J1 Pitch Trim (J1-8..12) or Roll Trim (J1-3..7). Motor polarity (White & Gray) can be connected either way and reversed in VP-X Configurator. With Garmin GSA 28 auto-trim (Sec 5.19g), route motor White & Gray leads through GSA 28 pins 13/14 while keeping position sensor leads on VP-X J1.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pos Ref (+2.5V)",
+              "awg": "26",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Position Sensor +2.5V Reference: Blue (formerly White/Blue). Connect to VP-X J1-8 (Pitch) or J1-3 (Roll)."
+            },
+            {
+              "number": "2",
+              "label": "Pos GND",
+              "awg": "26",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Position Sensor Ground: Orange (formerly White/Orange). Connect to VP-X J1-9 (Pitch) or J1-4 (Roll)."
+            },
+            {
+              "number": "3",
+              "label": "Pos Feedback",
+              "awg": "26",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Position Sensor Wiper / Feedback: Green (formerly White/Green). Connect to VP-X J1-10 (Pitch) or J1-5 (Roll)."
+            },
+            {
+              "number": "4",
+              "label": "Trim Motor A",
+              "awg": "26",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Trim Motor Drive A: White. Connect to VP-X J1-11 (Pitch) or J1-6 (Roll) \u2014 polarity reversible in Configurator (or Garmin GSA 28 Pin 13 for auto-trim)."
+            },
+            {
+              "number": "5",
+              "label": "Trim Motor B",
+              "awg": "26",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Trim Motor Drive B: Gray (formerly White). Connect to VP-X J1-12 (Pitch) or J1-7 (Roll) \u2014 polarity reversible in Configurator (or Garmin GSA 28 Pin 14 for auto-trim)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-ray-allen-pos12",
+      "systemId": "vertical-power",
+      "name": "Ray Allen POS-12 Flap Position Sensor",
+      "shortName": "Ray Allen POS-12",
+      "subtitle": "Linear 1.2\" Flap Position Sensor (3-Wire)",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#0284c7",
+      "description": "Linear travel potentiometer (1.2 in stroke) providing flap position feedback directly to VP-X J1-17/18/19 for EFIS display, automated intermediate flap stops (Position mode), flap overspeed alerting, and reflex operation. Eliminates the need for an external flap positioning system or direct EFIS flap sensor wiring.",
+      "manualRef": "VP-X Manual Rev. G3 Sec 5.20 (p.41), App A2 (p.74)",
+      "connectors": [
+        {
+          "id": "leads",
+          "label": "3-Wire Pigtail",
+          "shortName": "Pigtail",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "3-Conductor 24 AWG Sensor Leads (Ray Allen POS-12)",
+          "notes": "Connect color-to-color to VP-X J1 pins 17, 18, 19 using 3-conductor 24 AWG wire (shielded or unshielded). Adjust mechanical linkage so sensor moves ~1 inch over full flap travel without hitting internal stops (readings stay roughly within 20-240).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pos Feedback",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Flap Position Feedback Wiper: Green (formerly White/Green). Connect to VP-X J1-17."
+            },
+            {
+              "number": "2",
+              "label": "Pos GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Flap Position Sensor Ground: Orange (formerly White/Orange). Connect to VP-X J1-18."
+            },
+            {
+              "number": "3",
+              "label": "Pos Ref (+2.5V)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Flap Position +2.5V Reference: Blue (formerly White/Blue). Connect to VP-X J1-19."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-panel-switches",
+      "systemId": "vertical-power",
+      "name": "VP-X Switch & Stick Grip Input Bank",
+      "shortName": "VP-X Switch Bank",
+      "subtitle": "Active-Low Panel, Flap & Stick Trim Switches (to J2)",
+      "category": "Switch / Control",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Consolidated cockpit switch bank for VP-X J2 active-low discrete inputs: 10 configurable panel switch inputs (S1-S10), mandatory momentary (ON)-OFF-(ON) flap switch, and momentary pilot/co-pilot pitch & roll trim stick switches (e.g. Ray Allen G205/G207 Wiring Style 2). Switches carry negligible signal current and ground the J2 input pins to command VP-X solid-state outputs.",
+      "manualRef": "VP-X Manual Rev. G3 Sec 4.2 (p.14), Sec 5.19-5.21 (pp.38-45), App A3 (p.75), App F (p.80)",
+      "connectors": [
+        {
+          "id": "trim-flap-sw",
+          "label": "Trim & Flap Switches",
+          "shortName": "Trim/Flap",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Momentary (ON)-OFF-(ON) Flap & 4-Way Trim Stick Switches",
+          "notes": "All trim & flap switches are momentary active-low to VP-X ground block (22 AWG Tefzel). Pilot & co-pilot trim switches wire in parallel (optional co-pilot disconnect switch breaks co-pilot common GND per Sec 5.19d).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Flap Up Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Momentary (ON)-OFF-(ON) Flap Switch UP terminal -> VP-X J2-14. Do NOT use latching UP switch."
+            },
+            {
+              "number": "2",
+              "label": "Flap Dn Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Momentary (ON)-OFF-(ON) Flap Switch DOWN terminal -> VP-X J2-15."
+            },
+            {
+              "number": "3",
+              "label": "Roll Trim L Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Momentary Roll Trim LEFT switch -> VP-X J2-16."
+            },
+            {
+              "number": "4",
+              "label": "Roll Trim R Sw",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Momentary Roll Trim RIGHT switch -> VP-X J2-17."
+            },
+            {
+              "number": "5",
+              "label": "Pitch Trim Up",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Momentary Pitch Trim UP switch -> VP-X J2-18."
+            },
+            {
+              "number": "6",
+              "label": "Pitch Trim Dn",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Momentary Pitch Trim DOWN switch -> VP-X J2-19."
+            },
+            {
+              "number": "7",
+              "label": "Stick/Flap GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Common ground return for flap & trim switches (connect to same ground block as VP-X J10-9 / J12-4)."
+            }
+          ]
+        },
+        {
+          "id": "panel-sw",
+          "label": "Panel Switches (S1-S10)",
+          "shortName": "S1-S10",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "10x Configurable SPST/SPDT Panel Switches (M22759/16-22)",
+          "notes": "Active-low panel switches connecting to VP-X J2-1 through J2-10. Lighted switches must use isolated lamp circuit + 1N4005 diode per Sec 5.21b. Alternator field switches MUST wire here (never in series on J12-11).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Switch 1 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 1 -> VP-X J2-1 (Switch Input 1)."
+            },
+            {
+              "number": "2",
+              "label": "Switch 2 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 2 -> VP-X J2-2 (Switch Input 2)."
+            },
+            {
+              "number": "3",
+              "label": "Switch 3 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 3 -> VP-X J2-3 (Switch Input 3)."
+            },
+            {
+              "number": "4",
+              "label": "Switch 4 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 4 -> VP-X J2-4 (Switch Input 4)."
+            },
+            {
+              "number": "5",
+              "label": "Switch 5 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 5 -> VP-X J2-5 (Switch Input 5)."
+            },
+            {
+              "number": "6",
+              "label": "Switch 6 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 6 -> VP-X J2-6 (Switch Input 6)."
+            },
+            {
+              "number": "7",
+              "label": "Switch 7 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 7 -> VP-X J2-7 (Switch Input 7)."
+            },
+            {
+              "number": "8",
+              "label": "Switch 8 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 8 -> VP-X J2-8 (Switch Input 8)."
+            },
+            {
+              "number": "9",
+              "label": "Switch 9 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 9 -> VP-X J2-9 (Switch Input 9)."
+            },
+            {
+              "number": "10",
+              "label": "Switch 10 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Panel Switch 10 -> VP-X J2-10 (Switch Input 10)."
+            },
+            {
+              "number": "11",
+              "label": "Panel Sw GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Common ground bus for panel switches (connect to same ground block as VP-X J10-9 / J12-4)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-contactor-master",
+      "systemId": "vertical-power",
+      "name": "Battery / Master Contactor (Conventional)",
+      "shortName": "Master Contactor",
+      "subtitle": "Continuous-Duty Battery Solenoid w/ Flyback Diode",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0f766e",
+      "description": "Conventional continuous-duty electromechanical battery/master contactor (< 1A coil draw, ground-switched) used as an alternative to the Vertical Power PPS (VP-X Sec 5.5) or as a remote aft-battery contactor ahead of the PPS (PPS Sec 4.1b, p.14). Requires a flyback suppression diode (included in VP-X kit) across coil posts to protect avionics.",
+      "manualRef": "VP-X Manual Rev. G3 Sec 5.4-5.5 (pp.26-27); PPS Manual Rev. D1 Sec 4.1b (p.14)",
+      "connectors": [
+        {
+          "id": "terminals",
+          "label": "Contactor Studs",
+          "shortName": "Studs",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Continuous-Duty Aircraft Battery Contactor + Flyback Diode",
+          "notes": "Install flyback diode with cathode (banded end) toward BAT (+) and anode toward Master Switch post. Continuous-duty rated only.",
+          "pins": [
+            {
+              "number": "BAT",
+              "label": "Battery (+) In",
+              "awg": "2",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Unswitched Battery (+) Large Stud. Connect to aircraft main battery positive terminal (also connects to flyback diode cathode & 2-post coil power jumper)."
+            },
+            {
+              "number": "BUS",
+              "label": "Switched Bus Out",
+              "awg": "6/8",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Switched Main Bus Output Large Stud. Connects to VP-X Main Power Lug (6 AWG if > 4 ft or > 45A; 8 AWG otherwise), Starter Contactor input, and ANL-fused alternator B-lead (or PPS BATT stud in remote-battery installs)."
+            },
+            {
+              "number": "SW",
+              "label": "Coil GND (Master)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Small Coil Ground Post (< 1A). Run 20 AWG wire to SPST Master Switch to GND. Connect flyback diode anode (non-banded end) here."
+            },
+            {
+              "number": "COIL+",
+              "label": "2-Post Coil (+)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Optional second small post on 2-post contactors: jumper directly to BAT (+) large stud along with flyback diode cathode. Not present on 1-post contactors."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vp-contactor-starter",
+      "systemId": "vertical-power",
+      "name": "Starter Contactor (Conventional)",
+      "shortName": "Starter Contactor",
+      "subtitle": "Intermittent-Duty Starter Solenoid w/ Flyback Diode",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0f766e",
+      "description": "Conventional intermittent-duty electromechanical starter contactor (2-4A coil draw, +12/24V switched on 'S' terminal, coil grounded through mounting bracket) used when not installing a Vertical Power PPS. Driven by VP-X J10-1 through a momentary Starter Switch OFF-(ON) (or keyed ignition switch ACS A-510-2).",
+      "manualRef": "VP-X Manual Rev. G3 Sec 5.6-5.7 (pp.27-29)",
+      "connectors": [
+        {
+          "id": "terminals",
+          "label": "Contactor Studs",
+          "shortName": "Studs",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Intermittent-Duty Aircraft Starter Contactor + Flyback Diode",
+          "notes": "Install flyback diode with cathode (banded end) on 'S' terminal and anode via ring terminal to mounting bolt (GND). For VP-X J2-11 starter annunciator, install a 1k Ohm, 1W resistor in-line near the contactor on START or 'I' terminal.",
+          "pins": [
+            {
+              "number": "BAT",
+              "label": "Bus Power In",
+              "awg": "2",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Main Bus Power Input Large Stud. Bus-bar or heavy cable from Battery Contactor switched side (electrically identical tap point for VP-X Power Lug)."
+            },
+            {
+              "number": "START",
+              "label": "Starter Out",
+              "awg": "2",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Switched Starter Output Large Stud -> Starter motor (2 AWG). Option 1 for VP-X J2-11 Starter Annunciator: tap here via in-line 1k Ohm 1W resistor."
+            },
+            {
+              "number": "S",
+              "label": "Coil 'S' (+12/24V)",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "'S' Terminal (+12/24V activates coil, 2-4A draw). Connect 18 AWG wire from Starter Switch fed by VP-X J10-1. Install flyback diode cathode (banded end) on 'S' post."
+            },
+            {
+              "number": "I",
+              "label": "Aux 'I' Annun",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Optional 'I' Terminal (if present on contactor). Option 2 for VP-X J2-11 Starter Annunciator: connect 20 AWG wire via 1k Ohm, 1W in-line resistor near contactor."
+            },
+            {
+              "number": "GND",
+              "label": "Bracket GND",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Contactor Mounting Bracket Ground (coil return path and flyback diode anode ring terminal)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

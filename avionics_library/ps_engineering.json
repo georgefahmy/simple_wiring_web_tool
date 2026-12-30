@@ -1,0 +1,5261 @@
+{
+  "system": {
+    "id": "ps-engineering",
+    "name": "PS Engineering Audio Panels",
+    "shortName": "PS Engineering",
+    "manufacturer": "PS Engineering",
+    "description": "PS Engineering experimental & certified audio panels and intercoms (PDA360EX, PMA450B/C, PMA8000G, PM3000, PAC15EX, PRI30EX).",
+    "color": "#9333ea",
+    "category": "supplemental",
+    "manualTitle": "PS Engineering Official Installation Manuals (PDA360EX 200-360-0000, PMA450B 200-450-0600, PMA450C 200-450-0800, PMA8000G 200-890-0912, PM3000 200-193-0006, PAC15EX 200-015-0000, PRI30EX 200-310-0000)",
+    "manualRevision": "PDA360EX Rev 4 (2021) / PMA450B Rev 6 (2023) / PMA450C Rev 4 (2024) / PMA8000G Rev 20 (2025) / PM3000 Rev 1 / PAC15EX Rev 1 / PRI30EX New"
+  },
+  "components": [
+    {
+      "id": "pse-pda360ex",
+      "systemId": "ps-engineering",
+      "name": "PS Engineering PDA360EX Audio Panel",
+      "shortName": "PDA360EX",
+      "subtitle": "Experimental 4-Place Digital Stereo Audio Panel w/ IntelliAudio & BT",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#9333ea",
+      "description": "Experimental-aircraft digital audio selector panel (P/N 050-360-0200) with 4-place IntelliVox stereo intercom, IntelliAudio dimensional sound, dual-COM TX/Split/Swap, 4 unswitched alert inputs, Bluetooth, internal recorder (IRS), and front-panel 10W USB charging port. Pin-compatible with GMA 340 / PMA8000 trays (2 COMs, no marker beacon, no cabin speaker amp). 13.8-27.5 VDC, 5A pull-type CB.",
+      "manualRef": "PDA360EX Installation & Operation Manual (200-360-0000 Rev. 4, Jan 2021), Sec 1.5-1.7 (pp. 1-2..1-3), Sec 2.4-2.8 (pp. 2-2..2-9), App B-C",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Radios & Audio (HD44)",
+          "shortName": "J1",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PDA360EX J1 (44-pin HD D-Sub; male on tray, female on unit). Handles COM 1/COM 2 audio/mic/PTT, NAV 1/2, SW#1-3, Unswitched 1-3, Pilot Mic/PTT, and Passenger Headphones. Use MIL-C-27500 shielded cable; isolate jacks from airframe; terminate shields to tray backplate ground lugs.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "2",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "3",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "4",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "5",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "6",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "7",
+              "label": "SW#1 ADF In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SW#1 (ADF Audio) In. Switched audio input #1 high (500 ohm nominal)."
+            },
+            {
+              "number": "8",
+              "label": "SW#1 ADF Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SW#1 (ADF Audio) Lo. Switched audio input #1 return."
+            },
+            {
+              "number": "9",
+              "label": "COM 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 1 Audio (In). COM 1 transceiver receiver audio high (500 ohm). Connected to pilot headphone in fail-safe."
+            },
+            {
+              "number": "10",
+              "label": "COM 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 1 Audio Lo. COM 1 receiver audio return."
+            },
+            {
+              "number": "11",
+              "label": "COM 1 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 1 Mic (Out). COM 1 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "12",
+              "label": "COM 1 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 1 Mic Key (Out). COM 1 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "13",
+              "label": "COM 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 2 Audio (In). COM 2 transceiver receiver audio high (500 ohm)."
+            },
+            {
+              "number": "14",
+              "label": "COM 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 2 Audio Lo. COM 2 receiver audio return."
+            },
+            {
+              "number": "15",
+              "label": "COM 2 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 2 Mic (Out). COM 2 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "17",
+              "label": "NAV 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 1 Audio (In). NAV 1 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "18",
+              "label": "NAV 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 1 Audio Lo. NAV 1 receiver audio return."
+            },
+            {
+              "number": "19",
+              "label": "NAV 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 2 Audio (In). NAV 2 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "20",
+              "label": "NAV 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 2 Audio Lo. NAV 2 receiver audio return."
+            },
+            {
+              "number": "21",
+              "label": "SW#2 DME Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SW#2 (DME) Audio (In). Switched audio input #2 high."
+            },
+            {
+              "number": "22",
+              "label": "SW#2 DME Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SW#2 (DME) Audio Lo. Switched audio input #2 return."
+            },
+            {
+              "number": "23",
+              "label": "SW#3 Aux Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SW#3 (Aux) Audio (In). Switched audio input #3 high (renameable in user menu)."
+            },
+            {
+              "number": "24",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "26",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "27",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "28",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "29",
+              "label": "Unswitched 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #3 (In). Unswitched, unmuted aviation alert audio input #3 (500 ohm; shares J1-32 Lo)."
+            },
+            {
+              "number": "30",
+              "label": "COM 2 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 2 Mic Key (Out). COM 2 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "31",
+              "label": "Unswitched 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Audio 1 (In). Unswitched, unmuted critical alert audio #1 (e.g. EFIS voice alerts); routed to pilot headset in fail-safe."
+            },
+            {
+              "number": "32",
+              "label": "Unswitched Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched Lo. Common audio return for Unswitched #1 (J1-31) and Unswitched #3 (J1-29)."
+            },
+            {
+              "number": "33",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pilot Mic Audio (In). Pilot microphone jack ring (do not bundle with headphone wires)."
+            },
+            {
+              "number": "34",
+              "label": "Pilot Mic PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pilot Mic PTT (In). Pilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "35",
+              "label": "Pilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Mic Lo. Pilot microphone jack sleeve return (isolate jack from airframe with shoulder washers)."
+            },
+            {
+              "number": "36",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "37",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "38",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "39",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (not populated on PDA360EX)."
+            },
+            {
+              "number": "40",
+              "label": "Pass HP L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass HP (L) (Out). Passenger stereo headphone left channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "41",
+              "label": "Pass HP R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass HP (R) (Out). Passenger stereo headphone right channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "42",
+              "label": "Pass HP Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass HP Lo. Passenger headphone return (isolate jacks from airframe)."
+            },
+            {
+              "number": "43",
+              "label": "Unswitched 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched 2 Lo. Audio return for Unswitched #2 (J1-44)."
+            },
+            {
+              "number": "44",
+              "label": "Unswitched 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 2 Audio (In). Unswitched, unmuted aviation alert audio input #2 (500 ohm)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Power & ICS (HD44)",
+          "shortName": "J2",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PDA360EX J2 (44-pin HD D-Sub; male on tray, female on unit). Handles 13.8-27.5 VDC Power (J2-8/9, 5A pull-type CB), Ground (J2-10/11), Lighting, Pilot/Copilot Headphones, Copilot/Pass 1-2 Mics, Music 1/2, Unswitched #4 (J2-15), Swap (J2-20/21), and IRS Playback (J2-22).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pilot Phones Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Phones Lo. Pilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "2",
+              "label": "Copilot Phn Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Phones Lo. Copilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Copilot Phones (L) (Out). Copilot stereo headphone left channel."
+            },
+            {
+              "number": "4",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Copilot Phones (R) (Out). Copilot stereo headphone right channel."
+            },
+            {
+              "number": "5",
+              "label": "Lights Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Lights lo. Aircraft panel lighting dimmer bus ground return."
+            },
+            {
+              "number": "6",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-7 per manual)."
+            },
+            {
+              "number": "7",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-6 per manual)."
+            },
+            {
+              "number": "8",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "9",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "10",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "11",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "12",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "13",
+              "label": "Mute Inhibit",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Mute Inhibit (In). Music soft-mute inhibit input (ground to disable automatic music muting)."
+            },
+            {
+              "number": "14",
+              "label": "Mute Inhibit Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Mute Inhibit Lo. Ground return for Mute Inhibit switch."
+            },
+            {
+              "number": "15",
+              "label": "Unswitched 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #4 (In). Unswitched, unmuted aviation alert audio input #4 (connect low to convenient audio low)."
+            },
+            {
+              "number": "16",
+              "label": "Pilot Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pilot Phones (L) (Out). Pilot stereo headphone left channel (receives fail-safe COM 1 & Unsw 1)."
+            },
+            {
+              "number": "17",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "18",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "19",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "20",
+              "label": "Swap",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Swap (In). Momentary NO pushbutton between J2-20 and J2-21/GND swaps COM 1 and COM 2 TX."
+            },
+            {
+              "number": "21",
+              "label": "Swap Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Swap Lo. Return for remote Swap pushbutton switch."
+            },
+            {
+              "number": "22",
+              "label": "IRS Playback",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "IRS Playback (In). Momentary NO pushbutton to ground triggers Internal Recording System playback."
+            },
+            {
+              "number": "23",
+              "label": "Music 1 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 1 (L) (In). Differential entertainment music #1 left channel."
+            },
+            {
+              "number": "24",
+              "label": "Music 1 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 1 (R) (In). Differential entertainment music #1 right channel."
+            },
+            {
+              "number": "25",
+              "label": "Music 1 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 1 Lo. Dedicated differential music #1 ground return."
+            },
+            {
+              "number": "26",
+              "label": "Music 2 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 2 (L) (In). Differential entertainment music #2 left channel."
+            },
+            {
+              "number": "27",
+              "label": "Music 2 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 2 (R) (In). Differential entertainment music #2 right channel."
+            },
+            {
+              "number": "28",
+              "label": "Music 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 2 Lo. Dedicated differential music #2 ground return."
+            },
+            {
+              "number": "29",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "30",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RESERVED (do not connect)."
+            },
+            {
+              "number": "31",
+              "label": "Pilot Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pilot Phones (Rt) (Out). Pilot stereo headphone right channel."
+            },
+            {
+              "number": "32",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Copilot Mic Audio (In). Copilot microphone jack ring."
+            },
+            {
+              "number": "33",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Copilot Mic PTT (In). Copilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "34",
+              "label": "Copilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Mic Lo. Copilot microphone jack sleeve return."
+            },
+            {
+              "number": "35",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 1 Mic Audio (In). Passenger #1 microphone audio high."
+            },
+            {
+              "number": "36",
+              "label": "Pass 1 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 1 Mic Audio Lo. Passenger #1 microphone audio return."
+            },
+            {
+              "number": "37",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 2 Mic Audio (In). Passenger #2 microphone audio high."
+            },
+            {
+              "number": "38",
+              "label": "Pass 2 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 2 Mic Audio Lo. Passenger #2 microphone audio return."
+            },
+            {
+              "number": "39",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "40",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "41",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "42",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "43",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            },
+            {
+              "number": "44",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PDA360EX is 4-place intercom without cabin speaker amp)."
+            }
+          ]
+        },
+        {
+          "id": "usb-chg",
+          "label": "Front USB Charging",
+          "shortName": "USB",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "bottom",
+          "partNumber": "Front-Panel USB Power Charging Port (Power Only, No Data)",
+          "notes": "Front-panel USB charging port (up to 10W). Power charging only — no data interface.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "USB 5V Charge",
+              "awg": "",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Front-panel USB charging port (up to 10W). Power charging only — no data interface."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pse-pma450b",
+      "systemId": "ps-engineering",
+      "name": "PS Engineering PMA450B Audio Panel",
+      "shortName": "PMA450B",
+      "subtitle": "TSO 6-Place Stereo Audio Panel w/ Marker, IntelliAudio, BT & flightmate",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#9333ea",
+      "description": "FAA TSO-C139a/C35d/C71 certified 6-place digital audio selector panel (P/N 050-450-0601/-0602 w/ 75 MHz Marker Beacon; 050-450-0701/-0702 w/o Marker) featuring OLED display, IntelliAudio, IntelliVox stereo intercom, dual Bluetooth + PS Streamer, 4 flightmate alert triggers, 4 unswitched inputs, cabin speaker amp, and 15W/3.5A USB charger. 13.8-27.5 VDC, 5A pull-type CB.",
+      "manualRef": "PMA450B Installation & Operation Manual (200-450-0600 Rev. 6, Jun 2023), Sec 1.5-1.7 (pp. 1-3..1-5), Sec 2.4-2.9 (pp. 2-2..2-14), App B-C",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Radios & Audio (HD44)",
+          "shortName": "J1",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PMA450B J1 (44-pin HD D-Sub; male on tray, female on unit). Handles Marker Antenna (J1-1/2, -0601/-0602 only), Wired TEL (J1-3/4/5), COM 1/2, NAV 1/2, SW#1/2/Aux, flightmate Trigger #4 (J1-24) & Ack (J1-28), Unswitched 1-3, Pilot Mic/PTT, Ext Marker Lamps, and Passenger HP.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Marker Ant Hi",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Marker Antenna (In). 75 MHz marker beacon coax center conductor."
+            },
+            {
+              "number": "2",
+              "label": "Marker Ant Lo",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Marker Ant Lo. 75 MHz marker beacon coax shield."
+            },
+            {
+              "number": "3",
+              "label": "TEL Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "TEL Audio Hi (In). Wired telephone/Satcom receive audio high (always hot for ringer)."
+            },
+            {
+              "number": "4",
+              "label": "TEL Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "TEL Audio Lo. Wired telephone/Satcom receive audio return."
+            },
+            {
+              "number": "5",
+              "label": "TEL Mic Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "TEL Mic Audio (Out). Wired telephone/Satcom microphone transmit audio."
+            },
+            {
+              "number": "6",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "7",
+              "label": "SW#1 ADF In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SW#1 (ADF Audio) In. Switched audio input #1 high (500 ohm nominal)."
+            },
+            {
+              "number": "8",
+              "label": "SW#1 ADF Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SW#1 (ADF Audio) Lo. Switched audio input #1 return."
+            },
+            {
+              "number": "9",
+              "label": "COM 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 1 Audio (In). COM 1 transceiver receiver audio high (500 ohm). Connected to pilot headphone in fail-safe."
+            },
+            {
+              "number": "10",
+              "label": "COM 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 1 Audio Lo. COM 1 receiver audio return."
+            },
+            {
+              "number": "11",
+              "label": "COM 1 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 1 Mic (Out). COM 1 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "12",
+              "label": "COM 1 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 1 Mic Key (Out). COM 1 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "13",
+              "label": "COM 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 2 Audio (In). COM 2 transceiver receiver audio high (500 ohm)."
+            },
+            {
+              "number": "14",
+              "label": "COM 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 2 Audio Lo. COM 2 receiver audio return."
+            },
+            {
+              "number": "15",
+              "label": "COM 2 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 2 Mic (Out). COM 2 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "17",
+              "label": "NAV 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 1 Audio (In). NAV 1 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "18",
+              "label": "NAV 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 1 Audio Lo. NAV 1 receiver audio return."
+            },
+            {
+              "number": "19",
+              "label": "NAV 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 2 Audio (In). NAV 2 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "20",
+              "label": "NAV 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 2 Audio Lo. NAV 2 receiver audio return."
+            },
+            {
+              "number": "21",
+              "label": "SW#2 DME Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SW#2 (DME) Audio (In). Switched audio input #2 high."
+            },
+            {
+              "number": "22",
+              "label": "SW#2 DME Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SW#2 (DME) Audio Lo. Switched audio input #2 return."
+            },
+            {
+              "number": "23",
+              "label": "Aux Audio In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "(Aux) Audio* (In). Auxiliary switched audio input (present when SW2 pin 21 is on)."
+            },
+            {
+              "number": "24",
+              "label": "Alert Trigger 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ec4899",
+              "stripeColor": "",
+              "colorName": "Pink",
+              "notes": "Alert Trigger #4 (In). flightmate aural message trigger #4 (ground or voltage activated per setup)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "26",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "27",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "28",
+              "label": "Aural Msg Ack",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Aural Message Acknowledge (In). Momentary NO switch to ground acknowledges active flightmate alert."
+            },
+            {
+              "number": "29",
+              "label": "Unswitched 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #3 (In). Unswitched, unmuted aviation alert audio input #3 (500 ohm; shares J1-32 Lo)."
+            },
+            {
+              "number": "30",
+              "label": "COM 2 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 2 Mic Key (Out). COM 2 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "31",
+              "label": "Unswitched 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Audio 1 (In). Unswitched, unmuted critical alert audio #1 (e.g. EFIS voice alerts); routed to pilot headset in fail-safe."
+            },
+            {
+              "number": "32",
+              "label": "Unswitched Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched Lo. Common audio return for Unswitched #1 (J1-31) and Unswitched #3 (J1-29)."
+            },
+            {
+              "number": "33",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pilot Mic Audio (In). Pilot microphone jack ring (do not bundle with headphone wires)."
+            },
+            {
+              "number": "34",
+              "label": "Pilot Mic PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pilot Mic PTT (In). Pilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "35",
+              "label": "Pilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Mic Lo. Pilot microphone jack sleeve return (isolate jack from airframe with shoulder washers)."
+            },
+            {
+              "number": "36",
+              "label": "Ext IM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Ext IM MKR (Out). External Inner Marker (White) lamp driver output."
+            },
+            {
+              "number": "37",
+              "label": "Ext OM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Ext OM MKR (Out). External Outer Marker (Blue) lamp driver output."
+            },
+            {
+              "number": "38",
+              "label": "Ext MM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Ext MM MKR (Out). External Middle Marker (Amber) lamp driver output."
+            },
+            {
+              "number": "39",
+              "label": "MM Sense",
+              "awg": "24",
+              "breaker": "",
+              "color": "#0284c7",
+              "stripeColor": "",
+              "colorName": "Light Blue",
+              "notes": "MM Sense (Out). Middle Marker sense discrete output (autopilot/annunciator interface)."
+            },
+            {
+              "number": "40",
+              "label": "Pass HP L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass HP (L) (Out). Passenger stereo headphone left channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "41",
+              "label": "Pass HP R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass HP (R) (Out). Passenger stereo headphone right channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "42",
+              "label": "Pass HP Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass HP Lo. Passenger headphone return (isolate jacks from airframe)."
+            },
+            {
+              "number": "43",
+              "label": "Unswitched 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched 2 Lo. Audio return for Unswitched #2 (J1-44)."
+            },
+            {
+              "number": "44",
+              "label": "Unswitched 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 2 Audio (In). Unswitched, unmuted aviation alert audio input #2 (500 ohm)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Power & ICS (HD44)",
+          "shortName": "J2",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PMA450B J2 (44-pin HD D-Sub; male on tray, female on unit). Handles 13.8-27.5 VDC Power (J2-8/9, 5A pull-type CB), Ground (J2-10/11), Lighting, Pilot/Copilot HP, Copilot + Pass 1-4 Mics, Music 1/2, Unswitched #4 (J2-15), flightmate Triggers #1/#2/#3 (J2-17/19/30), Swap/Remote ICS, IRS Playback, and 4-ohm Cabin Speaker (J2-43/44).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pilot Phones Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Phones Lo. Pilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "2",
+              "label": "Copilot Phn Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Phones Lo. Copilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Copilot Phones (L) (Out). Copilot stereo headphone left channel."
+            },
+            {
+              "number": "4",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Copilot Phones (R) (Out). Copilot stereo headphone right channel."
+            },
+            {
+              "number": "5",
+              "label": "Lights Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Lights lo. Aircraft panel lighting dimmer bus ground return."
+            },
+            {
+              "number": "6",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-7 per manual)."
+            },
+            {
+              "number": "7",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-6 per manual)."
+            },
+            {
+              "number": "8",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "9",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "10",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "11",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "12",
+              "label": "PA Mute",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "PA Mute (Out). Public Address / speaker mute discrete output."
+            },
+            {
+              "number": "13",
+              "label": "Mute Inhibit",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Mute Inhibit (In). Music soft-mute inhibit input (ground to disable automatic music muting)."
+            },
+            {
+              "number": "14",
+              "label": "Mute Inhibit Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Mute Inhibit Lo. Ground return for Mute Inhibit switch."
+            },
+            {
+              "number": "15",
+              "label": "Unswitched 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #4 (In). Unswitched, unmuted aviation alert audio input #4 (connect low to convenient audio low)."
+            },
+            {
+              "number": "16",
+              "label": "Pilot Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pilot Phones (L) (Out). Pilot stereo headphone left channel (receives fail-safe COM 1 & Unsw 1)."
+            },
+            {
+              "number": "17",
+              "label": "Alert Trigger 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ec4899",
+              "stripeColor": "",
+              "colorName": "Pink",
+              "notes": "Alert Trigger #1 (In). flightmate aural message trigger #1."
+            },
+            {
+              "number": "18",
+              "label": "AUX Output",
+              "awg": "24",
+              "breaker": "",
+              "color": "#06b6d4",
+              "stripeColor": "",
+              "colorName": "Cyan",
+              "notes": "AUX output. Auxiliary logic/annunciator output."
+            },
+            {
+              "number": "19",
+              "label": "Alert Trigger 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ec4899",
+              "stripeColor": "",
+              "colorName": "Pink",
+              "notes": "Alert Trigger #2 (In). flightmate aural message trigger #2."
+            },
+            {
+              "number": "20",
+              "label": "Swap / Rem ICS",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Swap/Remote ICS (In). Momentary NO pushbutton to J2-21 / GND swaps COM 1/COM 2 TX selection."
+            },
+            {
+              "number": "21",
+              "label": "Swap Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Swap Lo. Return for remote Swap pushbutton switch."
+            },
+            {
+              "number": "22",
+              "label": "IRS Playback",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "IRS Playback (In). Momentary NO pushbutton to ground triggers Internal Recording System playback."
+            },
+            {
+              "number": "23",
+              "label": "Music 1 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 1 (L) (In). Differential entertainment music #1 left channel."
+            },
+            {
+              "number": "24",
+              "label": "Music 1 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 1 (R) (In). Differential entertainment music #1 right channel."
+            },
+            {
+              "number": "25",
+              "label": "Music 1 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 1 Lo. Dedicated differential music #1 ground return."
+            },
+            {
+              "number": "26",
+              "label": "Music 2 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 2 (L) (In). Differential entertainment music #2 left channel."
+            },
+            {
+              "number": "27",
+              "label": "Music 2 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 2 (R) (In). Differential entertainment music #2 right channel."
+            },
+            {
+              "number": "28",
+              "label": "Music 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 2 Lo. Dedicated differential music #2 ground return."
+            },
+            {
+              "number": "29",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "30",
+              "label": "Alert Trigger 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ec4899",
+              "stripeColor": "",
+              "colorName": "Pink",
+              "notes": "Alert Trigger#3 (In). flightmate aural message trigger #3."
+            },
+            {
+              "number": "31",
+              "label": "Pilot Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pilot Phones (Rt) (Out). Pilot stereo headphone right channel."
+            },
+            {
+              "number": "32",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Copilot Mic Audio (In). Copilot microphone jack ring."
+            },
+            {
+              "number": "33",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Copilot Mic PTT (In). Copilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "34",
+              "label": "Copilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Mic Lo. Copilot microphone jack sleeve return."
+            },
+            {
+              "number": "35",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 1 Mic Audio (In). Passenger #1 microphone audio high."
+            },
+            {
+              "number": "36",
+              "label": "Pass 1 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 1 Mic Audio Lo. Passenger #1 microphone audio return."
+            },
+            {
+              "number": "37",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 2 Mic Audio (In). Passenger #2 microphone audio high."
+            },
+            {
+              "number": "38",
+              "label": "Pass 2 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 2 Mic Audio Lo. Passenger #2 microphone audio return."
+            },
+            {
+              "number": "39",
+              "label": "Pass 3 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 3 Mic Audio (In). Passenger #3 microphone audio high."
+            },
+            {
+              "number": "40",
+              "label": "Pass 3 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 3 Mic Audio Lo. Passenger #3 microphone audio return."
+            },
+            {
+              "number": "41",
+              "label": "Pass 4 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 4 Mic Audio (In). Passenger #4 microphone audio high."
+            },
+            {
+              "number": "42",
+              "label": "Pass 4 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 4 Mic Audio Lo. Passenger #4 microphone audio return."
+            },
+            {
+              "number": "43",
+              "label": "Speaker Lo",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Speaker Lo (Out). Cabin cockpit speaker low return (4-8 ohm speaker; do NOT ground)."
+            },
+            {
+              "number": "44",
+              "label": "Speaker Out",
+              "awg": "20",
+              "breaker": "",
+              "color": "#d97706",
+              "stripeColor": "",
+              "colorName": "Tan",
+              "notes": "Speaker Output (Out). Cabin cockpit speaker high output (4-8 ohm speaker)."
+            }
+          ]
+        },
+        {
+          "id": "usb-chg",
+          "label": "Front USB Charging",
+          "shortName": "USB",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "bottom",
+          "partNumber": "Front-Panel USB Power Charging Port (Power Only, No Data)",
+          "notes": "Front-panel USB-C/A charging port (up to 15W / 3.5A). Power charging only — no data interface.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "USB 5V Charge",
+              "awg": "",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Front-panel USB-C/A charging port (up to 15W / 3.5A). Power charging only — no data interface."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pse-pma450c",
+      "systemId": "ps-engineering",
+      "name": "PS Engineering PMA450C Audio Panel",
+      "shortName": "PMA450C",
+      "subtitle": "TSO 6-Place Stereo Audio Panel w/ SpatialAudio, Marker & Dual BT",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#9333ea",
+      "description": "FAA TSO-C139a/C35d/C71 certified 6-place digital audio selector panel (P/N 050-450-0801 w/ 75 MHz Marker Beacon; 050-450-0901 w/o Marker) with high-contrast OLED display, IntelliAudio dimensional sound, IntelliVox stereo intercom, dual Bluetooth + PS Streamer, 4 unswitched inputs, cabin speaker amp, and 15W/3.5A USB charging port. 13.8-27.5 VDC, 5A pull-type CB.",
+      "manualRef": "PMA450C Installation & Operation Manual (200-450-0800 Rev. 4, Aug 2024), Sec 1.5-1.7 (pp. 1-2..1-4), Sec 2.4-2.9 (pp. 2-2..2-14), App B-C",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Radios & Audio (HD44)",
+          "shortName": "J1",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PMA450C J1 (44-pin HD D-Sub; male on tray, female on unit). Handles Marker Antenna (J1-1/2, -0801 only), Wired TEL (J1-3/4/5), COM 1/2, NAV 1/2, SW#1/2/Aux, Unswitched 1-3, Pilot Mic/PTT, Ext Marker Lamps, and Passenger HP. Pins 6, 16, 24-28 are No Connect.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Marker Ant Hi",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Marker Antenna (In). 75 MHz marker beacon coax center conductor."
+            },
+            {
+              "number": "2",
+              "label": "Marker Ant Lo",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Marker Ant Lo. 75 MHz marker beacon coax shield."
+            },
+            {
+              "number": "3",
+              "label": "TEL Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "TEL Audio Hi (In). Wired telephone/Satcom receive audio high (always hot for ringer)."
+            },
+            {
+              "number": "4",
+              "label": "TEL Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "TEL Audio Lo. Wired telephone/Satcom receive audio return."
+            },
+            {
+              "number": "5",
+              "label": "TEL Mic Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "TEL Mic Audio (Out). Wired telephone/Satcom microphone transmit audio."
+            },
+            {
+              "number": "6",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "7",
+              "label": "SW#1 ADF In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SW#1 (ADF Audio) In. Switched audio input #1 high (500 ohm nominal)."
+            },
+            {
+              "number": "8",
+              "label": "SW#1 ADF Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SW#1 (ADF Audio) Lo. Switched audio input #1 return."
+            },
+            {
+              "number": "9",
+              "label": "COM 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 1 Audio (In). COM 1 transceiver receiver audio high (500 ohm). Connected to pilot headphone in fail-safe."
+            },
+            {
+              "number": "10",
+              "label": "COM 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 1 Audio Lo. COM 1 receiver audio return."
+            },
+            {
+              "number": "11",
+              "label": "COM 1 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 1 Mic (Out). COM 1 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "12",
+              "label": "COM 1 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 1 Mic Key (Out). COM 1 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "13",
+              "label": "COM 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 2 Audio (In). COM 2 transceiver receiver audio high (500 ohm)."
+            },
+            {
+              "number": "14",
+              "label": "COM 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 2 Audio Lo. COM 2 receiver audio return."
+            },
+            {
+              "number": "15",
+              "label": "COM 2 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 2 Mic (Out). COM 2 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "17",
+              "label": "NAV 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 1 Audio (In). NAV 1 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "18",
+              "label": "NAV 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 1 Audio Lo. NAV 1 receiver audio return."
+            },
+            {
+              "number": "19",
+              "label": "NAV 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 2 Audio (In). NAV 2 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "20",
+              "label": "NAV 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 2 Audio Lo. NAV 2 receiver audio return."
+            },
+            {
+              "number": "21",
+              "label": "SW#2 DME Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SW#2 (DME) Audio (In). Switched audio input #2 high."
+            },
+            {
+              "number": "22",
+              "label": "SW#2 DME Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SW#2 (DME) Audio Lo. Switched audio input #2 return."
+            },
+            {
+              "number": "23",
+              "label": "Aux Audio In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "(Aux) Audio* (In). Auxiliary switched audio input (present when SW2 pin 21 is on)."
+            },
+            {
+              "number": "24",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "26",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "27",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "28",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "29",
+              "label": "Unswitched 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #3 (In). Unswitched, unmuted aviation alert audio input #3 (500 ohm; shares J1-32 Lo)."
+            },
+            {
+              "number": "30",
+              "label": "COM 2 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 2 Mic Key (Out). COM 2 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "31",
+              "label": "Unswitched 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Audio 1 (In). Unswitched, unmuted critical alert audio #1 (e.g. EFIS voice alerts); routed to pilot headset in fail-safe."
+            },
+            {
+              "number": "32",
+              "label": "Unswitched Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched Lo. Common audio return for Unswitched #1 (J1-31) and Unswitched #3 (J1-29)."
+            },
+            {
+              "number": "33",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pilot Mic Audio (In). Pilot microphone jack ring (do not bundle with headphone wires)."
+            },
+            {
+              "number": "34",
+              "label": "Pilot Mic PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pilot Mic PTT (In). Pilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "35",
+              "label": "Pilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Mic Lo. Pilot microphone jack sleeve return (isolate jack from airframe with shoulder washers)."
+            },
+            {
+              "number": "36",
+              "label": "Ext IM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Ext IM MKR (Out). External Inner Marker (White) lamp driver output."
+            },
+            {
+              "number": "37",
+              "label": "Ext OM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Ext OM MKR (Out). External Outer Marker (Blue) lamp driver output."
+            },
+            {
+              "number": "38",
+              "label": "Ext MM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Ext MM MKR (Out). External Middle Marker (Amber) lamp driver output."
+            },
+            {
+              "number": "39",
+              "label": "MM Sense",
+              "awg": "24",
+              "breaker": "",
+              "color": "#0284c7",
+              "stripeColor": "",
+              "colorName": "Light Blue",
+              "notes": "MM Sense (Out). Middle Marker sense discrete output (autopilot/annunciator interface)."
+            },
+            {
+              "number": "40",
+              "label": "Pass HP L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass HP (L) (Out). Passenger stereo headphone left channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "41",
+              "label": "Pass HP R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass HP (R) (Out). Passenger stereo headphone right channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "42",
+              "label": "Pass HP Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass HP Lo. Passenger headphone return (isolate jacks from airframe)."
+            },
+            {
+              "number": "43",
+              "label": "Unswitched 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched 2 Lo. Audio return for Unswitched #2 (J1-44)."
+            },
+            {
+              "number": "44",
+              "label": "Unswitched 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 2 Audio (In). Unswitched, unmuted aviation alert audio input #2 (500 ohm)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Power & ICS (HD44)",
+          "shortName": "J2",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PMA450C J2 (44-pin HD D-Sub; male on tray, female on unit). Handles 13.8-27.5 VDC Power (J2-8/9, 5A pull-type CB), Ground (J2-10/11), Lighting, Pilot/Copilot HP, Copilot + Pass 1-4 Mics, Music 1/2, Unswitched #4 (J2-15), Swap/Remote ICS, IRS Playback, and Cabin Speaker (J2-43/44). Pins 17, 19, 29, 30 are No Connect.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pilot Phones Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Phones Lo. Pilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "2",
+              "label": "Copilot Phn Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Phones Lo. Copilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Copilot Phones (L) (Out). Copilot stereo headphone left channel."
+            },
+            {
+              "number": "4",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Copilot Phones (R) (Out). Copilot stereo headphone right channel."
+            },
+            {
+              "number": "5",
+              "label": "Lights Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Lights lo. Aircraft panel lighting dimmer bus ground return."
+            },
+            {
+              "number": "6",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-7 per manual)."
+            },
+            {
+              "number": "7",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-6 per manual)."
+            },
+            {
+              "number": "8",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "9",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "10",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "11",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "12",
+              "label": "PA Mute",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "PA Mute (Out). Public Address / speaker mute discrete output."
+            },
+            {
+              "number": "13",
+              "label": "Mute Inhibit",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Mute Inhibit (In). Music soft-mute inhibit input (ground to disable automatic music muting)."
+            },
+            {
+              "number": "14",
+              "label": "Mute Inhibit Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Mute Inhibit Lo. Ground return for Mute Inhibit switch."
+            },
+            {
+              "number": "15",
+              "label": "Unswitched 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #4 (In). Unswitched, unmuted aviation alert audio input #4 (connect low to convenient audio low)."
+            },
+            {
+              "number": "16",
+              "label": "Pilot Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pilot Phones (L) (Out). Pilot stereo headphone left channel (receives fail-safe COM 1 & Unsw 1)."
+            },
+            {
+              "number": "17",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "18",
+              "label": "AUX Output",
+              "awg": "24",
+              "breaker": "",
+              "color": "#06b6d4",
+              "stripeColor": "",
+              "colorName": "Cyan",
+              "notes": "AUX output. Auxiliary logic/annunciator output."
+            },
+            {
+              "number": "19",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "20",
+              "label": "Swap / Rem ICS",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Swap/Remote ICS (In). Momentary NO pushbutton to J2-21 / GND swaps COM 1/COM 2 TX selection."
+            },
+            {
+              "number": "21",
+              "label": "Swap Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Swap Lo. Return for remote Swap pushbutton switch."
+            },
+            {
+              "number": "22",
+              "label": "IRS Playback",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "IRS Playback (In). Momentary NO pushbutton to ground triggers Internal Recording System playback."
+            },
+            {
+              "number": "23",
+              "label": "Music 1 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 1 (L) (In). Differential entertainment music #1 left channel."
+            },
+            {
+              "number": "24",
+              "label": "Music 1 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 1 (R) (In). Differential entertainment music #1 right channel."
+            },
+            {
+              "number": "25",
+              "label": "Music 1 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 1 Lo. Dedicated differential music #1 ground return."
+            },
+            {
+              "number": "26",
+              "label": "Music 2 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 2 (L) (In). Differential entertainment music #2 left channel."
+            },
+            {
+              "number": "27",
+              "label": "Music 2 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 2 (R) (In). Differential entertainment music #2 right channel."
+            },
+            {
+              "number": "28",
+              "label": "Music 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 2 Lo. Dedicated differential music #2 ground return."
+            },
+            {
+              "number": "29",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "30",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "31",
+              "label": "Pilot Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pilot Phones (Rt) (Out). Pilot stereo headphone right channel."
+            },
+            {
+              "number": "32",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Copilot Mic Audio (In). Copilot microphone jack ring."
+            },
+            {
+              "number": "33",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Copilot Mic PTT (In). Copilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "34",
+              "label": "Copilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Mic Lo. Copilot microphone jack sleeve return."
+            },
+            {
+              "number": "35",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 1 Mic Audio (In). Passenger #1 microphone audio high."
+            },
+            {
+              "number": "36",
+              "label": "Pass 1 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 1 Mic Audio Lo. Passenger #1 microphone audio return."
+            },
+            {
+              "number": "37",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 2 Mic Audio (In). Passenger #2 microphone audio high."
+            },
+            {
+              "number": "38",
+              "label": "Pass 2 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 2 Mic Audio Lo. Passenger #2 microphone audio return."
+            },
+            {
+              "number": "39",
+              "label": "Pass 3 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 3 Mic Audio (In). Passenger #3 microphone audio high."
+            },
+            {
+              "number": "40",
+              "label": "Pass 3 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 3 Mic Audio Lo. Passenger #3 microphone audio return."
+            },
+            {
+              "number": "41",
+              "label": "Pass 4 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 4 Mic Audio (In). Passenger #4 microphone audio high."
+            },
+            {
+              "number": "42",
+              "label": "Pass 4 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 4 Mic Audio Lo. Passenger #4 microphone audio return."
+            },
+            {
+              "number": "43",
+              "label": "Speaker Lo",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Speaker Lo (Out). Cabin cockpit speaker low return (4-8 ohm speaker; do NOT ground)."
+            },
+            {
+              "number": "44",
+              "label": "Speaker Out",
+              "awg": "20",
+              "breaker": "",
+              "color": "#d97706",
+              "stripeColor": "",
+              "colorName": "Tan",
+              "notes": "Speaker Output (Out). Cabin cockpit speaker high output (4-8 ohm speaker)."
+            }
+          ]
+        },
+        {
+          "id": "usb-chg",
+          "label": "Front USB Charging",
+          "shortName": "USB",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "bottom",
+          "partNumber": "Front-Panel USB Power Charging Port (Power Only, No Data)",
+          "notes": "Front-panel USB charging port (up to 15W / 3.5A). Power charging only — no data interface.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "USB 5V Charge",
+              "awg": "",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Front-panel USB charging port (up to 15W / 3.5A). Power charging only — no data interface."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pse-pma8000g",
+      "systemId": "ps-engineering",
+      "name": "PS Engineering PMA8000G Audio Panel",
+      "shortName": "PMA8000G",
+      "subtitle": "TSO 6-Place IntelliAudio Selector Panel w/ Marker, BT & CVR Out",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#9333ea",
+      "description": "FAA TSO-C50c/C35d/C71 certified 6-place audio selector panel (P/N 050-890-0911/-0912/-0914 w/ Marker Beacon; -0917/-0918/-0919 w/o Marker; optional IntelliPAX expansion) with IntelliAudio, IntelliVox stereo intercom, Bluetooth, flightmate, CVR output (J2-29), 4 unswitched inputs, and front USB charger. 13.8-27.5 VDC, 5A pull-type CB.",
+      "manualRef": "PMA8000G Installation & Operation Manual (200-890-0912 Rev. 20, Nov 2025), Sec 1.5-1.7 (pp. 1-2..1-4), Sec 2.4-2.8 (pp. 2-2..2-13), App B-C",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Radios & Audio (HD44)",
+          "shortName": "J1",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PMA8000G J1 (44-pin HD D-Sub; male on tray, female on unit). GMA 340 pin-compatible rack. Includes Marker Antenna (J1-1/2), Satcom TEL (J1-3/4/5), COM 1/2, NAV 1/2, ADF/DME/AUX, Unswitched 1-3, Pilot Mic/PTT, Ext Marker Lamps, and Pass HP / IntelliPAX Expansion Out.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Marker Ant Hi",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Marker Antenna (In). 75 MHz marker beacon coax center conductor."
+            },
+            {
+              "number": "2",
+              "label": "Marker Ant Lo",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Marker Ant Lo. 75 MHz marker beacon coax shield."
+            },
+            {
+              "number": "3",
+              "label": "Sat TEL Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Satellite Telephone Audio In (Hi). Wired satellite/cellular telephone receive audio."
+            },
+            {
+              "number": "4",
+              "label": "Sat TEL Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Satellite Telephone Audio Low. Wired satellite/cellular telephone audio return."
+            },
+            {
+              "number": "5",
+              "label": "Sat TEL Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Satellite Telephone Mic Audio (Out). Wired satellite/cellular telephone mic output."
+            },
+            {
+              "number": "6",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "7",
+              "label": "ADF Audio (AUX)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ADF Audio (Control with AUX) (In)."
+            },
+            {
+              "number": "8",
+              "label": "ADF Lo (AUX)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ADF Audio Lo (Control with AUX)."
+            },
+            {
+              "number": "9",
+              "label": "COM 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 1 Audio (In). COM 1 transceiver receiver audio high (500 ohm). Connected to pilot headphone in fail-safe."
+            },
+            {
+              "number": "10",
+              "label": "COM 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 1 Audio Lo. COM 1 receiver audio return."
+            },
+            {
+              "number": "11",
+              "label": "COM 1 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 1 Mic (Out). COM 1 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "12",
+              "label": "COM 1 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 1 Mic Key (Out). COM 1 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "13",
+              "label": "COM 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 2 Audio (In). COM 2 transceiver receiver audio high (500 ohm)."
+            },
+            {
+              "number": "14",
+              "label": "COM 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 2 Audio Lo. COM 2 receiver audio return."
+            },
+            {
+              "number": "15",
+              "label": "COM 2 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 2 Mic (Out). COM 2 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "17",
+              "label": "NAV 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 1 Audio (In). NAV 1 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "18",
+              "label": "NAV 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 1 Audio Lo. NAV 1 receiver audio return."
+            },
+            {
+              "number": "19",
+              "label": "NAV 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Nav 2 Audio (In). NAV 2 receiver audio high (500 ohm)."
+            },
+            {
+              "number": "20",
+              "label": "NAV 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Nav 2 Audio Lo. NAV 2 receiver audio return."
+            },
+            {
+              "number": "21",
+              "label": "DME Audio (AUX)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "DME Audio (Control with AUX) (In)."
+            },
+            {
+              "number": "22",
+              "label": "DME Lo (AUX)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "DME Audio Lo (Control with AUX)."
+            },
+            {
+              "number": "23",
+              "label": "AUX Input",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "AUX input (Control with AUX) (In)."
+            },
+            {
+              "number": "24",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved (do not connect)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "26",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "27",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect."
+            },
+            {
+              "number": "28",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved (do not connect)."
+            },
+            {
+              "number": "29",
+              "label": "Unswitched 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 3 Audio (In). Unswitched, unmuted aviation alert audio #3 (crew HP & speaker)."
+            },
+            {
+              "number": "30",
+              "label": "COM 2 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 2 Mic Key (Out). COM 2 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "31",
+              "label": "Unswitched 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 1 Audio (In). Unswitched, unmuted alert audio #1 (pilot HP in fail-safe & speaker)."
+            },
+            {
+              "number": "32",
+              "label": "Unswitched Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched Lo. Common audio return for Unswitched #1 (J1-31) and Unswitched #3 (J1-29)."
+            },
+            {
+              "number": "33",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pilot Mic Audio (In). Pilot microphone jack ring (do not bundle with headphone wires)."
+            },
+            {
+              "number": "34",
+              "label": "Pilot Mic PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pilot Mic PTT (In). Pilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "35",
+              "label": "Pilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Mic Lo. Pilot microphone jack sleeve return (isolate jack from airframe with shoulder washers)."
+            },
+            {
+              "number": "36",
+              "label": "Ext IM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Ext IM MKR (Out). External Inner Marker (White) lamp driver output."
+            },
+            {
+              "number": "37",
+              "label": "Ext OM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Ext OM MKR (Out). External Outer Marker (Blue) lamp driver output."
+            },
+            {
+              "number": "38",
+              "label": "Ext MM MKR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Ext MM MKR (Out). External Middle Marker (Amber) lamp driver output."
+            },
+            {
+              "number": "39",
+              "label": "MM Sense",
+              "awg": "24",
+              "breaker": "",
+              "color": "#0284c7",
+              "stripeColor": "",
+              "colorName": "Light Blue",
+              "notes": "MM Sense (Out). Middle Marker sense discrete output (autopilot/annunciator interface)."
+            },
+            {
+              "number": "40",
+              "label": "Pass HP L / Exp",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass HP (L)/Exp. Audio Out (L). Passenger left HP or IntelliPAX expansion audio left."
+            },
+            {
+              "number": "41",
+              "label": "Pass HP R / Exp",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass HP (R)/Exp. Audio Out (R). Passenger right HP or IntelliPAX expansion audio right."
+            },
+            {
+              "number": "42",
+              "label": "Pass HP Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass HP Lo. Passenger headphone return (isolate jacks from airframe)."
+            },
+            {
+              "number": "43",
+              "label": "Unswitched 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched 2 Lo. Audio return for Unswitched #2 (J1-44)."
+            },
+            {
+              "number": "44",
+              "label": "Unswitched 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 2 Audio (In). Unswitched, unmuted aviation alert audio input #2 (500 ohm)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Power & ICS (HD44)",
+          "shortName": "J2",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PMA8000G J2 (44-pin HD D-Sub; male on tray, female on unit). Includes 13.8-27.5 VDC Power (J2-8/9, 5A pull-type CB), Ground (J2-10/11), Lighting, Pilot/Copilot HP, Copilot + Pass 1-4 Mics (or IntelliPAX Expansion), Music 1/2, CVR Out (J2-29), Unswitched #4 (J2-15), Swap, Playback, and Cabin Speaker (J2-43/44).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pilot Phones Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Phones Lo. Pilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "2",
+              "label": "Copilot Phn Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Phones Lo. Copilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Copilot Phones (L) (Out). Copilot stereo headphone left channel."
+            },
+            {
+              "number": "4",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Copilot Phones (R) (Out). Copilot stereo headphone right channel."
+            },
+            {
+              "number": "5",
+              "label": "Lights Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Lights lo. Aircraft panel lighting dimmer bus ground return."
+            },
+            {
+              "number": "6",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-7 per manual)."
+            },
+            {
+              "number": "7",
+              "label": "14/28V Lights",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "14/28 V Lights (In). Panel backlighting dimmer bus input (tie with J2-6 per manual)."
+            },
+            {
+              "number": "8",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "9",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 5A pull-type circuit breaker)."
+            },
+            {
+              "number": "10",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "11",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "12",
+              "label": "PA Mute",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "PA Mute (Out). Public Address / speaker mute discrete output."
+            },
+            {
+              "number": "13",
+              "label": "Mute #2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Mute #2 (In). Music #2 mute inhibit control."
+            },
+            {
+              "number": "14",
+              "label": "Mute #2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Mute #2 (return). Music #2 mute inhibit return."
+            },
+            {
+              "number": "15",
+              "label": "Unswitched 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 4 Audio (In). Unswitched, unmuted aviation alert audio #4."
+            },
+            {
+              "number": "16",
+              "label": "Pilot Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pilot Phones (L) (Out). Pilot stereo headphone left channel (receives fail-safe COM 1 & Unsw 1)."
+            },
+            {
+              "number": "17",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved (do not connect)."
+            },
+            {
+              "number": "18",
+              "label": "AUX Logic Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "#06b6d4",
+              "stripeColor": "",
+              "colorName": "Cyan",
+              "notes": "AUX logic output."
+            },
+            {
+              "number": "19",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved (do not connect)."
+            },
+            {
+              "number": "20",
+              "label": "Swap / ICS Rem",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Swap/ICS Remote (In). Momentary NO switch to J2-21 swaps COM 1/COM 2 TX."
+            },
+            {
+              "number": "21",
+              "label": "Swap Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Swap Lo. Return for remote Swap pushbutton switch."
+            },
+            {
+              "number": "22",
+              "label": "Playback",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Playback (In). Momentary NO switch to ground triggers IRS digital recorder playback."
+            },
+            {
+              "number": "23",
+              "label": "Music 1 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 1 (L) (In). Differential entertainment music #1 left channel."
+            },
+            {
+              "number": "24",
+              "label": "Music 1 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 1 (R) (In). Differential entertainment music #1 right channel."
+            },
+            {
+              "number": "25",
+              "label": "Music 1 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 1 Lo. Dedicated differential music #1 ground return."
+            },
+            {
+              "number": "26",
+              "label": "Music 2 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 2 (L) (In). Differential entertainment music #2 left channel."
+            },
+            {
+              "number": "27",
+              "label": "Music 2 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 2 (R) (In). Differential entertainment music #2 right channel."
+            },
+            {
+              "number": "28",
+              "label": "Music 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 2 Lo. Dedicated differential music #2 ground return."
+            },
+            {
+              "number": "29",
+              "label": "CVR Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "#06b6d4",
+              "stripeColor": "",
+              "colorName": "Cyan",
+              "notes": "CVR Out. Cockpit Voice Recorder audio output."
+            },
+            {
+              "number": "30",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved (do not connect)."
+            },
+            {
+              "number": "31",
+              "label": "Pilot Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pilot Phones (Rt) (Out). Pilot stereo headphone right channel."
+            },
+            {
+              "number": "32",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Copilot Mic Audio (In). Copilot microphone jack ring."
+            },
+            {
+              "number": "33",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Copilot Mic PTT (In). Copilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "34",
+              "label": "Copilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Mic Lo. Copilot microphone jack sleeve return."
+            },
+            {
+              "number": "35",
+              "label": "Pass 1 Mic / Exp",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 1 Mic Audio/Exp Audio. In. Passenger 1 mic or IntelliPAX expansion audio in."
+            },
+            {
+              "number": "36",
+              "label": "Pass 1 Lo / Exp",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 1 Mic Audio Lo/ Exp Lo."
+            },
+            {
+              "number": "37",
+              "label": "Pass 2 Mic / Exp",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 2 Mic Audio/Exp Audio In. Passenger 2 mic or IntelliPAX expansion audio in."
+            },
+            {
+              "number": "38",
+              "label": "Pass 2 Lo / Exp",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 2 Mic Audio Lo/Exp Lo."
+            },
+            {
+              "number": "39",
+              "label": "Pass 3 Mic / Pwr",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 3 Mic Audio/Exp Power Out. Passenger 3 mic or IntelliPAX expansion power out."
+            },
+            {
+              "number": "40",
+              "label": "Pass 3 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 3 Mic Audio Lo. Passenger #3 microphone audio return."
+            },
+            {
+              "number": "41",
+              "label": "Pass 4 Mic / Pwr",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 4 Mic Audio/Exp Power Out. Passenger 4 mic or IntelliPAX expansion power out."
+            },
+            {
+              "number": "42",
+              "label": "Pass 4 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 4 Mic Audio Lo. Passenger #4 microphone audio return."
+            },
+            {
+              "number": "43",
+              "label": "Speaker Lo",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Speaker Lo (Out). Cabin cockpit speaker low return (4-8 ohm speaker; do NOT ground)."
+            },
+            {
+              "number": "44",
+              "label": "Speaker Out",
+              "awg": "20",
+              "breaker": "",
+              "color": "#d97706",
+              "stripeColor": "",
+              "colorName": "Tan",
+              "notes": "Speaker Output (Out). Cabin cockpit speaker high output (4-8 ohm speaker)."
+            }
+          ]
+        },
+        {
+          "id": "usb-chg",
+          "label": "Front USB Charging",
+          "shortName": "USB",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "bottom",
+          "partNumber": "Front-Panel USB Power Charging Port (Power Only, No Data)",
+          "notes": "Front-panel USB charging port (power charging only, no data interface).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "USB 5V Charge",
+              "awg": "",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Front-panel USB charging port (power charging only, no data interface)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pse-pm3000",
+      "systemId": "ps-engineering",
+      "name": "PS Engineering PM3000 / PM3000A Stereo Intercom",
+      "shortName": "PM3000 / PM3000A",
+      "subtitle": "TSO 4-Place Panel-Mount Stereo Intercom (P/N 11931A)",
+      "category": "Radio / Audio",
+      "isMain": false,
+      "color": "#9333ea",
+      "description": "FAA TSO-approved 4-place panel-mount high-fidelity stereo intercom (P/N 11931A) with VOX squelch, SoftMute entertainment input, ISO/ALL modes, automatic fail-safe to aircraft radio, and 2 unswitched alert inputs (11931A/11933A). 13.8-27.5 VDC (<200 mA), 1A circuit breaker.",
+      "manualRef": "PM3000A Installation & Operation Manual (200-193-0006 Rev. 1), Sec I-II (pp. 1-4), App D (pp. 9, 11)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Main Intercom (D25)",
+          "shortName": "J1",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male on Unit (Mates w/ Female Harness Plug)",
+          "notes": "Single DB-25 male unit connector. Use MIL-22759/27500 minimum 24 AWG shielded wire; separate mic and headphone shields; connect shields at intercom end only; isolate all jacks from airframe with shoulder washers.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Aircraft GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground. Primary DC ground return and shield ground star point (intercom end only)."
+            },
+            {
+              "number": "2",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 2 Mic Hi (In). Passenger #2 microphone audio high (shielded twisted pair; lo to pin 1)."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Copilot Mic Hi (In). Copilot microphone audio high (separate shielded cable from headphones)."
+            },
+            {
+              "number": "4",
+              "label": "Unswitched 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Input 2 (In). Unswitched aviation alert audio #2 (P/N 11931A & 11933A only; 510 ohm)."
+            },
+            {
+              "number": "5",
+              "label": "Lighting Ctrl",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Lighting Control (In). Dimmer connection (14 VDC default; remove internal Jumper 2 for 28 VDC; 11931A/11933A only)."
+            },
+            {
+              "number": "6",
+              "label": "Pass 2 Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass 2 Phones (R) (Out). Passenger #2 stereo headphone right channel."
+            },
+            {
+              "number": "7",
+              "label": "Pass 1 Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass 1 Audio (R) (Out). Passenger #1 stereo headphone right channel."
+            },
+            {
+              "number": "8",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Copilot Phones (R) (Out). Copilot stereo headphone right channel."
+            },
+            {
+              "number": "9",
+              "label": "Pilot Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pilot Phones (R) (Out). Pilot stereo headphone right channel (carries failsafe radio audio)."
+            },
+            {
+              "number": "10",
+              "label": "Pilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pilot PTT (In). Pilot push-to-talk switch (ground to transmit on aircraft radio)."
+            },
+            {
+              "number": "11",
+              "label": "Music In R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music Input (R) (In). Entertainment stereo music input right channel."
+            },
+            {
+              "number": "12",
+              "label": "A/C Radio PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "A/C Radio PTT (Out). Aircraft COM radio push-to-talk output (keyed by pilot or copilot PTT)."
+            },
+            {
+              "number": "13",
+              "label": "Power 11-33V",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Power (11-33 VDC) (In). Primary power input (13.8-27.5 VDC nominal, <200 mA, 1A CB/fuse required)."
+            },
+            {
+              "number": "14",
+              "label": "A/C Radio Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "A/C Radio Input (In). Aircraft COM transceiver headphone audio high (1000 ohm typical; failsafe to pilot R)."
+            },
+            {
+              "number": "15",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 1 Mic Hi (In). Passenger #1 microphone audio high."
+            },
+            {
+              "number": "16",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Copilot PTT (In). Copilot push-to-talk switch (ground to transmit; overrides pilot PTT)."
+            },
+            {
+              "number": "17",
+              "label": "Unswitched 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Input 1 (In). Unswitched aviation alert audio #1 (provided to pilot headset in fail-safe; 11931A/11933A only)."
+            },
+            {
+              "number": "18",
+              "label": "Music Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music Lo. Floating music audio ground return on P/N 11931A/11933A (tie to pin 1 on legacy 11931/11933)."
+            },
+            {
+              "number": "19",
+              "label": "Pass 2 Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass 2 Phones (L) (Out). Passenger #2 stereo headphone left channel."
+            },
+            {
+              "number": "20",
+              "label": "Pass 1 Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass 1 Audio (L) (Out). Passenger #1 stereo headphone left channel."
+            },
+            {
+              "number": "21",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Copilot Phones (L) (Out). Copilot stereo headphone left channel."
+            },
+            {
+              "number": "22",
+              "label": "Pilot Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pilot Phones (L) (Out). Pilot stereo headphone left channel."
+            },
+            {
+              "number": "23",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pilot Mic Audio Hi (In). Pilot microphone audio high (wired via failsafe relay to A/C radio when off)."
+            },
+            {
+              "number": "24",
+              "label": "Music In L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music Input (L) (In). Entertainment stereo music input left channel."
+            },
+            {
+              "number": "25",
+              "label": "A/C Mic Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "A/C Mic Audio Hi (Out). Aircraft COM radio microphone audio output."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pse-pac15ex",
+      "systemId": "ps-engineering",
+      "name": "PS Engineering PAC15EX Remote Audio Controller",
+      "shortName": "PAC15EX",
+      "subtitle": "Remote-Mounted EFIS-Controlled Dual-COM Audio Controller & 4-Place ICS",
+      "category": "Radio / Audio",
+      "isMain": false,
+      "color": "#9333ea",
+      "description": "Remote/blind-mounted experimental audio selector panel and 4-place stereo intercom (P/N 050-015-0100) controlled via RS-232 from an EFIS/MFD (J2-17 RXD, J2-29 TX). Supports dual COM transceivers with Split/Swap, 2 Aux audio inputs, 4 unswitched alert inputs, and 2 differential stereo music inputs. 13.8-27.5 VDC, 3A pull-type CB.",
+      "manualRef": "PAC15EX Installation & Operation Manual (200-015-0000 Rev. 1, Jan 2014), Sec 1.5-1.7 (pp. 1-2..1-3), Sec 2.4-2.10 (pp. 2-3..2-10), App B-C",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Radios & Audio (HD44)",
+          "shortName": "J1",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PAC15EX J1 (44-pin HD D-Sub; male on tray, female on unit). Handles COM 1/2 audio/mic/PTT, Aux 1/2 audio, Unswitched 1-3 (dedicated J1-22 Lo for Unsw #3), Pilot Mic/PTT, and Passenger Stereo HP.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "2",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "3",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "4",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "5",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "6",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "7",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "8",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "9",
+              "label": "COM 1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 1 Audio (In). COM 1 transceiver receiver audio high (500 ohm). Connected to pilot headphone in fail-safe."
+            },
+            {
+              "number": "10",
+              "label": "COM 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 1 Audio Lo. COM 1 receiver audio return."
+            },
+            {
+              "number": "11",
+              "label": "COM 1 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 1 Mic (Out). COM 1 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "12",
+              "label": "COM 1 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 1 Mic Key (Out). COM 1 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "13",
+              "label": "COM 2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Com 2 Audio (In). COM 2 transceiver receiver audio high (500 ohm)."
+            },
+            {
+              "number": "14",
+              "label": "COM 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Com 2 Audio Lo. COM 2 receiver audio return."
+            },
+            {
+              "number": "15",
+              "label": "COM 2 Mic",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Com 2 Mic (Out). COM 2 transceiver microphone audio output (MIL-C-27500 shielded)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "17",
+              "label": "Aux 1 Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Aux 1 Audio (In). Auxiliary switched audio input #1 (e.g. NAV 1 / EFIS)."
+            },
+            {
+              "number": "18",
+              "label": "Aux 1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Aux 1 Audio Lo. Auxiliary switched audio input #1 return."
+            },
+            {
+              "number": "19",
+              "label": "Aux 2 Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Aux 2 Audio (In). Auxiliary switched audio input #2 (e.g. NAV 2)."
+            },
+            {
+              "number": "20",
+              "label": "Aux 2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Aux 2 Audio Lo. Auxiliary switched audio input #2 return."
+            },
+            {
+              "number": "21",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "22",
+              "label": "Unswitched 3 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched #3 Lo. Dedicated audio return for Unswitched #3 (J1-29)."
+            },
+            {
+              "number": "23",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "24",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "26",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "27",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "28",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "29",
+              "label": "Unswitched 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #3 (In). Unswitched, unmuted aviation alert audio input #3 (500 ohm; shares J1-32 Lo)."
+            },
+            {
+              "number": "30",
+              "label": "COM 2 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Com 2 Mic Key (Out). COM 2 transceiver push-to-talk (active low to ground)."
+            },
+            {
+              "number": "31",
+              "label": "Unswitched 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Audio 1 (In). Unswitched, unmuted critical alert audio #1 (e.g. EFIS voice alerts); routed to pilot headset in fail-safe."
+            },
+            {
+              "number": "32",
+              "label": "Unswitched Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched Lo. Common audio return for Unswitched #1 (J1-31) and Unswitched #3 (J1-29)."
+            },
+            {
+              "number": "33",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pilot Mic Audio (In). Pilot microphone jack ring (do not bundle with headphone wires)."
+            },
+            {
+              "number": "34",
+              "label": "Pilot Mic PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pilot Mic PTT (In). Pilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "35",
+              "label": "Pilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Mic Lo. Pilot microphone jack sleeve return (isolate jack from airframe with shoulder washers)."
+            },
+            {
+              "number": "36",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "37",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "38",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "39",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX remote audio controller)."
+            },
+            {
+              "number": "40",
+              "label": "Pass HP L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass HP (L) (Out). Passenger stereo headphone left channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "41",
+              "label": "Pass HP R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass HP (R) (Out). Passenger stereo headphone right channel (150 ohm stereo headsets)."
+            },
+            {
+              "number": "42",
+              "label": "Pass HP Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass HP Lo. Passenger headphone return (isolate jacks from airframe)."
+            },
+            {
+              "number": "43",
+              "label": "Unswitched 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched 2 Lo. Audio return for Unswitched #2 (J1-44)."
+            },
+            {
+              "number": "44",
+              "label": "Unswitched 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched 2 Audio (In). Unswitched, unmuted aviation alert audio input #2 (500 ohm)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Power & ICS (HD44)",
+          "shortName": "J2",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on Unit (Mates w/ Male Tray Connector Kit 120-891-2045)",
+          "notes": "PAC15EX J2 (44-pin HD D-Sub; male on tray, female on unit). Handles 13.8-27.5 VDC Power (J2-8/9, 3A pull-type CB), Ground (J2-10/11), RS-232 EFIS Control (J2-17 RXD, J2-29 TX), Pilot/Copilot HP, Copilot/Pass 1-2 Mics, Music 1/2, Unswitched #4 (J2-15/40), and Swap (J2-20).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pilot Phones Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pilot Phones Lo. Pilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "2",
+              "label": "Copilot Phn Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Phones Lo. Copilot stereo headphone jack sleeve return (isolate jack from airframe)."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Copilot Phones (L) (Out). Copilot stereo headphone left channel."
+            },
+            {
+              "number": "4",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Copilot Phones (R) (Out). Copilot stereo headphone right channel."
+            },
+            {
+              "number": "5",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "6",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "7",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "8",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "3A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 3A pull-type circuit breaker)."
+            },
+            {
+              "number": "9",
+              "label": "Aircraft Power",
+              "awg": "20",
+              "breaker": "3A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (In). 13.8-27.5 VDC primary power (tie J2-8 & J2-9 to 3A pull-type circuit breaker)."
+            },
+            {
+              "number": "10",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "11",
+              "label": "Aircraft GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground. Primary DC power ground return (tie J2-10 & J2-11 to airframe ground)."
+            },
+            {
+              "number": "12",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "13",
+              "label": "Music 2 Mute Inh",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Music 2 Mute Inhibit (In). Ground to inhibit SoftMute on Music 2."
+            },
+            {
+              "number": "14",
+              "label": "Mus 2 Mute Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 2 Mute Inhibit Lo. Ground return for Music 2 Mute Inhibit."
+            },
+            {
+              "number": "15",
+              "label": "Unswitched 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched #4 (In). Unswitched, unmuted aviation alert audio input #4 (connect low to convenient audio low)."
+            },
+            {
+              "number": "16",
+              "label": "Pilot Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pilot Phones (L) (Out). Pilot stereo headphone left channel (receives fail-safe COM 1 & Unsw 1)."
+            },
+            {
+              "number": "17",
+              "label": "RS-232 RXD",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "RS232 RXD (In). RS-232 serial control receive from EFIS/MFD."
+            },
+            {
+              "number": "18",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "19",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "20",
+              "label": "Swap",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Swap (In). Momentary NO switch to ground swaps COM 1 and COM 2 TX."
+            },
+            {
+              "number": "21",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "22",
+              "label": "Music 1 All HS",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Music 1 All Headsets (In). Discrete control distributing Music 1 to all headsets."
+            },
+            {
+              "number": "23",
+              "label": "Music 1 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 1 (L) (In). Differential entertainment music #1 left channel."
+            },
+            {
+              "number": "24",
+              "label": "Music 1 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 1 (R) (In). Differential entertainment music #1 right channel."
+            },
+            {
+              "number": "25",
+              "label": "Music 1 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 1 Lo. Dedicated differential music #1 ground return."
+            },
+            {
+              "number": "26",
+              "label": "Music 2 L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music 2 (L) (In). Differential entertainment music #2 left channel."
+            },
+            {
+              "number": "27",
+              "label": "Music 2 R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music 2 (R) (In). Differential entertainment music #2 right channel."
+            },
+            {
+              "number": "28",
+              "label": "Music 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music 2 Lo. Dedicated differential music #2 ground return."
+            },
+            {
+              "number": "29",
+              "label": "RS-232 TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "RS232 TX (Out). RS-232 serial control transmit to EFIS/MFD."
+            },
+            {
+              "number": "30",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "31",
+              "label": "Pilot Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pilot Phones (Rt) (Out). Pilot stereo headphone right channel."
+            },
+            {
+              "number": "32",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Copilot Mic Audio (In). Copilot microphone jack ring."
+            },
+            {
+              "number": "33",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Copilot Mic PTT (In). Copilot push-to-talk switch (ground to key active COM)."
+            },
+            {
+              "number": "34",
+              "label": "Copilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Copilot Mic Lo. Copilot microphone jack sleeve return."
+            },
+            {
+              "number": "35",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 1 Mic Audio (In). Passenger #1 microphone audio high."
+            },
+            {
+              "number": "36",
+              "label": "Pass 1 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 1 Mic Audio Lo. Passenger #1 microphone audio return."
+            },
+            {
+              "number": "37",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 2 Mic Audio (In). Passenger #2 microphone audio high."
+            },
+            {
+              "number": "38",
+              "label": "Pass 2 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pass 2 Mic Audio Lo. Passenger #2 microphone audio return."
+            },
+            {
+              "number": "39",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "40",
+              "label": "Unswitched 4 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Unswitched #4 Lo. Dedicated audio return for Unswitched #4 (J2-15)."
+            },
+            {
+              "number": "41",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "42",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "43",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            },
+            {
+              "number": "44",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (PAC15EX is remote-mounted, EFIS-controlled via RS-232)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pse-pri30ex",
+      "systemId": "ps-engineering",
+      "name": "PS Engineering PRI30EX Remote Intercom",
+      "shortName": "PRI30EX",
+      "subtitle": "Remote EFIS-Controlled 4-Place Stereo Intercom (P/N 050-310-0101)",
+      "category": "Radio / Audio",
+      "isMain": false,
+      "color": "#9333ea",
+      "description": "Remote/blind-mounted experimental 4-place high-fidelity stereo intercom (P/N 050-310-0101) controlled via RS-232 from an EFIS/MFD (pins 6 & 19). Features automatic fail-safe to aircraft radio, SoftMute music input, and 3 unswitched 510-ohm alert inputs. 13.8-27.5 VDC (<200 mA), 1A circuit breaker.",
+      "manualRef": "PRI30EX Remote Intercom Installation & Operation Manual (200-310-0000 New, Jun 2013), Sec I-II (pp. 1-1..2-3), App B-C",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Remote ICS (D25)",
+          "shortName": "J1",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male on Unit (Mates w/ Female Kit 425-025-0010 / Sockets 425-020-5090)",
+          "notes": "Single DB-25 male unit connector. Use MIL-22759/27500 minimum 24 AWG shielded wire; separate mic and headphone cables; connect shields at intercom end only; isolate all jacks from airframe.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Aircraft GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground. Primary DC ground return and shield termination star point (intercom end only)."
+            },
+            {
+              "number": "2",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 2 Mic Hi (In). Passenger #2 microphone audio high."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Copilot Mic Hi (In). Copilot microphone audio high."
+            },
+            {
+              "number": "4",
+              "label": "Unswitched 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Input 2 (In). Unswitched aviation alert audio #2 (510 ohm)."
+            },
+            {
+              "number": "5",
+              "label": "Unswitched 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Input 3 (In). Unswitched aviation alert audio #3 (510 ohm)."
+            },
+            {
+              "number": "6",
+              "label": "RS-232 (A/B)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "RS232 (A) per App B / RS232(B) per App C. Serial control data line to EFIS/MFD data bus (paired with pin 19)."
+            },
+            {
+              "number": "7",
+              "label": "Pass Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pass 1 Audio (R) / Pass Phone Audio (R) (Out). Passenger stereo headphone right channel (parallel Pass 1 & 2)."
+            },
+            {
+              "number": "8",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Copilot Phones (R) (Out). Copilot stereo headphone right channel."
+            },
+            {
+              "number": "9",
+              "label": "Pilot Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Pilot Phones (R) (Out). Pilot stereo headphone right channel (carries failsafe audio)."
+            },
+            {
+              "number": "10",
+              "label": "Pilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pilot PTT (In). Pilot push-to-talk switch (ground to transmit)."
+            },
+            {
+              "number": "11",
+              "label": "Music In R",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Music Input (R) (In). Entertainment stereo music input right channel."
+            },
+            {
+              "number": "12",
+              "label": "A/C Radio PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "A/C Radio PTT (Out). Aircraft COM radio push-to-talk output."
+            },
+            {
+              "number": "13",
+              "label": "Power 11-33V",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Power (11-33 VDC) (In). Primary power input (13.8-27.5 VDC nominal, <200 mA, 1A CB required)."
+            },
+            {
+              "number": "14",
+              "label": "A/C Radio Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "A/C Radio Input (In). Aircraft COM transceiver headphone audio high (1000 ohm typical)."
+            },
+            {
+              "number": "15",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pass 1 Mic Hi (In). Passenger #1 microphone audio high."
+            },
+            {
+              "number": "16",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Copilot PTT (In). Copilot push-to-talk switch (overrides pilot PTT)."
+            },
+            {
+              "number": "17",
+              "label": "Unswitched 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Unswitched Input 1 (In). Unswitched aviation alert audio #1 (510 ohm; provided to pilot headset in fail-safe)."
+            },
+            {
+              "number": "18",
+              "label": "Music Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Music Lo. Floating music audio ground return."
+            },
+            {
+              "number": "19",
+              "label": "RS-232 (B/A)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "RS232(B) per App B / RS232(A) per App C. Serial control data line to EFIS/MFD data bus (paired with pin 6)."
+            },
+            {
+              "number": "20",
+              "label": "Pass Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pass 1 Audio (L) / Pass Phone Audio (L) (Out). Passenger stereo headphone left channel (parallel Pass 1 & 2)."
+            },
+            {
+              "number": "21",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Copilot Phones (L) (Out). Copilot stereo headphone left channel."
+            },
+            {
+              "number": "22",
+              "label": "Pilot Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pilot Phones (L) (Out). Pilot stereo headphone left channel."
+            },
+            {
+              "number": "23",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Pilot Mic Audio Hi (In). Pilot microphone audio high."
+            },
+            {
+              "number": "24",
+              "label": "Music In L",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Music Input (L) (In). Entertainment stereo music input left channel."
+            },
+            {
+              "number": "25",
+              "label": "A/C Mic Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "A/C Mic Audio Hi (Out). Aircraft COM radio microphone audio output."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

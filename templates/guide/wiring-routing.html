@@ -3,7 +3,7 @@
                         <li><strong>Drag-to-Wire (<code>Select</code> or <code>Wire</code> mode):</strong> Press on any pin and drag to a target pin or termination (snaps within <code>18px</code> with a green ring). Releasing on open canvas (<code>&gt; 18</code> world px) automatically creates a grid-snapped <strong>External</strong> termination.</li>
                         <li><strong>Click-to-Wire (<code>Wire</code> mode <kbd>W</kbd>):</strong> Click a start pin, move to preview the orthogonal route, and click a target pin, termination, or open canvas (<kbd>Esc</kbd> cancels). You can also start wires from existing terminations in <code>Wire</code> mode.</li>
                         <li><strong>Many-to-Many Wiring:</strong> Pins support multiple spliced wires with staggered exit stubs. Self-connections are prevented, and unwired pins are excluded from snap targets while <strong>◌ Hide Unpopulated Pins</strong> is active.</li>
-                        <li><strong>⚡ Auto-Connect Mode:</strong> Wire all matching pin numbers (case-insensitive) between two connectors in one undoable step—via <strong>⚡ Auto-Connect</strong> in the Connector Inspector, right-click → <strong>⚡ Auto-Connect to…</strong>, or direct 1-click right-click → <strong>⚡ Auto-Connect from &lt;SrcBox&gt; · &lt;SrcConn&gt;</strong> when a source connector is already selected.</li>
+                        <li><strong>⚡ Auto-Connect Mode:</strong> Wire all matching pin numbers (case-insensitive) between two connectors in one undoable step—via <strong>⚡ Auto-Connect</strong> in the Connector Inspector, right-click → <strong>⚡ Auto-Connect to…</strong>, or direct 1-click right-click → <strong>⚡ Auto-Connect from &lt;SrcBox&gt; · &lt;SrcConn&gt;</strong> when a source connector is already selected. <em>(To wire entire avionics panels automatically across CAN, SV-NET, RS-232, ARINC 429, audio, and engine sensor packs, see <a href="/guide/auto-wire{{ guide_qs }}">Automatic Panel Wiring (Auto-Wire)</a>.)</em></li>
                     </ul>
 
                     <h3 id="new-wire-style-palette">New Wire Style Palette</h3>
@@ -38,8 +38,8 @@
                     </div>
 
                     <div class="guide-callout tip">
-                        <span class="guide-callout-title">Tip — Pin-Color Inheritance</span>
-                        Drawing a wire on the canvas from a pin with an assigned Pin Color automatically inherits that pin's solid and stripe color (while using the Left Palette's AWG and Shielded defaults). Wiring from <strong>📋 Components</strong> view checks the source pin's AWG &amp; color first, then the destination pin's, then the palette defaults.
+                        <span class="guide-callout-title">Tip — Automatic Pin Wire-Color, Stripe &amp; AWG Inheritance</span>
+                        Pins from the <a href="/guide/avionics-library{{ guide_qs }}">Avionics Parts Library</a>—and any custom pin with an assigned Pin Color or AWG—carry solid color, tracer stripe, harness color name, and gauge metadata. Drawing a wire on the canvas from such a pin automatically inherits that pin's solid color, stripe color, and AWG (falling back to the Left Palette's New Wire Style defaults when unspecified). Wiring from <strong>📋 Components</strong> view checks the source pin's AWG &amp; color first, then the destination pin's, then the palette defaults.
                     </div>
 
                     <h3 id="routing-parallel-ribbons-auto-deconfliction-waypoints">Routing, Parallel Ribbons, Auto-Deconfliction &amp; Waypoints</h3>

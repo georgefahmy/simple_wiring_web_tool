@@ -6,6 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py catalog.py db.py starter_project.py admin_insights.py guide_content.py ./
+COPY avionics_library ./avionics_library
 COPY templates ./templates
 COPY static ./static
 COPY data ./data

@@ -47,11 +47,11 @@ def test_starter_wiring_json_structure():
 
 
 def test_no_project_branding_leaks():
-    skip_dirs = {".git", "__pycache__", ".pytest_cache", "backups"}
+    skip_dirs = {".git", "__pycache__", ".pytest_cache", "backups", "installation_manuals"}
     for root, dirs, files in os.walk(PROJECT_DIR):
         dirs[:] = [d for d in dirs if d not in skip_dirs]
         for fname in files:
-            if fname.endswith((".pyc", ".png", ".jpg", ".db", ".db-wal", ".db-shm", ".log")):
+            if fname.endswith((".pyc", ".png", ".jpg", ".pdf", ".db", ".db-wal", ".db-shm", ".log")):
                 continue
             fpath = os.path.join(root, fname)
             if os.path.abspath(fpath) == os.path.abspath(__file__):
@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "2.8.0"
+    assert mod.APP_VERSION == "3.0.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -85,7 +85,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v2.8.0" in r_root.data
+    assert b"v3.0.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -96,7 +96,9 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b"wireGroupShowLabelCheck" in r_root.data
     assert b"toggleDimWiresBtn" in r_root.data
     assert b"toggleLockPositionsBtn" in r_root.data
-    assert b"lockPositionsBtn" in r_root.data
+    assert b'id="lockPositionsBtn"' not in r_root.data
+    assert b'id="autoWireBtn"' not in r_root.data
+    assert b'id="paletteAutoWireBtn"' in r_root.data
     assert b"toggleHideUnpopulatedPinsBtn" in r_root.data
     assert b"viewOptionsMenuBtn" in r_root.data
     assert b"viewOptionsMenu" in r_root.data
@@ -143,19 +145,22 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_guide = client.get("/guide")
     assert r_guide.status_code == 200
-    assert b"v2.8.0" in r_guide.data
+    assert b"v3.0.0" in r_guide.data
     assert b"Simple Wiring \xe2\x80\x94 User Guide" in r_guide.data
     assert b"/guide/getting-started" in r_guide.data
+    assert b"/guide/avionics-library" in r_guide.data
+    assert b"/guide/auto-wire" in r_guide.data
     assert b"/guide/shortcuts" in r_guide.data
     assert b"guideSearchInput" in r_guide.data
 
     r_guide_idx = client.get("/guide/search-index.json")
     assert r_guide_idx.status_code == 200
     idx_payload = r_guide_idx.get_json()
-    assert idx_payload["version"] == "2.8.0"
+    assert idx_payload["version"] == "3.0.0"
     idx_entries = idx_payload["entries"]
     idx_slugs = {e["slug"] for e in idx_entries}
-    assert len(idx_slugs) == 15
+    assert len(idx_slugs) == 17
+    assert {"avionics-library", "auto-wire"}.issubset(idx_slugs)
     assert any(e["sectionId"] == "manual-save-vs-auto-save" for e in idx_entries)
     assert any("Auto-Save" in e["text"] and e["slug"] == "projects-saving" for e in idx_entries)
 
@@ -175,12 +180,12 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v2.8.0" in r_terms.data
+    assert b"v3.0.0" in r_terms.data
     assert b"CSV" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v2.8.0" in r_privacy.data
+    assert b"v3.0.0" in r_privacy.data
     assert b"CSV" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
@@ -220,11 +225,15 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "2.8.0"
+    assert r_health.get_json()["version"] == "3.0.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
     cat = r_cat.get_json()
+    assert isinstance(cat["avionicsSystems"], list)
+    wire_hexes = {c["hex"].lower() for c in cat["wireColors"]}
+    assert "#64748b" in wire_hexes
+    assert "#d97706" in wire_hexes
     pin_counts = {c["pinCount"] for c in cat["connectors"]}
     for required in (1, 4, 5, 6, 8, 9, 10, 12, 14, 15, 25, 26, 37, 44):
         assert required in pin_counts
@@ -252,6 +261,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     demo = r_demo.get_json()
     assert demo["projectId"] is None
     assert demo["name"] == "Untitled Wiring Project"
+    assert demo["settings"] == {"systems": []}
     assert len(demo["pages"]) == 1
     assert demo["pages"][0]["boxes"] == []
     assert demo["pages"][0]["wires"] == []
@@ -585,8 +595,25 @@ def test_per_user_connector_library_crud_and_isolation(tmp_path):
     assert alice.post("/api/connectors", json={"name": "Bad Stripe", "layout": "single", "pins": [{"number": "1", "color": "#2563eb", "stripeColor": "#12345"}]}).status_code == 400
     assert alice.post("/api/connectors", json={"name": "No Pins", "layout": "single", "pins": []}).status_code == 400
     assert alice.post("/api/connectors", json={
-        "name": "Too Many", "layout": "single", "pins": [{"number": str(i)} for i in range(1, 82)]
+        "name": "Too Many", "layout": "single", "pins": [{"number": str(i)} for i in range(1, 130)]
     }).status_code == 400
+
+    # High-pin-count avionics connector (e.g. 78-pin HD D-Sub) is accepted up to 128 pins
+    r_hd78 = alice.post("/api/connectors", json={
+        "name": "HD78 Avionics Plug",
+        "shortName": "HD78",
+        "layout": "triple-dsub",
+        "gender": "male",
+        "pins": [
+            {"number": str(i), "label": f"Pin {i}", "color": "#ef4444", "colorName": "Red"}
+            for i in range(1, 79)
+        ],
+    })
+    assert r_hd78.status_code == 201
+    hd78 = r_hd78.get_json()
+    assert hd78["pinCount"] == 78
+    assert hd78["pins"][0]["colorName"] == "Red"
+    assert alice.delete(f"/api/connectors/{hd78['id']}").status_code == 200
 
     # Alice saves a custom connector with pin definitions & colors
     svnet_pins = [
@@ -1139,3 +1166,1531 @@ def test_sheet_permalink_routes_and_probe_safety(tmp_path):
 
 
 
+
+
+def _sample_avionics_system_hdx():
+    return {
+        "system": {
+            "id": "dynon-hdx",
+            "name": "Dynon SkyView HDX",
+            "shortName": "Dynon HDX",
+            "manufacturer": "Dynon Avionics",
+            "description": "SkyView HDX EFIS and network modules.",
+            "color": "#1d4ed8",
+            "category": "primary",
+            "manualTitle": "SkyView System Installation Guide",
+            "manualRevision": "Rev AM",
+        },
+        "components": [
+            {
+                "id": "dynon-hdx1100",
+                "systemId": "dynon-hdx",
+                "name": "SV-HDX1100 10-inch Display",
+                "shortName": "SV-HDX1100",
+                "subtitle": "10-inch Primary Flight Display",
+                "category": "Display",
+                "isMain": True,
+                "color": "#1d4ed8",
+                "description": "Primary 10-inch touch EFIS display.",
+                "manualRef": "Section 4, Table 12",
+                "connectors": [
+                    {
+                        "id": "d37-main",
+                        "label": "D37 Main Harness",
+                        "shortName": "D37",
+                        "presetId": "dsub-37",
+                        "layout": "dual-dsub",
+                        "gender": "male",
+                        "side": "left",
+                        "partNumber": "SV-HARNESS-D37",
+                        "notes": "Main display power, serial, audio harness",
+                        "pins": [
+                            {
+                                "number": "1",
+                                "label": "Primary Power Input (+12V)",
+                                "awg": "20",
+                                "breaker": "5A",
+                                "color": "#ef4444",
+                                "stripeColor": "",
+                                "colorName": "Red",
+                                "notes": "Master bus power",
+                            },
+                            {
+                                "number": "2",
+                                "label": "Backup Battery Charge",
+                                "awg": "20",
+                                "breaker": "",
+                                "color": "#94a3b8",
+                                "stripeColor": "#2563eb",
+                                "colorName": "White/Blue",
+                                "notes": "To SV-BAT-320",
+                            },
+                            {
+                                "number": "3",
+                                "label": "Power Ground",
+                                "awg": "20",
+                                "breaker": "",
+                                "color": "#1e293b",
+                                "stripeColor": "",
+                                "colorName": "Black",
+                                "notes": "Aircraft ground",
+                            },
+                        ],
+                    }
+                ],
+            },
+            {
+                "id": "dynon-sv-oat-340",
+                "systemId": "dynon-hdx",
+                "name": "SV-OAT-340 OAT Probe",
+                "shortName": "SV-OAT-340",
+                "subtitle": "Outside Air Temperature Sensor",
+                "category": "Sensor / Accessory",
+                "isMain": False,
+                "color": "#7c3aed",
+                "description": "Remote OAT probe for ADAHRS.",
+                "manualRef": "Section 5",
+                "connectors": [
+                    {
+                        "id": "oat-pigtail",
+                        "label": "OAT 2-Wire Pigtail",
+                        "shortName": "OAT",
+                        "presetId": "custom",
+                        "layout": "single",
+                        "gender": "",
+                        "side": "right",
+                        "partNumber": "100433-003",
+                        "notes": "Connects to ADAHRS",
+                        "pins": [
+                            {
+                                "number": "1",
+                                "label": "OAT Signal (+)",
+                                "awg": "22",
+                                "breaker": "",
+                                "color": "#eab308",
+                                "stripeColor": "",
+                                "colorName": "Yellow",
+                                "notes": "",
+                            },
+                            {
+                                "number": "2",
+                                "label": "OAT Return (-)",
+                                "awg": "22",
+                                "breaker": "",
+                                "color": "#2563eb",
+                                "stripeColor": "",
+                                "colorName": "Blue",
+                                "notes": "",
+                            },
+                        ],
+                    }
+                ],
+            },
+        ],
+    }
+
+
+def _sample_avionics_system_g5():
+    return {
+        "system": {
+            "id": "garmin-g5",
+            "name": "Garmin G5",
+            "shortName": "Garmin G5",
+            "manufacturer": "Garmin",
+            "description": "Garmin G5 Electronic Flight Instrument.",
+            "color": "#7c3aed",
+            "category": "supplemental",
+            "manualTitle": "G5 Electronic Flight Instrument Installation Manual",
+            "manualRevision": "Rev 31",
+        },
+        "components": [
+            {
+                "id": "g5-efi",
+                "systemId": "garmin-g5",
+                "name": "Garmin G5 Electronic Flight Instrument",
+                "shortName": "Garmin G5",
+                "subtitle": "Backup Attitude / HSI Indicator",
+                "category": "Display",
+                "isMain": True,
+                "color": "#7c3aed",
+                "description": "Compact standby EFIS with CAN bus.",
+                "manualRef": "Section 5.3",
+                "connectors": [
+                    {
+                        "id": "p1-d9",
+                        "label": "P1 Main (DE-9)",
+                        "shortName": "P1",
+                        "presetId": "dsub-9",
+                        "layout": "dual-dsub",
+                        "gender": "male",
+                        "side": "left",
+                        "partNumber": "DE-9P",
+                        "notes": "Main G5 connector",
+                        "pins": [
+                            {
+                                "number": "1",
+                                "label": "CAN-H",
+                                "awg": "22",
+                                "breaker": "",
+                                "color": "",
+                                "stripeColor": "",
+                                "colorName": "",
+                                "notes": "Twisted shielded pair",
+                            },
+                            {
+                                "number": "2",
+                                "label": "CAN-L",
+                                "awg": "22",
+                                "breaker": "",
+                                "color": "",
+                                "stripeColor": "",
+                                "colorName": "",
+                                "notes": "Twisted shielded pair",
+                            },
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def test_avionics_library_loader_validation_and_caching(tmp_path):
+    if PROJECT_DIR not in sys.path:
+        sys.path.insert(0, PROJECT_DIR)
+    import avionics_library as avlib
+
+    hdx = _sample_avionics_system_hdx()
+    g5 = _sample_avionics_system_g5()
+    assert avlib.validate_library_data(hdx) == []
+    assert avlib.validate_library_data(g5) == []
+
+    # Invalid payloads caught by validate_library_data
+    bad_payload = json.loads(json.dumps(hdx))
+    bad_payload["system"]["color"] = "not-a-hex"
+    bad_payload["components"][0]["connectors"][0]["layout"] = "hex-grid"
+    bad_payload["components"][0]["connectors"][0]["gender"] = "unknown"
+    bad_payload["components"][0]["connectors"][0]["pins"][0]["stripeColor"] = "#bad"
+    bad_payload["components"][0]["connectors"][0]["pins"][1]["number"] = "5"
+    bad_payload["components"][0]["connectors"][0]["pins"][2]["colorName"] = ""
+    errs = avlib.validate_library_data(bad_payload)
+    assert any("system.color" in e for e in errs)
+    assert any("layout" in e for e in errs)
+    assert any("gender" in e for e in errs)
+    assert any("stripeColor" in e for e in errs)
+    assert any("not sequential" in e for e in errs)
+    assert any("colorName" in e for e in errs)
+
+    # Stripe without primary color is rejected
+    bad_stripe = json.loads(json.dumps(g5))
+    bad_stripe["components"][0]["connectors"][0]["pins"][0]["stripeColor"] = "#ef4444"
+    errs_stripe = avlib.validate_library_data(bad_stripe)
+    assert any("without color" in e for e in errs_stripe)
+
+    # Empty library dir returns empty cleanly
+    lib_dir = tmp_path / "lib"
+    lib_dir.mkdir()
+    assert avlib.list_systems(library_dir=str(lib_dir)) == []
+
+    # Write first JSON file and verify automatic detection
+    (lib_dir / "dynon_hdx.json").write_text(json.dumps(hdx), encoding="utf-8")
+    sys_list_1 = avlib.list_systems(library_dir=str(lib_dir))
+    assert len(sys_list_1) == 1
+    assert sys_list_1[0]["id"] == "dynon-hdx"
+    assert sys_list_1[0]["componentCount"] == 2
+    assert sys_list_1[0]["mainComponentCount"] == 1
+    assert sys_list_1[0]["connectorCount"] == 2
+    fp1 = avlib.get_library_fingerprint(library_dir=str(lib_dir))
+
+    # Add second JSON file and confirm mtime/stat-aware cache automatically picks it up
+    (lib_dir / "garmin_g5.json").write_text(json.dumps(g5), encoding="utf-8")
+    sys_list_2 = avlib.list_systems(library_dir=str(lib_dir))
+    assert [s["id"] for s in sys_list_2] == ["dynon-hdx", "garmin-g5"]
+    fp2 = avlib.get_library_fingerprint(library_dir=str(lib_dir))
+    assert fp2 != fp1
+
+
+def test_avionics_library_api_endpoints_and_etag(tmp_path):
+    import gzip
+
+    lib_dir = tmp_path / "avionics_lib"
+    lib_dir.mkdir()
+    (lib_dir / "dynon_hdx.json").write_text(json.dumps(_sample_avionics_system_hdx()), encoding="utf-8")
+    (lib_dir / "garmin_g5.json").write_text(json.dumps(_sample_avionics_system_g5()), encoding="utf-8")
+
+    mod = _load_module("simple_wiring_app_avlib", "app.py")
+    test_app = mod.create_app(
+        {
+            "TESTING": True,
+            "DATA_DIR": str(tmp_path / "data"),
+            "AVIONICS_LIBRARY_DIR": str(lib_dir),
+            "DISABLE_RATE_LIMIT": True,
+        }
+    )
+    client = test_app.test_client()
+
+    # /api/catalog includes avionicsSystems metadata
+    r_cat = client.get("/api/catalog")
+    assert r_cat.status_code == 200
+    av_sys = r_cat.get_json()["avionicsSystems"]
+    assert [s["id"] for s in av_sys] == ["dynon-hdx", "garmin-g5"]
+    assert av_sys[0]["componentCount"] == 2
+    assert av_sys[0]["mainComponentCount"] == 1
+    assert av_sys[0]["connectorCount"] == 2
+    assert av_sys[1]["category"] == "supplemental"
+
+    # /api/library returns all systems + components with ETag & public cache headers
+    r_all = client.get("/api/library", headers={"Accept-Encoding": "gzip"})
+    assert r_all.status_code == 200
+    assert r_all.headers.get("Cache-Control") == "public, max-age=60"
+    assert "Cookie" not in (r_all.headers.get("Vary") or "")
+    etag_all = r_all.headers.get("ETag")
+    assert etag_all
+    raw_all = gzip.decompress(r_all.data) if r_all.headers.get("Content-Encoding") == "gzip" else r_all.data
+    body_all = json.loads(raw_all.decode("utf-8"))
+    assert len(body_all["systems"]) == 2
+    assert len(body_all["components"]) == 3
+    hdx_comp = next(c for c in body_all["components"] if c["id"] == "dynon-hdx1100")
+    assert hdx_comp["systemName"] == "Dynon SkyView HDX"
+    assert hdx_comp["connectorCount"] == 1
+    assert hdx_comp["pinCount"] == 3
+    assert len(hdx_comp["connectors"][0]["pins"]) == 3
+
+    # ETag 304 check
+    r_304 = client.get("/api/library", headers={"If-None-Match": etag_all, "Accept-Encoding": "gzip"})
+    assert r_304.status_code == 304
+    assert not r_304.data
+
+    # System filtering keeps full systems list while filtering components; ignores unknown IDs
+    r_hdx = client.get("/api/library?systems=dynon-hdx,nonexistent-system")
+    assert r_hdx.status_code == 200
+    body_hdx = r_hdx.get_json()
+    assert len(body_hdx["systems"]) == 2
+    assert {c["id"] for c in body_hdx["components"]} == {"dynon-hdx1100", "dynon-sv-oat-340"}
+
+    # scope=main excludes secondary components
+    r_main = client.get("/api/library?systems=dynon-hdx&scope=main")
+    assert r_main.status_code == 200
+    assert [c["id"] for c in r_main.get_json()["components"]] == ["dynon-hdx1100"]
+
+    # summary=1 omits pins array while preserving pinCount
+    r_sum = client.get("/api/library?summary=1")
+    assert r_sum.status_code == 200
+    for comp in r_sum.get_json()["components"]:
+        for conn in comp["connectors"]:
+            assert "pins" not in conn
+            assert conn["pinCount"] >= 1
+
+    # Full-text search across unselected systems matches pin labels, colorNames, and connector partNumbers
+    r_q_color = client.get("/api/library?q=white/blue")
+    assert [c["id"] for c in r_q_color.get_json()["components"]] == ["dynon-hdx1100"]
+
+    r_q_part = client.get("/api/library?q=DE-9P")
+    assert [c["id"] for c in r_q_part.get_json()["components"]] == ["g5-efi"]
+
+    r_q_pin = client.get("/api/library?q=CAN-H")
+    assert [c["id"] for c in r_q_pin.get_json()["components"]] == ["g5-efi"]
+
+    r_q_multi = client.get("/api/library?q=dynon+oat+yellow")
+    assert [c["id"] for c in r_q_multi.get_json()["components"]] == ["dynon-sv-oat-340"]
+
+    # Component detail endpoint + ETag 304 + 404
+    r_comp = client.get("/api/library/components/dynon-hdx1100")
+    assert r_comp.status_code == 200
+    assert r_comp.headers.get("Cache-Control") == "public, max-age=60"
+    comp_etag = r_comp.headers.get("ETag")
+    assert comp_etag
+    comp_json = r_comp.get_json()
+    assert comp_json["id"] == "dynon-hdx1100"
+    assert comp_json["connectors"][0]["pins"][1]["colorName"] == "White/Blue"
+
+    r_comp_304 = client.get("/api/library/components/dynon-hdx1100", headers={"If-None-Match": comp_etag})
+    assert r_comp_304.status_code == 304
+
+    assert client.get("/api/library/components/does-not-exist").status_code == 404
+
+
+def test_project_settings_systems_persistence(tmp_path):
+    mod = _load_module("simple_wiring_app_settings", "app.py")
+    test_app = mod.create_app(
+        {"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True}
+    )
+    client = test_app.test_client()
+
+    reg = client.post(
+        "/api/auth/register",
+        json={
+            "email": "settings.tester@example.com",
+            "password": "StrongPassword!1",
+            "termsAccepted": True,
+        },
+    )
+    assert reg.status_code == 201
+
+    # Default blank project includes settings.systems = []
+    default_proj = client.get("/api/project").get_json()
+    assert default_proj["settings"] == {"systems": []}
+
+    # POST /api/projects with systems array sanitizes duplicates/empties/non-strings
+    r_create = client.post(
+        "/api/projects",
+        json={
+            "name": "Mixed Avionics Panel",
+            "template": "blank",
+            "systems": ["dynon-hdx", "  garmin-g5 ", "", "dynon-hdx", 42, None],
+        },
+    )
+    assert r_create.status_code == 201
+    created = r_create.get_json()
+    assert created["data"]["settings"] == {"systems": ["dynon-hdx", "garmin-g5"]}
+
+    # POST /api/projects starter template with systems also persists settings.systems
+    r_starter = client.post(
+        "/api/projects",
+        json={
+            "name": "G3X Starter",
+            "template": "starter",
+            "systems": ["garmin-g3x"],
+        },
+    )
+    assert r_starter.status_code == 201
+    assert r_starter.get_json()["data"]["settings"] == {"systems": ["garmin-g3x"]}
+
+    # PUT /api/projects/<id> updates and persists settings.systems
+    updated_data = dict(created["data"])
+    updated_data["settings"] = {"systems": ["garmin-g3x", "garmin-g5", ""]}
+    r_put = client.put(
+        f"/api/projects/{created['id']}",
+        json={"name": "Mixed Avionics Panel", "data": updated_data},
+    )
+    assert r_put.status_code == 200
+    reloaded = client.get(f"/api/projects/{created['id']}").get_json()
+    assert reloaded["data"]["settings"] == {"systems": ["garmin-g3x", "garmin-g5"]}
+
+    # Backward-compatible v1 project without settings loads cleanly with empty systems list
+    legacy_payload = {
+        "version": 1,
+        "name": "Legacy Schematic",
+        "pages": [{"id": "p1", "name": "Sheet 1", "boxes": [], "wires": [], "terminations": [], "notes": []}],
+    }
+    assert client.put(
+        f"/api/projects/{created['id']}",
+        json={"name": "Legacy Schematic", "data": legacy_payload},
+    ).status_code == 200
+    reloaded_legacy = client.get(f"/api/projects/{created['id']}").get_json()
+    assert reloaded_legacy["data"]["version"] == 1
+    assert reloaded_legacy["data"]["settings"] == {"systems": []}
+
+
+def test_repo_avionics_library_json_files_valid(tmp_path):
+    if PROJECT_DIR not in sys.path:
+        sys.path.insert(0, PROJECT_DIR)
+    import avionics_library as avlib
+
+    lib_dir = os.path.join(PROJECT_DIR, "avionics_library")
+    json_files = sorted(
+        f for f in os.listdir(lib_dir) if f.endswith(".json") and not f.startswith(".")
+    )
+
+    seen_system_ids = set()
+    seen_component_ids = set()
+    total_components = 0
+
+    canonical_categories = {
+        "Display",
+        "AHRS / Air Data",
+        "Engine Monitor",
+        "Engine Sensor",
+        "Navigation",
+        "Radio / Audio",
+        "Transponder / ADS-B",
+        "Autopilot",
+        "Power / Distribution",
+        "Interface / Adapter",
+        "Ignition / EFI",
+        "Lighting",
+        "Safety / ELT",
+        "Switch / Control",
+        "Sensor / Accessory",
+    }
+
+    for fname in json_files:
+        fpath = os.path.join(lib_dir, fname)
+        with open(fpath, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        errors = avlib.validate_library_data(data)
+        assert errors == [], f"Schema validation errors in {fname}: {errors[:10]}"
+
+        sys_id = data["system"]["id"]
+        assert sys_id not in seen_system_ids, f"Duplicate system id {sys_id!r} in {fname}"
+        seen_system_ids.add(sys_id)
+
+        for comp in data["components"]:
+            cid = comp["id"]
+            assert cid not in seen_component_ids, f"Duplicate global component id {cid!r} in {fname}"
+            seen_component_ids.add(cid)
+            assert comp["category"] in canonical_categories, (
+                f"Non-canonical category {comp['category']!r} in {fname} {cid}"
+            )
+            total_components += 1
+            assert len(comp["connectors"]) >= 1
+            for conn in comp["connectors"]:
+                assert len(conn["pins"]) >= 1
+                assert "(M)" not in conn["label"] and "(F)" not in conn["label"], (
+                    f"Redundant gender suffix in {fname} {cid}.{conn['id']}: {conn['label']}"
+                )
+                for pin in conn["pins"]:
+                    assert len(pin["label"]) <= 18, (
+                        f"Pin label > 18 chars in {fname} {cid}.{conn['id']}.{pin['number']}: {pin['label']!r}"
+                    )
+
+    expected_order = [
+        "dynon-hdx",
+        "garmin-g3x",
+        "garmin-axis",
+        "grt-avionics",
+        "afs-efis",
+        "mgl-iefis",
+        "kanardia",
+        "garmin-g5",
+        "vertical-power",
+        "afs-acm",
+        "uavionix",
+        "trig-avionics",
+        "ps-engineering",
+        "ifr-navigators",
+        "experimental-accessories",
+        "ignition-efi",
+        "power-trim",
+        "elts",
+    ]
+    assert len(expected_order) == 18
+    assert set(expected_order).issubset(seen_system_ids)
+
+    # Verify live app /api/catalog & /api/library serve all 18 JSON files cleanly
+    mod = _load_module("simple_wiring_app_repo_lib", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
+    client = test_app.test_client()
+    r_cat = client.get("/api/catalog")
+    assert r_cat.status_code == 200
+    cat_sys_ids = [s["id"] for s in r_cat.get_json()["avionicsSystems"]]
+    assert cat_sys_ids == expected_order
+    r_lib = client.get("/api/library")
+    assert r_lib.status_code == 200
+    payload = r_lib.get_json()
+    assert len(payload["systems"]) == len(json_files)
+    assert len(payload["components"]) == total_components
+
+
+def _build_canvas_box_from_lib(comp_id: str, box_id: str, x: float, y: float, stamp_ids: bool = True):
+    if PROJECT_DIR not in sys.path:
+        sys.path.insert(0, PROJECT_DIR)
+    import avionics_library as avlib
+
+    comp = avlib.get_component(comp_id)
+    assert comp is not None, f"Missing library component {comp_id}"
+    conns = []
+    for c_idx, lc in enumerate(comp["connectors"], start=1):
+        cid = f"{box_id}-c{c_idx}"
+        pins = []
+        for p_idx, lp in enumerate(lc["pins"], start=1):
+            pins.append(
+                {
+                    "id": f"{cid}-p{p_idx}",
+                    "number": lp["number"],
+                    "label": lp["label"],
+                    "awg": lp["awg"],
+                    "color": lp["color"],
+                    "stripeColor": lp["stripeColor"],
+                    "colorName": lp["colorName"],
+                }
+            )
+        cobj = {
+            "id": cid,
+            "label": lc["label"],
+            "shortName": lc["shortName"],
+            "presetId": lc["presetId"],
+            "pins": pins,
+        }
+        if stamp_ids:
+            cobj["libraryConnectorId"] = lc["id"]
+        conns.append(cobj)
+
+    box = {
+        "id": box_id,
+        "label": comp["shortName"],
+        "subtitle": comp["subtitle"],
+        "x": x,
+        "y": y,
+        "width": 240,
+        "height": 220,
+        "connectors": conns,
+    }
+    if stamp_ids:
+        box["libraryComponentId"] = comp["id"]
+        box["librarySystemId"] = comp["systemId"]
+    return box
+
+
+def _plan_to_existing_sheet_wires(plan):
+    sheet_wires = []
+    seq = 0
+    for grp in plan["groups"]:
+        for w in grp["wires"]:
+            seq += 1
+            sheet_wires.append(
+                {
+                    "id": f"w-{seq}",
+                    "from": {
+                        "kind": "pin",
+                        "boxId": w["fromBoxId"],
+                        "connectorId": w["fromConnId"],
+                        "pinId": w["fromPinId"],
+                    },
+                    "to": {
+                        "kind": "pin",
+                        "boxId": w["toBoxId"],
+                        "connectorId": w["toConnId"],
+                        "pinId": w["toPinId"],
+                    },
+                }
+            )
+    return sheet_wires
+
+
+def test_autowire_garmin_g3x_and_g5_can_termination_and_idempotency(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_g3x", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # Validation checks
+    assert client.post("/api/autowire/plan", json={"wires": []}).status_code == 400
+    assert client.post("/api/autowire/plan", json={"boxes": "bad"}).status_code == 400
+
+    boxes = [
+        _build_canvas_box_from_lib("g3x-gdu-460-465", "b-gdu", 100, 100),
+        _build_canvas_box_from_lib("g3x-gsu-25", "b-gsu25", 350, 100),
+        _build_canvas_box_from_lib("g3x-gea-24", "b-gea24", 600, 100),
+        _build_canvas_box_from_lib("g3x-gmu-11", "b-gmu11", 850, 100),
+        _build_canvas_box_from_lib("g3x-gi-260", "b-gi260", 1100, 100),
+        _build_canvas_box_from_lib("g3x-gmc-507", "b-gmc507", 1350, 100),
+        _build_canvas_box_from_lib("g3x-gsa-28", "b-gsa28", 1600, 100),
+        _build_canvas_box_from_lib("g3x-gad-29", "b-gad29", 1850, 100),
+        _build_canvas_box_from_lib("g5-efi", "b-g5", 2100, 100),
+        _build_canvas_box_from_lib("g3x-gtp-59", "b-gtp59", 350, 400),
+        _build_canvas_box_from_lib("g3x-config-module", "b-cfg", 100, 400),
+        _build_canvas_box_from_lib("g3x-gnx-375", "b-gnx375", 1850, 400),
+        _build_canvas_box_from_lib("g3x-gma-240-245", "b-gma", 600, 400),
+        _build_canvas_box_from_lib("g3x-gtr-20", "b-gtr20", 850, 400),
+    ]
+
+    resp = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": [], "options": {"skipWiredPins": True}})
+    assert resp.status_code == 200
+    plan = resp.get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+    assert plan["stats"]["totalWires"] > 40
+
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert {"can", "dedicated", "serial", "arinc", "audio"}.issubset(by_cat.keys())
+
+    # CAN bus joins G3X + G5 (10 CAN-capable nodes total), with EXACTLY 2 end-node 120-ohm jumpers!
+    can_grp = by_cat["can"]
+    assert "120Ω TERM" in can_grp["summary"]
+    term_wires = [w for w in can_grp["wires"] if "120Ω" in w["label"]]
+    assert len(term_wires) == 2
+    # Both end nodes must be distinct end-preferred boxes (NEVER middle nodes and NEVER GI 260!)
+    term_boxes = {w["fromBoxId"] for w in term_wires}
+    assert len(term_boxes) == 2
+    assert "b-gi260" not in term_boxes
+    assert all(w["fromBoxId"] == w["toBoxId"] for w in term_wires)
+    # 11 CAN nodes (incl. GMA 245R p2401 36/37) = 10 hops * 2 wires (20) + 2 termination jumpers = 22 CAN wires
+    assert len(can_grp["wires"]) == 22
+    assert len(can_grp["wireGroups"]) == 10
+
+    # Dedicated links include Config Module <-> GDU 460 (4 wires) and GTP 59 <-> GSU 25 (3 wires)
+    ded_wires = by_cat["dedicated"]["wires"]
+    cfg_wires = [w for w in ded_wires if w["fromBoxId"] == "b-cfg" and w["toBoxId"] == "b-gdu"]
+    assert len(cfg_wires) == 4
+    assert {(w["fromPinNumber"], w["toPinNumber"]) for w in cfg_wires} == {
+        ("1", "49"), ("2", "33"), ("3", "50"), ("4", "17")
+    }
+    oat_wires = [w for w in ded_wires if w["fromBoxId"] == "b-gtp59" and w["toBoxId"] == "b-gsu25"]
+    assert len(oat_wires) == 3
+    assert {(w["fromPinNumber"], w["toPinNumber"]) for w in oat_wires} == {("1", "1"), ("2", "2"), ("3", "3")}
+
+    # ARINC 429 GAD 29 <-> GNX 375 (4 wires: 2 TX, 2 RX)
+    assert len(by_cat["arinc"]["wires"]) == 4
+
+    # Idempotency: re-running Auto-Wire with the applied wires returns 0 duplicate wires!
+    existing = _plan_to_existing_sheet_wires(plan)
+    resp2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing, "options": {"skipWiredPins": True}})
+    assert resp2.status_code == 200
+    plan2 = resp2.get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] > 0
+
+
+def test_autowire_dynon_hdx_full_panel_and_mixed_g5(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_hdx", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx1", 100, 100),
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx2", 400, 100),
+        _build_canvas_box_from_lib("dynon-sv-net-hub", "b-hub", 700, 100),
+        _build_canvas_box_from_lib("dynon-sv-adahrs-200", "b-adahrs", 1000, 100),
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems", 1300, 100),
+        _build_canvas_box_from_lib("dynon-sv-ap-servo", "b-servo", 1600, 100),
+        _build_canvas_box_from_lib("dynon-sv-oat-340", "b-oat", 1000, 380),
+        _build_canvas_box_from_lib("dynon-sv-bat-320", "b-bat", 100, 380),
+        _build_canvas_box_from_lib("dynon-sv-gps-2020", "b-gps", 400, 380),
+        _build_canvas_box_from_lib("dynon-sv-xpndr-261-262-263", "b-xpndr", 700, 380),
+        _build_canvas_box_from_lib("dynon-sv-adsb-472", "b-adsb", 1300, 380),
+        _build_canvas_box_from_lib("dynon-sv-com-panel", "b-companel", 100, 660),
+        _build_canvas_box_from_lib("dynon-sv-com-t25-t8", "b-com", 400, 660),
+        _build_canvas_box_from_lib("dynon-sv-intercom-2s", "b-intercom", 700, 660),
+        # Mixed Garmin G5 backup island (should form its own independent CAN bus!)
+        _build_canvas_box_from_lib("g5-efi", "b-g5", 1000, 660),
+        _build_canvas_box_from_lib("g5-gmu11", "b-gmu11", 1300, 660),
+        _build_canvas_box_from_lib("g5-can-terminator", "b-term", 1600, 660),
+    ]
+
+    resp = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []})
+    assert resp.status_code == 200
+    plan = resp.get_json()
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert {"can", "svnet", "ethernet", "dedicated", "serial", "audio"}.issubset(by_cat.keys())
+
+    # CRITICAL SAFETY CHECK: SV-AP-SERVO only connects data pins 1, 4, 6, 8 on SV-NET!
+    svnet_wires = by_cat["svnet"]["wires"]
+    servo_wires = [w for w in svnet_wires if "b-servo" in (w["fromBoxId"], w["toBoxId"])]
+    assert len(servo_wires) == 4
+    servo_pins = {w["toPinNumber"] if w["toBoxId"] == "b-servo" else w["fromPinNumber"] for w in servo_wires}
+    assert servo_pins == {"1", "4", "6", "8"}
+
+    # SV-GPS-2020 must get Serial Port 5 (pins 11, 12) on BOTH HDX displays and NOT connect to XPNDR!
+    serial_wires = by_cat["serial"]["wires"]
+    gps_wires = [w for w in serial_wires if w["fromBoxId"] == "b-gps"]
+    assert len(gps_wires) == 8  # 4 wires x 2 displays
+    assert all(w["toBoxId"] in ("b-hdx1", "b-hdx2") for w in gps_wires)
+    gps_disp_pins = {w["toPinNumber"] for w in gps_wires}
+    assert gps_disp_pins == {"29", "24", "11", "12"}
+
+    # SV-XPNDR has mandatory harness loopbacks (1<->2, 12<->13)
+    ded_wires = by_cat["dedicated"]["wires"]
+    xpdr_loops = [w for w in ded_wires if w["fromBoxId"] == "b-xpndr" and w["toBoxId"] == "b-xpndr"]
+    assert len(xpdr_loops) == 2
+
+    # Dual HDX displays get Ethernet Sync cross-link
+    eth_wires = by_cat["ethernet"]["wires"]
+    assert len(eth_wires) == 1
+    assert {eth_wires[0]["fromBoxId"], eth_wires[0]["toBoxId"]} == {"b-hdx1", "b-hdx2"}
+
+    # Mixed G5 + GMU 11 CAN bus stays strictly separate from Dynon SV-NET, attaches g5-can-terminator,
+    # and warns about the other end needing a 120-ohm terminator!
+    can_wires = by_cat["can"]["wires"]
+    can_box_ids = {w["fromBoxId"] for w in can_wires} | {w["toBoxId"] for w in can_wires}
+    assert can_box_ids == {"b-g5", "b-gmu11", "b-term"}
+    assert any(a["level"] == "warning" and "120Ω" in a["message"] for a in plan["advisories"])
+
+    # Idempotency check
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] > 0
+
+
+def test_autowire_garmin_axis_panel_and_fallback_matching(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_axis", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # Mix stamped boxes + unstamped fallback boxes + 1 custom box
+    boxes = [
+        _build_canvas_box_from_lib("axis-gdu-116c", "b-116c-1", 100, 100, stamp_ids=False),
+        _build_canvas_box_from_lib("axis-gdu-116c", "b-116c-2", 400, 100, stamp_ids=True),
+        _build_canvas_box_from_lib("axis-gsu-75", "b-gsu75", 700, 100, stamp_ids=True),
+        _build_canvas_box_from_lib("axis-gea-110", "b-gea110", 1000, 100, stamp_ids=True),
+        _build_canvas_box_from_lib("axis-gtr-205r", "b-gtr205r", 1300, 100, stamp_ids=True),
+        _build_canvas_box_from_lib("axis-gtp-59", "b-gtp59", 700, 400, stamp_ids=True),
+        _build_canvas_box_from_lib("axis-gmu-44b", "b-gmu44b", 1000, 400, stamp_ids=True),
+        _build_canvas_box_from_lib("axis-config-module", "b-cfg", 100, 400, stamp_ids=True),
+        {"id": "b-custom", "label": "Custom Relay Box", "x": 1600, "y": 100, "connectors": []},
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["stats"]["totalBoxes"] == 9
+    assert plan["stats"]["matchedBoxes"] == 8  # includes unstamped b-116c-1!
+    assert any("custom/non-library" in a["message"] for a in plan["advisories"])
+
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert {"can", "ethernet", "dedicated", "audio"}.issubset(by_cat.keys())
+
+    # GTR 205R uses HSDB (NOT CAN) when paired with AXIS GDU per Fig B-2.6!
+    can_boxes = {w["fromBoxId"] for w in by_cat["can"]["wires"]} | {w["toBoxId"] for w in by_cat["can"]["wires"]}
+    assert can_boxes == {"b-116c-1", "b-116c-2"}
+    eth_boxes = {w["fromBoxId"] for w in by_cat["ethernet"]["wires"]} | {w["toBoxId"] for w in by_cat["ethernet"]["wires"]}
+    assert eth_boxes == {"b-116c-1", "b-116c-2", "b-gtr205r"}
+    assert len(by_cat["ethernet"]["wires"]) == 8  # 4 wires GDU1<->GDU2 + 4 wires GDU1<->GTR205R
+
+    # Idempotency check
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+
+
+def test_autowire_vpx_pps_with_dynon_hdx(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_vpx_hdx", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("vp-pps", "b-pps", 100, 100),
+        _build_canvas_box_from_lib("vp-x-pro", "b-vpx", 400, 100),
+        _build_canvas_box_from_lib("vp-pps-controls", "b-ctrl", 100, 400),
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx1", 700, 100),
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx2", 1000, 100),
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems", 700, 400),
+        _build_canvas_box_from_lib("vp-ray-allen-trim", "b-trim", 400, 400),
+        _build_canvas_box_from_lib("vp-ray-allen-pos12", "b-flap", 400, 680),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert {"dedicated", "serial", "svnet", "ethernet"}.issubset(by_cat.keys())
+
+    ded_wires = by_cat["dedicated"]["wires"]
+    # PPS BUS -> VP-X Power Lug + PPS J1-10 -> VP-X J2-11
+    pps_vpx = [w for w in ded_wires if w["fromBoxId"] == "b-pps" and w["toBoxId"] == "b-vpx"]
+    assert {(w["fromPinNumber"], w["toPinNumber"]) for w in pps_vpx} == {("BUS", "1"), ("10", "11")}
+    # Starter goes through vp-pps-controls (NEVER directly J10-1 -> PPS J1-3)
+    assert any(w["fromBoxId"] == "b-vpx" and w["fromPinNumber"] == "1" and w["toBoxId"] == "b-ctrl" for w in ded_wires)
+    assert any(w["fromBoxId"] == "b-ctrl" and w["toBoxId"] == "b-pps" and w["toPinNumber"] == "3" for w in ded_wires)
+    assert not any(w["fromBoxId"] == "b-vpx" and w["toBoxId"] == "b-pps" and w["toPinNumber"] == "3" for w in ded_wires)
+    # PPS Alternator Shunt (J1-19/18) -> SV-EMS-220 (d37-ems 24/25)
+    shunt_wires = [w for w in ded_wires if w["fromBoxId"] == "b-pps" and w["toBoxId"] == "b-ems"]
+    assert {(w["fromPinNumber"], w["toPinNumber"]) for w in shunt_wires} == {("19", "24"), ("18", "25")}
+    # VP-X Primary EFIS Power (J12-9) -> HDX #1 pins 1 & 20
+    efis_pwr = [w for w in ded_wires if w["fromBoxId"] == "b-vpx" and w["toBoxId"] == "b-hdx1"]
+    assert {(w["fromPinNumber"], w["toPinNumber"]) for w in efis_pwr} == {("9", "1"), ("9", "20")}
+
+    # VP-X RS-232 (J1-20/21/22) parallel to BOTH HDX displays on Serial Port 2 (pins 5/6)
+    ser_wires = by_cat["serial"]["wires"]
+    vpx_ser = [w for w in ser_wires if "b-vpx" in (w["fromBoxId"], w["toBoxId"])]
+    assert len(vpx_ser) == 6  # 3 wires x 2 displays
+
+    # Idempotency check
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] > 0
+
+
+def test_autowire_vpx_pps_with_garmin_g3x(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_vpx_g3x", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("vp-pps", "b-pps", 100, 100),
+        _build_canvas_box_from_lib("vp-x-sport", "b-vpx", 400, 100),
+        _build_canvas_box_from_lib("g3x-gdu-460-465", "b-gdu", 700, 100),
+        _build_canvas_box_from_lib("g3x-gsu-25", "b-gsu", 1000, 100),
+        _build_canvas_box_from_lib("g3x-gea-24", "b-gea", 700, 400),
+        _build_canvas_box_from_lib("g3x-gsa-28", "b-gsa", 1000, 400),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert {"can", "dedicated", "serial"}.issubset(by_cat.keys())
+
+    # Without vp-pps-controls, starter safety warning MUST be emitted (never direct J10-1 -> J1-3)
+    assert any(a["level"] == "warning" and "J10-1" in a["message"] and "J1-3" in a["message"] for a in plan["advisories"])
+    # GSA 28 + VP-X auto-trim advisory emitted
+    assert any("GSA 28" in a["message"] for a in plan["advisories"])
+
+    # PPS Alt & Batt current shunts -> GEA 24 J243 (37/36, 35/34)
+    ded_wires = by_cat["dedicated"]["wires"]
+    gea_shunts = [w for w in ded_wires if w["fromBoxId"] == "b-pps" and w["toBoxId"] == "b-gea"]
+    assert {(w["fromPinNumber"], w["toPinNumber"]) for w in gea_shunts} == {
+        ("19", "37"), ("18", "36"), ("9", "35"), ("20", "34")
+    }
+    # VP-X Primary EFIS Power J12-9 -> GDU 460 Power 1 (pin 32)
+    assert any(w["fromBoxId"] == "b-vpx" and w["fromPinNumber"] == "9" and w["toBoxId"] == "b-gdu" and w["toPinNumber"] == "32" for w in ded_wires)
+
+    # VP-X RS-232 J1-20/22/21 -> GDU 460 RS-232
+    ser_wires = by_cat["serial"]["wires"]
+    vpx_ser = [w for w in ser_wires if "b-vpx" in (w["fromBoxId"], w["toBoxId"])]
+    assert len(vpx_ser) == 3
+
+    # Idempotency check
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+
+
+def test_autowire_advanced_acm_with_dynon_hdx(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_acm", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("acm-ecb", "b-acm", 400, 100),
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx1", 100, 100),
+        _build_canvas_box_from_lib("dynon-sv-adahrs-200", "b-adahrs", 700, 100),
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems", 1000, 100),
+        _build_canvas_box_from_lib("dynon-sv-gps-2020", "b-gps", 100, 420),
+        _build_canvas_box_from_lib("dynon-sv-xpndr-261-262-263", "b-xpndr", 400, 420),
+        _build_canvas_box_from_lib("dynon-sv-adsb-472", "b-adsb", 700, 420),
+        _build_canvas_box_from_lib("dynon-sv-bat-320", "b-bat", 1000, 420),
+        _build_canvas_box_from_lib("dynon-sv-intercom-2s", "b-ic", 100, 740),
+        _build_canvas_box_from_lib("dynon-sv-com-425", "b-com", 400, 740),
+        _build_canvas_box_from_lib("dynon-sv-ap-panel", "b-ap", 700, 740),
+        _build_canvas_box_from_lib("dynon-sv-ap-servo", "b-srv-roll", 1000, 740),
+        _build_canvas_box_from_lib("dynon-sv-ap-servo", "b-srv-pitch", 1300, 740),
+        _build_canvas_box_from_lib("acm-master-switch", "b-msw", 1300, 100),
+        _build_canvas_box_from_lib("acm-lower-switch", "b-lsw", 1300, 420),
+        _build_canvas_box_from_lib("g5-efi", "b-g5", 1600, 100),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert {"svnet", "dedicated"}.issubset(by_cat.keys())
+
+    # SV-NET uses ACM integrated 4-port hub (hdx1, adahrs, ems, ap-panel), and NEVER wires ap-servos to sv-net!
+    svnet_wires = by_cat["svnet"]["wires"]
+    assert all("b-srv-roll" not in (w["fromBoxId"], w["toBoxId"]) for w in svnet_wires)
+    assert all("b-srv-pitch" not in (w["fromBoxId"], w["toBoxId"]) for w in svnet_wires)
+    assert any("b-acm" in (w["fromBoxId"], w["toBoxId"]) for w in svnet_wires)
+
+    ded_wires = by_cat["dedicated"]["wires"]
+    # ACM efis-pfd <-> HDX1100 d37-main (all 25 P/N 57200 wires)
+    acm_hdx = [w for w in ded_wires if {w["fromBoxId"], w["toBoxId"]} == {"b-acm", "b-hdx1"}]
+    assert len(acm_hdx) == 25
+    # Both Roll & Pitch servos wired directly to ACM ap-servos (7 wires each = 14)
+    acm_srv = [w for w in ded_wires if w["fromBoxId"] == "b-acm" and w["toBoxId"] in ("b-srv-roll", "b-srv-pitch")]
+    assert len(acm_srv) == 14
+    # XPNDR, GPS, ADSB, BAT, Intercom, COM-425, AP Panel, Master/Lower switches, and G5 Backup EFIS wired to ACM
+    for target in ("b-xpndr", "b-gps", "b-adsb", "b-bat", "b-ic", "b-com", "b-ap", "b-msw", "b-lsw", "b-g5"):
+        assert any(target in (w["fromBoxId"], w["toBoxId"]) and "b-acm" in (w["fromBoxId"], w["toBoxId"]) for w in ded_wires), (
+            f"Expected ACM link to {target}"
+        )
+    # Direct HDX-to-GPS/XPNDR/ADSB serial wiring must NOT collide when ACM is hubbing them
+    assert "serial" not in by_cat
+
+    # Idempotency check
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] > 0
+
+
+def test_autowire_dynon_engine_sensor_pack_and_individual_sensors(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_sens_hdx", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems", 100, 100),
+        _build_canvas_box_from_lib("dynon-pack-emskit-l4c", "b-pack", 450, 100),
+        _build_canvas_box_from_lib("dynon-sensor-fuel-flow", "b-ff", 450, 500),
+        _build_canvas_box_from_lib("dynon-sensor-fuel-level", "b-fqty", 800, 500),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == 4
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert "sensors" in by_cat
+
+    s_grp = by_cat["sensors"]
+    # 32 wires from EMSKIT-L4C + 3 from FT-60 + 4 from L/R Fuel Level = 39 wires
+    assert len(s_grp["wires"]) == 39
+    # Verify key pin mappings & sensor wire colors
+    assert any(
+        w["fromBoxId"] == "b-pack" and w["fromPinNumber"] == "3" and w["toBoxId"] == "b-ems" and w["toPinNumber"] == "6"
+        and w["color"] == "#16a34a"
+        for w in s_grp["wires"]
+    )
+    assert any(
+        w["fromBoxId"] == "b-ff" and w["fromPinNumber"] == "3" and w["toBoxId"] == "b-ems" and w["toPinNumber"] == "14"
+        for w in s_grp["wires"]
+    )
+    assert any(
+        w["fromBoxId"] == "b-fqty" and w["fromPinNumber"] == "1" and w["toBoxId"] == "b-ems" and w["toPinNumber"] == "20"
+        for w in s_grp["wires"]
+    )
+    # All 8 thermocouple pairs (4 CHT + 4 EGT) + sensor bundles grouped cleanly
+    assert len(s_grp["wireGroups"]) >= 12
+
+    # Idempotency on re-run
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] >= 39
+
+    # Rotax iS pack warns on SV-EMS-220 and wires cleanly to SV-EMS-221
+    rtx_warn_plan = client.post(
+        "/api/autowire/plan",
+        json={
+            "boxes": [
+                _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems220", 100, 100),
+                _build_canvas_box_from_lib("dynon-pack-emskit-rtxis", "b-rtxis", 400, 100),
+            ],
+            "wires": [],
+        },
+    ).get_json()
+    assert any(a["level"] == "warning" and "SV-EMS-221" in a["message"] for a in rtx_warn_plan["advisories"])
+
+    rtx_ok_plan = client.post(
+        "/api/autowire/plan",
+        json={
+            "boxes": [
+                _build_canvas_box_from_lib("dynon-sv-ems-221", "b-ems221", 100, 100),
+                _build_canvas_box_from_lib("dynon-pack-emskit-rtxis", "b-rtxis", 400, 100),
+            ],
+            "wires": [],
+        },
+    ).get_json()
+    assert rtx_ok_plan["stats"]["totalWires"] == 9
+
+
+def test_autowire_garmin_g3x_engine_sensor_pack_and_idempotency(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_sens_g3x", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("g3x-gea-24", "b-gea24", 100, 100),
+        _build_canvas_box_from_lib("g3x-pack-4cyl-lyc-cont", "b-pack4", 500, 100),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert "sensors" in by_cat
+    s_grp = by_cat["sensors"]
+    # 9 pressures + 7 temps/flow/shunt + 7 rpm/fuel qty + 8 CHT + 8 EGT = 39 wires
+    assert len(s_grp["wires"]) == 39
+    assert len(s_grp["wireGroups"]) == 11  # 3 multi-wire bundles + 4 CHT + 4 EGT pairs
+
+    # Check Type K thermocouple colors preserved
+    cht1_plus = next(w for w in s_grp["wires"] if w["label"] == "CHT 1+")
+    assert cht1_plus["color"] == "#eab308"
+    assert cht1_plus["toPinNumber"] == "24"
+
+    # Idempotency on re-run
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] >= 39
+
+
+def test_autowire_garmin_axis_gea110_engine_sensor_pack_and_idempotency(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_sens_axis", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("axis-gea-110", "b-gea110", 100, 100),
+        _build_canvas_box_from_lib("axis-pack-4cyl-lyc-cont", "b-pack4", 500, 100),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert "sensors" in by_cat
+    s_grp = by_cat["sensors"]
+    assert len(s_grp["wires"]) == 39
+    # Verify GEA 110 CHT 1 (1/21) and EGT 1 (40/60) pin mapping
+    assert any(w["label"] == "CHT 1+" and w["toPinNumber"] == "1" for w in s_grp["wires"])
+    assert any(w["label"] == "EGT 1+" and w["toPinNumber"] == "40" for w in s_grp["wires"])
+
+    # Idempotency on re-run
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] >= 39
+
+    # Rotax iS FADEC pack warns when paired with GEA 110 (requires GEA 24/24B)
+    fadec_warn = client.post(
+        "/api/autowire/plan",
+        json={
+            "boxes": [
+                _build_canvas_box_from_lib("axis-gea-110", "b-gea110", 100, 100),
+                _build_canvas_box_from_lib("axis-pack-rotax-is-fadec", "b-fadec", 500, 100),
+            ],
+            "wires": [],
+        },
+    ).get_json()
+    assert any(a["level"] == "warning" and "GEA 24" in a["message"] for a in fadec_warn["advisories"])
+
+
+def test_autowire_grt_full_panel_and_eis_sensor_pack(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_grt", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("grt-horizon-10-1", "b-h10", 100, 100),
+        _build_canvas_box_from_lib("grt-adaptive-ahrs", "b-ahrs", 450, 100),
+        _build_canvas_box_from_lib("grt-magnetometer", "b-mag", 800, 100),
+        _build_canvas_box_from_lib("grt-oat-probe", "b-oat", 800, 350),
+        _build_canvas_box_from_lib("grt-eis-4000", "b-eis", 100, 450),
+        _build_canvas_box_from_lib("grt-pack-4cyl", "b-pack", 450, 450),
+        _build_canvas_box_from_lib("grt-ap-servo", "b-srv1", 100, 800),
+        _build_canvas_box_from_lib("grt-ap-servo", "b-srv2", 450, 800),
+        _build_canvas_box_from_lib("grt-safe-fly-gps", "b-gps", 800, 650),
+        _build_canvas_box_from_lib("grt-battery-backup", "b-bat", 1100, 100),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert {"dedicated", "serial", "sensors"}.issubset(by_cat.keys())
+    # 37 EIS 4-Cyl sensor pack wires
+    assert len(by_cat["sensors"]["wires"]) == 37
+    # Both AP servos multiplex onto Horizon 10.1 Ser 3 (pins 23/25)
+    ser_wires = by_cat["serial"]["wires"]
+    assert any(w["fromBoxId"] == "b-srv1" and w["toPinNumber"] == "23" for w in ser_wires)
+    assert any(w["fromBoxId"] == "b-srv2" and w["toPinNumber"] == "23" for w in ser_wires)
+    assert any(w["fromBoxId"] == "b-ahrs" and w["toPinNumber"] == "19" for w in ser_wires)
+    assert any(w["fromBoxId"] == "b-eis" and w["toPinNumber"] == "21" for w in ser_wires)
+    assert any(w["fromBoxId"] == "b-gps" and w["toPinNumber"] == "22" for w in ser_wires)
+
+    # Idempotency check
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+
+
+def test_autowire_afs_efis_and_sensor_pack(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_afs", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("afsefis-af6600", "b-af66", 100, 100),
+        _build_canvas_box_from_lib("afsefis-sv-net-hub", "b-hub", 450, 100),
+        _build_canvas_box_from_lib("afsefis-sv-ems-220", "b-ems", 800, 100),
+        _build_canvas_box_from_lib("afsefis-pack-4cyl-lyc-cont", "b-pack", 1150, 100),
+        _build_canvas_box_from_lib("afsefis-sv-ap-servo", "b-srv", 800, 450),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+
+    all_wires = [w for g in plan["groups"] for w in g["wires"]]
+    # Mandatory AFS SV-EMS local pin 5 <-> pin 7 jumper
+    assert any(
+        w["fromBoxId"] == "b-ems" and w["toBoxId"] == "b-ems"
+        and {w["fromPinNumber"], w["toPinNumber"]} == {"5", "7"}
+        for w in all_wires
+    )
+    # AFS SV-AP-SERVO wires ONLY data pins 1,4,6,8 on SV-NET
+    srv_wires = [w for w in all_wires if "b-srv" in (w["fromBoxId"], w["toBoxId"])]
+    assert len(srv_wires) == 4
+    assert {w["toPinNumber"] if w["toBoxId"] == "b-srv" else w["fromPinNumber"] for w in srv_wires} == {"1", "4", "6", "8"}
+
+    by_cat = {g["category"]: g for g in plan["groups"]}
+    assert len(by_cat["sensors"]["wires"]) == 36
+
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+
+
+def test_autowire_mgl_iefis_can_and_rdac_pack(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_mgl", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("mgl-ibox-v1", "b-ibox", 100, 100),
+        _build_canvas_box_from_lib("mgl-iefis-full", "b-efis", 450, 100),
+        _build_canvas_box_from_lib("mgl-sp6", "b-sp6", 800, 100),
+        _build_canvas_box_from_lib("mgl-sp7", "b-sp7", 1100, 100),
+        _build_canvas_box_from_lib("mgl-servo", "b-srv", 100, 450),
+        _build_canvas_box_from_lib("mgl-rdac-xf", "b-rdac", 450, 450),
+        _build_canvas_box_from_lib("mgl-pack-4cyl", "b-pack", 800, 450),
+        _build_canvas_box_from_lib("mgl-v16", "b-v16", 100, 800),
+        _build_canvas_box_from_lib("mgl-a16", "b-a16", 450, 800),
+        _build_canvas_box_from_lib("mgl-vega", "b-vega", 800, 800),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+
+    can_groups = [g for g in plan["groups"] if g["category"] == "can"]
+    # 3 strictly independent MGL CAN buses: EFIS CAN 1, EFIS CAN 2 (Servo), Radio CAN!
+    assert len(can_groups) == 3
+    assert any(a["level"] == "warning" and "120Ω" in a["message"] for a in plan["advisories"])
+
+    by_id = {g["id"]: g for g in plan["groups"]}
+    assert len(by_id["grp-mgl-sensors"]["wires"]) == 26
+    assert "grp-mgl-audio" in by_id
+    assert "grp-mgl-dedicated" in by_id
+
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+
+
+def test_autowire_kanardia_canaerospace_and_daqu_pack(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_kan", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("kanardia-nesis-iii", "b-nesis", 400, 100),
+        _build_canvas_box_from_lib("kanardia-horis", "b-horis", 700, 100),
+        _build_canvas_box_from_lib("kanardia-daqu", "b-daqu", 100, 100),
+        _build_canvas_box_from_lib("kanardia-magu", "b-magu", 1000, 100),
+        _build_canvas_box_from_lib("kanardia-boxi-ii", "b-boxi", 400, 450),
+        _build_canvas_box_from_lib("kanardia-joyu", "b-joyu", 700, 450),
+        _build_canvas_box_from_lib("kanardia-s-oat", "b-oat", 1000, 450),
+        _build_canvas_box_from_lib("kanardia-pack-lycoming-4cyl", "b-pack", 100, 450),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+
+    by_id = {g["id"]: g for g in plan["groups"]}
+    assert "grp-kanardia-can" in by_id
+    # Both ends have built-in 120-ohm termination (Daqu & Magu) -> 0 CAN terminator warnings!
+    assert by_id["grp-kanardia-can"]["summary"].count("[120Ω TERM]") == 2
+    assert len(by_id["grp-kanardia-sensors"]["wires"]) == 39
+
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+
+
+def test_autowire_mixed_uavionix_trig_ps_nav_and_accessories(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_mixed", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    boxes = [
+        _build_canvas_box_from_lib("uavionix-av-30-e", "b-av30", 100, 100),
+        _build_canvas_box_from_lib("uavionix-av-mag", "b-avmag", 400, 100),
+        _build_canvas_box_from_lib("uavionix-tailbeaconx", "b-tbx", 700, 100),
+        _build_canvas_box_from_lib("uavionix-echouat", "b-echo", 1000, 100),
+        _build_canvas_box_from_lib("uavionix-skyfyx", "b-skyfyx", 1300, 100),
+        _build_canvas_box_from_lib("trig-ty91-ty92", "b-ty91", 100, 400),
+        _build_canvas_box_from_lib("trig-tc90", "b-tc90", 400, 400),
+        _build_canvas_box_from_lib("trig-tt21-tt22", "b-tt22", 700, 400),
+        _build_canvas_box_from_lib("trig-tc20", "b-tc20", 1000, 400),
+        _build_canvas_box_from_lib("trig-tn72", "b-tn72", 1300, 400),
+        _build_canvas_box_from_lib("pse-pda360ex", "b-pse", 100, 750),
+        _build_canvas_box_from_lib("nav-gtn-650", "b-gtn", 450, 750),
+        _build_canvas_box_from_lib("nav-gi-275", "b-gi275", 800, 750),
+        _build_canvas_box_from_lib("g3x-gad-29", "b-gad29", 1150, 750),
+        _build_canvas_box_from_lib("acc-aerocruze-100", "b-ac100", 100, 1100),
+        _build_canvas_box_from_lib("acc-aerocruze-pitch-servo", "b-psrv", 450, 1100),
+        _build_canvas_box_from_lib("acc-aerocruze-roll-servo", "b-rsrv", 800, 1100),
+        _build_canvas_box_from_lib("acc-aeroleds-pulsar", "b-led1", 1150, 1100),
+        _build_canvas_box_from_lib("acc-aeroleds-pulsar", "b-led2", 1450, 1100),
+    ]
+
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+
+    by_id = {g["id"]: g for g in plan["groups"]}
+    for expected_grp in (
+        "grp-can-backbone",         # GI 275 <-> GAD 29 unified Garmin CAN bus w/ 2 end terminators!
+        "grp-uavionix-trig-dedicated",
+        "grp-uavionix-trig-serial",
+        "grp-ps-trig-audio",        # PDA360EX <-> GTN 650 COM1/NAV1 + TY91 COM2 + AV-30/GTN/GI275 alerts!
+        "grp-ifr-arinc",            # GTN 650 <-> GAD 29 ARINC 429
+        "grp-gi275-hsdb",           # GI 275 <-> GTN 650 HSDB Ethernet
+        "grp-exp-acc-dedicated",    # AeroCruze 100 <-> Pitch/Roll Servos + AeroLEDs Strobe Sync
+    ):
+        assert expected_grp in by_id, f"Expected group {expected_grp} in {list(by_id)}"
+
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+    assert plan2["stats"]["skippedExisting"] > 0
+
+
+def test_autowire_audit_additions_gns430w_sl30_g5ap_and_dynon_pitot(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_audit", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # Search checks for newly added/upgraded major components
+    for q, expected_id in (
+        ("D30", "dynon-d30"),
+        ("GNS+430W", "nav-gns-430w"),
+        ("GPS+175", "nav-gps-175"),
+        ("GNX+355", "nav-gnc-355"),
+        ("GNX+375", "nav-gnx-375"),
+        ("SL30", "nav-sl30"),
+        ("GTR+200", "g3x-gtr-200"),
+    ):
+        r = client.get(f"/api/library?q={q}")
+        assert r.status_code == 200
+        ids = {c["id"] for c in r.get_json()["components"]}
+        assert expected_id in ids, f"Expected {expected_id} in search results for q={q}, got {ids}"
+
+    # Verify 0 "See Manual" stubs remain in audited Garmin/Dynon/Navigator libraries
+    for fname in ("dynon_hdx.json", "garmin_g3x.json", "garmin_axis.json", "garmin_g5.json", "ifr_navigators.json"):
+        raw = open(os.path.join(PROJECT_DIR, "avionics_library", fname), encoding="utf-8").read()
+        assert "See Manual" not in raw, f"Unexpected 'See Manual' stub in {fname}"
+
+    # 1. Mixed GNS 430W + SL30 + PDA360EX + Dynon HDX/EMS/ARINC/Heated Pitot/DISC button
+    boxes = [
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx", 100, 100),
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems", 450, 100),
+        _build_canvas_box_from_lib("dynon-sv-arinc-429", "b-arinc", 800, 100),
+        _build_canvas_box_from_lib("dynon-heated-aoa-pitot", "b-pitot", 450, 450),
+        _build_canvas_box_from_lib("dynon-sv-button-disc", "b-disc", 100, 450),
+        _build_canvas_box_from_lib("dynon-sv-ap-servo", "b-srv", 100, 750),
+        _build_canvas_box_from_lib("nav-gns-430w", "b-430w", 800, 450),
+        _build_canvas_box_from_lib("nav-sl30", "b-sl30", 1150, 450),
+        _build_canvas_box_from_lib("pse-pda360ex", "b-pse", 1150, 100),
+    ]
+    plan = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": []}).get_json()
+    assert plan["ok"] is True
+    assert plan["stats"]["matchedBoxes"] == len(boxes)
+    by_id = {g["id"]: g for g in plan["groups"]}
+    assert "grp-ifr-arinc" in by_id  # GNS 430W <-> SV-ARINC-429 (GPS + NAV + EFIS = 6 wires)
+    assert len(by_id["grp-ifr-arinc"]["wires"]) == 6
+    assert "grp-ps-trig-audio" in by_id  # PDA360EX <-> GNS 430W COM1/NAV1 + SL30 COM2/NAV2 + Alerts
+    all_w = [w for g in plan["groups"] for w in g["wires"]]
+    assert any(w["fromBoxId"] == "b-pitot" and w["toBoxId"] == "b-ems" for w in all_w)
+    assert any(w["fromBoxId"] == "b-disc" and w["toBoxId"] == "b-srv" for w in all_w)
+
+    # Idempotency check
+    existing = _plan_to_existing_sheet_wires(plan)
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes, "wires": existing}).get_json()
+    assert plan2["stats"]["totalWires"] == 0
+
+    # 2. Garmin G5 Experimental Autopilot (G5 + GMC 507 + GSA 28 -> CAN bus w/ 2 built-in 120-ohm end terminators)
+    g5_boxes = [
+        _build_canvas_box_from_lib("g5-gmc-507", "b-gmc", 100, 100),
+        _build_canvas_box_from_lib("g5-efi", "b-g5", 400, 100),
+        _build_canvas_box_from_lib("g5-gsa-28", "b-gsa", 700, 100),
+    ]
+    g5_plan = client.post("/api/autowire/plan", json={"boxes": g5_boxes, "wires": []}).get_json()
+    can_grp = next(g for g in g5_plan["groups"] if g["category"] == "can")
+    assert can_grp["summary"].count("[120Ω TERM]") == 2
+    assert len(can_grp["wires"]) == 6  # 2 hops x 2 + 2 end terminators
+
+
+def test_autowire_aveo_ziptips_generations_sync_and_idempotency(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_aveo", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # Search for ZipTips returns all 3 verified generations
+    r = client.get("/api/library?q=ZipTips")
+    assert r.status_code == 200
+    found_ids = {c["id"] for c in r.get_json()["components"]}
+    assert {
+        "acc-aveo-ziptips-premiere",
+        "acc-aveo-ziptips-gen3",
+        "acc-aveo-ziptips-vegas",
+    }.issubset(found_ids)
+
+    # Gen 3 Left + Right ZipTips III + VP-X Pro: 2 local rear-main jumpers + 3 tip-to-tip sync wires = 5 wires + M/S & VP-X warnings
+    boxes_g3 = [
+        _build_canvas_box_from_lib("acc-aveo-ziptips-gen3", "b-zt-l", 100, 100),
+        _build_canvas_box_from_lib("acc-aveo-ziptips-gen3", "b-zt-r", 500, 100),
+        _build_canvas_box_from_lib("vp-x-pro", "b-vpx", 300, 450),
+    ]
+    plan_g3 = client.post("/api/autowire/plan", json={"boxes": boxes_g3, "wires": []}).get_json()
+    assert plan_g3["ok"] is True
+    ded = next(g for g in plan_g3["groups"] if g["id"] == "grp-exp-acc-dedicated")
+    assert len(ded["wires"]) == 5
+    assert any(a["level"] == "warning" and "Pin 7" in a["message"] for a in plan_g3["advisories"])
+    assert any(a["level"] == "warning" and "VP-X" in a["message"] for a in plan_g3["advisories"])
+
+    # Idempotency check
+    existing_g3 = _plan_to_existing_sheet_wires(plan_g3)
+    plan_g3_rerun = client.post("/api/autowire/plan", json={"boxes": boxes_g3, "wires": existing_g3}).get_json()
+    assert plan_g3_rerun["stats"]["totalWires"] == 0
+
+    # Gen 4 Vegas Left + Right: 3 sync/control wires (Pins 10, 9, 8) + idempotency
+    boxes_v = [
+        _build_canvas_box_from_lib("acc-aveo-ziptips-vegas", "b-vg-l", 100, 100),
+        _build_canvas_box_from_lib("acc-aveo-ziptips-vegas", "b-vg-r", 500, 100),
+    ]
+    plan_v = client.post("/api/autowire/plan", json={"boxes": boxes_v, "wires": []}).get_json()
+    assert plan_v["stats"]["totalWires"] == 3
+    existing_v = _plan_to_existing_sheet_wires(plan_v)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes_v, "wires": existing_v}).get_json()["stats"]["totalWires"] == 0
+
+
+def test_autowire_ignition_efi_tach_subassemblies_and_idempotency(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_ign", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # 1. P-Mag + SureFly + SDS EM-6 + SDS Programmer + Dynon SV-EMS-220 + VP-X Pro
+    boxes1 = [
+        _build_canvas_box_from_lib("ign-emag-p114", "b-pmag", 100, 100),
+        _build_canvas_box_from_lib("ign-sds-em6-ecu", "b-em6", 450, 100),
+        _build_canvas_box_from_lib("ign-sds-programmer", "b-prog", 800, 100),
+        _build_canvas_box_from_lib("ign-surefly-sim", "b-sf", 100, 450),
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems", 450, 450),
+        _build_canvas_box_from_lib("vp-x-pro", "b-vpx", 800, 450),
+    ]
+    plan1 = client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": []}).get_json()
+    assert plan1["ok"] is True
+    assert plan1["stats"]["matchedBoxes"] == len(boxes1)
+    by_id1 = {g["id"]: g for g in plan1["groups"]}
+    # Tach (P-Mag -> 32, EM-6 -> 33) + EM-6 Fuel Flow -> 14 = 3 wires
+    assert len(by_id1["grp-ignition-tach"]["wires"]) == 3
+    # EM-6 <-> SDS Programmer straight-through DB-9 = 9 wires
+    assert len(by_id1["grp-ignition-dedicated"]["wires"]) == 9
+    adv_msgs = " ".join(a["message"] for a in plan1["advisories"])
+    assert "VP-X" in adv_msgs and "30k ohm" in adv_msgs and "TACH2" in adv_msgs
+
+    # Idempotency check
+    existing1 = _plan_to_existing_sheet_wires(plan1)
+    plan1_rerun = client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": existing1}).get_json()
+    assert plan1_rerun["stats"]["totalWires"] == 0
+
+    # 2. Dual Plasma III + Hall Sensor + Electroair EIS-41000 + Coil/MAP/MTH + Garmin GEA 24
+    boxes2 = [
+        _build_canvas_box_from_lib("ign-lse-plasma3", "b-pl1", 100, 100),
+        _build_canvas_box_from_lib("ign-lse-plasma3", "b-pl2", 450, 100),
+        _build_canvas_box_from_lib("ign-lse-hall-sensor", "b-hall", 100, 450),
+        _build_canvas_box_from_lib("ign-electroair-eis41000", "b-ea", 800, 100),
+        _build_canvas_box_from_lib("ign-electroair-ea2000-coil", "b-coil", 1150, 100),
+        _build_canvas_box_from_lib("ign-electroair-ea5000-map", "b-map", 1150, 350),
+        _build_canvas_box_from_lib("ign-electroair-ea3000-mth", "b-mth", 1150, 600),
+        _build_canvas_box_from_lib("g3x-gea-24", "b-gea", 450, 450),
+    ]
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": []}).get_json()
+    assert plan2["ok"] is True
+    by_id2 = {g["id"]: g for g in plan2["groups"]}
+    # Plasma 1 Tach+Shield -> GEA RPM1 (2) + Plasma 2 Tach+Shield -> GEA RPM2 (2) = 4 wires
+    assert len(by_id2["grp-ignition-tach"]["wires"]) == 4
+    # Hall (9) + Dual Sync (3) + Coil (3) + MAP (3) + MTH (2) = 20 wires
+    assert len(by_id2["grp-ignition-dedicated"]["wires"]) == 20
+    existing2 = _plan_to_existing_sheet_wires(plan2)
+    plan2_rerun = client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": existing2}).get_json()
+    assert plan2_rerun["stats"]["totalWires"] == 0
+
+
+def test_autowire_power_trim_earthx_ray_allen_bc_and_idempotency(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_pt", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # 1. EarthX + LED + Dynon EMS + Ray Allen Servo/REL-2/RP4/G405 + B&C L-40/LR3C + VP-PPS
+    boxes1 = [
+        _build_canvas_box_from_lib("pt-earthx-etx", "b-ex", 100, 100),
+        _build_canvas_box_from_lib("pt-earthx-fault-led", "b-led", 400, 100),
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-ems", 700, 100),
+        _build_canvas_box_from_lib("pt-bc-l40-lx60", "b-alt", 100, 400),
+        _build_canvas_box_from_lib("pt-bc-lr3c-lr3d", "b-reg", 400, 400),
+        _build_canvas_box_from_lib("vp-pps", "b-pps", 700, 400),
+        _build_canvas_box_from_lib("pt-ra-t2-t3-servo", "b-srv", 100, 750),
+        _build_canvas_box_from_lib("pt-ra-rel2", "b-rel2", 400, 750),
+        _build_canvas_box_from_lib("pt-ra-rp4", "b-rp4", 700, 750),
+        _build_canvas_box_from_lib("pt-ra-g405-g407", "b-grip", 1000, 750),
+    ]
+    plan1 = client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": []}).get_json()
+    assert plan1["ok"] is True
+    assert plan1["stats"]["matchedBoxes"] == len(boxes1)
+    pt_grp = next(g for g in plan1["groups"] if g["id"] == "grp-power-trim")
+    # EarthX->LED (1) + EarthX->EMS GP (1) + REL2->Servo (2) + Grip->REL2 (2) + Servo->RP4 (3) + LR3C->Alt (1) + EarthX->PPS (1) + Alt->PPS (1) = 12 wires
+    assert len(pt_grp["wires"]) == 12
+    adv_msgs = " ".join(a["message"] for a in plan1["advisories"])
+    assert "crowbar overvoltage" in adv_msgs
+    assert "Orange" in adv_msgs and "+12V" in adv_msgs
+    assert "5A mechanical CB" in adv_msgs
+
+    existing1 = _plan_to_existing_sheet_wires(plan1)
+    plan1_rerun = client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": existing1}).get_json()
+    assert plan1_rerun["stats"]["totalWires"] == 0
+
+    # 2. Ray Allen Servo + POS-12 + G405 directly to VP-X Pro
+    boxes2 = [
+        _build_canvas_box_from_lib("vp-x-pro", "b-vpx", 100, 100),
+        _build_canvas_box_from_lib("pt-ra-t2-t3-servo", "b-srv", 450, 100),
+        _build_canvas_box_from_lib("pt-ra-pos12", "b-pos", 450, 400),
+        _build_canvas_box_from_lib("pt-ra-g405-g407", "b-grip", 800, 100),
+    ]
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": []}).get_json()
+    pt_grp2 = next(g for g in plan2["groups"] if g["id"] == "grp-power-trim")
+    # Servo 5-wire + POS-12 3-wire + G405 4-wire = 12 wires
+    assert len(pt_grp2["wires"]) == 12
+    existing2 = _plan_to_existing_sheet_wires(plan2)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": existing2}).get_json()["stats"]["totalWires"] == 0
+
+
+def test_autowire_elts_ack_artex_kannad_and_efis_gps_idempotency(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_elt", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # 1. ACK E-04 + E-04.7 Audio Alert + E-04.5 RCPI + Advanced ACM (GPS + Power)
+    boxes1 = [
+        _build_canvas_box_from_lib("elt-ack-e04", "b-ack", 100, 100),
+        _build_canvas_box_from_lib("elt-ack-e04-audio", "b-aud", 400, 100),
+        _build_canvas_box_from_lib("elt-ack-e04-rcpi", "b-rcpi", 700, 100),
+        _build_canvas_box_from_lib("acm-ecb", "b-acm", 400, 450),
+    ]
+    plan1 = client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": []}).get_json()
+    by_id1 = {g["id"]: g for g in plan1["groups"]}
+    # RJ-11 4+4 = 8 wires
+    assert len(by_id1["grp-elt-dedicated"]["wires"]) == 8
+    # ACM GPS TX + GND + ELT Power = 3 wires
+    assert len(by_id1["grp-elt-gps"]["wires"]) == 3
+    assert any("straight-through" in a["message"] for a in plan1["advisories"])
+    existing1 = _plan_to_existing_sheet_wires(plan1)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": existing1}).get_json()["stats"]["totalWires"] == 0
+
+    # 2. Artex ELT 345 + Switch + Buzzer + Dynon HDX1100 GPS NMEA
+    boxes2 = [
+        _build_canvas_box_from_lib("elt-artex-345", "b-a345", 100, 100),
+        _build_canvas_box_from_lib("elt-artex-345-switch", "b-sw", 400, 100),
+        _build_canvas_box_from_lib("elt-artex-buzzer", "b-bz", 700, 100),
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx", 400, 450),
+    ]
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": []}).get_json()
+    by_id2 = {g["id"]: g for g in plan2["groups"]}
+    # Switch (2) + Buzzer (2) = 4 wires
+    assert len(by_id2["grp-elt-dedicated"]["wires"]) == 4
+    # HDX Ser 2 TX + GND -> ELT 345 Pin 9/7 = 2 wires
+    assert len(by_id2["grp-elt-gps"]["wires"]) == 2
+    assert any("pins 5 and 12" in a["message"] for a in plan2["advisories"])
+    existing2 = _plan_to_existing_sheet_wires(plan2)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": existing2}).get_json()["stats"]["totalWires"] == 0
+
+    # 3. Kannad AF Integra + GPS Dongle + RC200 + Buzzer + Garmin G3X GDU 460
+    boxes3 = [
+        _build_canvas_box_from_lib("elt-kannad-integra", "b-kint", 100, 100),
+        _build_canvas_box_from_lib("elt-kannad-gps-dongle", "b-kdng", 400, 100),
+        _build_canvas_box_from_lib("elt-kannad-rc200", "b-krc", 700, 100),
+        _build_canvas_box_from_lib("elt-kannad-buzzer", "b-kbz", 1000, 100),
+        _build_canvas_box_from_lib("g3x-gdu-460-465", "b-gdu", 400, 450),
+    ]
+    plan3 = client.post("/api/autowire/plan", json={"boxes": boxes3, "wires": []}).get_json()
+    by_id3 = {g["id"]: g for g in plan3["groups"]}
+    # Integra<->Dongle (12) + Dongle<->RC200 (4) + RC200->Buzzer (2) = 18 wires
+    assert len(by_id3["grp-elt-dedicated"]["wires"]) == 18
+    # GDU 460 RS232 Out 1 + GND -> Dongle Pin C/L = 2 wires
+    assert len(by_id3["grp-elt-gps"]["wires"]) == 2
+    existing3 = _plan_to_existing_sheet_wires(plan3)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes3, "wires": existing3}).get_json()["stats"]["totalWires"] == 0

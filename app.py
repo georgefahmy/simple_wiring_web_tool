@@ -28,6 +28,13 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 from admin_insights import create_admin_insights_blueprint
+from avionics_library import (
+    get_component as get_library_component,
+    get_library as query_avionics_library,
+    get_library_fingerprint,
+    list_systems as list_avionics_systems,
+)
+from avionics_library.autowire import build_autowire_plan
 from catalog import (
     BOX_HEADER_COLORS,
     CONNECTOR_CATALOG,
@@ -47,7 +54,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "2.8.0"
+APP_VERSION = "3.0.0"
 TERMS_VERSION = "2026-12-13"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -135,10 +142,55 @@ def validate_password_strength(password: Any) -> Tuple[bool, Optional[str]]:
     return True, None
 
 
-def _build_blank_project(name: str = "Untitled Wiring Project") -> Dict[str, Any]:
+def _normalize_system_ids(raw_systems: Any) -> List[str]:
+    """Normalize a list of avionics system IDs, ignoring non-strings and empty values."""
+    if not isinstance(raw_systems, (list, tuple)):
+        return []
+    out: List[str] = []
+    seen: set[str] = set()
+    for item in raw_systems:
+        if not isinstance(item, str):
+            continue
+        clean = item.strip()[:64]
+        if not clean or clean in seen:
+            continue
+        seen.add(clean)
+        out.append(clean)
+        if len(out) >= 32:
+            break
+    return out
+
+
+def _normalize_project_settings(
+    payload: Dict[str, Any],
+    override_systems: Any = None,
+    ensure_present: bool = False,
+) -> Dict[str, Any]:
+    """Return a shallow copy of project payload with normalized settings.systems."""
+    out = dict(payload)
+    has_settings = "settings" in out
+    if not has_settings and override_systems is None and not ensure_present:
+        return out
+    raw_settings = out.get("settings")
+    settings: Dict[str, Any] = dict(raw_settings) if isinstance(raw_settings, dict) else {}
+    if override_systems is not None:
+        settings["systems"] = _normalize_system_ids(override_systems)
+    else:
+        settings["systems"] = _normalize_system_ids(settings.get("systems"))
+    out["settings"] = settings
+    return out
+
+
+def _build_blank_project(
+    name: str = "Untitled Wiring Project",
+    systems: Optional[List[str]] = None,
+) -> Dict[str, Any]:
     return {
         "version": 1,
         "name": name,
+        "settings": {
+            "systems": _normalize_system_ids(systems) if systems is not None else [],
+        },
         "updatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
         "pages": [
             {
@@ -192,8 +244,8 @@ def _validate_connector_preset_payload(payload: Any) -> Tuple[Optional[Dict[str,
     description = raw_desc.strip()[:200] if isinstance(raw_desc, str) else ""
 
     raw_pins = payload.get("pins")
-    if not isinstance(raw_pins, list) or not (1 <= len(raw_pins) <= 80):
-        return None, "Connector must define between 1 and 80 pins."
+    if not isinstance(raw_pins, list) or not (1 <= len(raw_pins) <= 128):
+        return None, "Connector must define between 1 and 128 pins."
 
     pins: List[Dict[str, str]] = []
     for idx, p in enumerate(raw_pins, start=1):
@@ -208,6 +260,7 @@ def _validate_connector_preset_payload(payload: Any) -> Tuple[Optional[Dict[str,
             return None, "Invalid pin stripe color. Expected '#RRGGBB' hex color."
         color = raw_color.lower()
         stripe_color = raw_stripe.lower() if color else ""
+        color_name = str(p.get("colorName") or "").strip()[:48] if color else ""
         pins.append(
             {
                 "number": num,
@@ -217,6 +270,7 @@ def _validate_connector_preset_payload(payload: Any) -> Tuple[Optional[Dict[str,
                 "notes": str(p.get("notes") or "").strip()[:400],
                 "color": color,
                 "stripeColor": stripe_color,
+                "colorName": color_name,
             }
         )
 
@@ -370,6 +424,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         SESSION_COOKIE_SECURE=cookie_secure,
         MAX_CONTENT_LENGTH=16 * 1024 * 1024,
         DISABLE_RATE_LIMIT=False,
+        AVIONICS_LIBRARY_DIR=None,
     )
     if test_config:
         app.config.update(test_config)
@@ -467,7 +522,12 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         elif getattr(g, "is_editor_html", False) and response.status_code == 200:
             response.headers["Cache-Control"] = "private, no-store"
             _add_vary(response, "Cookie")
-        elif path.startswith("/api/") and not path.startswith("/api/public/") and path != "/api/health":
+        elif (
+            path.startswith("/api/")
+            and not path.startswith("/api/public/")
+            and not path.startswith("/api/library")
+            and path != "/api/health"
+        ):
             if "Cache-Control" not in response.headers:
                 response.headers["Cache-Control"] = "private, no-store"
             _add_vary(response, "Cookie")
@@ -528,8 +588,11 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         ):
             actor = getattr(g, "log_user_email", None)
             if actor is None:
-                user = current_user() if session.get("user_id") else None
-                actor = user["email"] if user else "Anonymous"
+                if path.startswith("/api/library"):
+                    actor = "Public"
+                else:
+                    user = current_user() if session.get("user_id") else None
+                    actor = user["email"] if user else "Anonymous"
             activity_log.info(
                 "[ACCESS] IP: %s | User: %s | %s %s -> %s",
                 get_client_ip(),
@@ -986,10 +1049,12 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
     def get_catalog():
         user = current_user()
         user_connectors = db.list_user_connector_presets(db_path, user["id"]) if user else []
+        lib_dir = app.config.get("AVIONICS_LIBRARY_DIR")
         return jsonify(
             {
                 "connectors": CONNECTOR_CATALOG,
                 "userConnectors": user_connectors,
+                "avionicsSystems": list_avionics_systems(library_dir=lib_dir),
                 "wireColors": WIRE_COLORS,
                 "terminationKinds": TERMINATION_KINDS,
                 "boxColors": [
@@ -1005,6 +1070,84 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 "defaultBoxColors": BOX_HEADER_COLORS,
             }
         )
+
+    @app.route("/api/library")
+    def get_avionics_library_route():
+        lib_dir = app.config.get("AVIONICS_LIBRARY_DIR")
+        systems_param = (request.args.get("systems") or "").strip()
+        query_param = (request.args.get("q") or "").strip()
+        scope_param = (request.args.get("scope") or "all").strip().lower()
+        include_secondary = scope_param != "main"
+        summary_raw = (request.args.get("summary") or "").strip().lower()
+        summary = summary_raw in {"1", "true", "yes"}
+
+        fp = get_library_fingerprint(library_dir=lib_dir)
+        etag = _make_etag(f"lib:{fp}:s={systems_param}:q={query_param}:sc={scope_param}:sum={int(summary)}")
+        if _etag_matches(etag):
+            resp = Response(status=304)
+            resp.headers["ETag"] = etag
+            resp.headers["Cache-Control"] = "public, max-age=60"
+            return resp
+
+        result = query_avionics_library(
+            systems=systems_param or None,
+            query=query_param,
+            include_secondary=include_secondary,
+            summary=summary,
+            library_dir=lib_dir,
+        )
+        resp = jsonify(result)
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "public, max-age=60"
+        return resp
+
+    @app.route("/api/library/components/<component_id>")
+    def get_avionics_library_component_route(component_id: str):
+        lib_dir = app.config.get("AVIONICS_LIBRARY_DIR")
+        comp = get_library_component(component_id, library_dir=lib_dir)
+        if comp is None:
+            return jsonify({"error": "Library component not found."}), 404
+
+        fp = get_library_fingerprint(library_dir=lib_dir)
+        etag = _make_etag(f"libcomp:{fp}:{comp['id']}")
+        if _etag_matches(etag):
+            resp = Response(status=304)
+            resp.headers["ETag"] = etag
+            resp.headers["Cache-Control"] = "public, max-age=60"
+            return resp
+
+        resp = jsonify(comp)
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "public, max-age=60"
+        return resp
+
+    @app.route("/api/autowire/plan", methods=["POST"])
+    def plan_autowire_route():
+        ip = get_client_ip()
+        if is_rate_limited("autowire", ip, max_requests=120, window_seconds=60):
+            return jsonify({"error": "Too many Auto-Wire requests. Please wait a moment."}), 429
+
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Invalid Auto-Wire payload."}), 400
+        boxes = payload.get("boxes")
+        if not isinstance(boxes, list):
+            return jsonify({"error": "Expected 'boxes' array in Auto-Wire payload."}), 400
+        wires = payload.get("wires")
+        if wires is not None and not isinstance(wires, list):
+            return jsonify({"error": "Expected 'wires' to be an array if provided."}), 400
+        options = payload.get("options")
+        if options is not None and not isinstance(options, dict):
+            return jsonify({"error": "Expected 'options' to be an object if provided."}), 400
+
+        lib_dir = app.config.get("AVIONICS_LIBRARY_DIR")
+        plan = build_autowire_plan(
+            boxes=boxes,
+            wires=wires or [],
+            options=options or {},
+            library_dir=lib_dir,
+        )
+        return jsonify(plan)
 
     @app.route("/api/connectors", methods=["GET", "POST"])
     def handle_connector_presets():
@@ -1108,22 +1251,32 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         name = str(payload.get("name") or "").strip()[:100]
         template = str(payload.get("template") or "blank").strip().lower()
         custom_data = payload.get("data")
+        has_systems_override = isinstance(payload, dict) and "systems" in payload
+        raw_systems = payload.get("systems") if has_systems_override else None
 
         if custom_data is not None:
             err = _validate_project_data(custom_data)
             if err:
                 return jsonify({"error": err}), 400
-            data = custom_data
+            data = _normalize_project_settings(
+                custom_data,
+                override_systems=raw_systems if has_systems_override else None,
+                ensure_present=True,
+            )
             if not name:
                 name = str(data.get("name") or "Imported Wiring Project")
         elif template == "starter":
-            data = build_starter_project()
+            data = _normalize_project_settings(
+                build_starter_project(),
+                override_systems=raw_systems if has_systems_override else None,
+                ensure_present=True,
+            )
             if not name:
                 name = "Sample Wiring Schematic"
         else:
             if not name:
                 name = "Untitled Wiring Project"
-            data = _build_blank_project(name)
+            data = _build_blank_project(name, systems=raw_systems if has_systems_override else None)
 
         created = db.create_user_project(db_path, user["id"], name, data)
         sheets, _, _, _ = _summarize_project_counts(data)
@@ -1156,6 +1309,8 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
             proj = db.get_user_project(db_path, user["id"], project_id)
             if not proj:
                 return jsonify({"error": "Project not found."}), 404
+            if isinstance(proj.get("data"), dict):
+                proj["data"] = _normalize_project_settings(proj["data"], ensure_present=True)
             resp = jsonify(proj)
             resp.headers["ETag"] = etag
             resp.headers["Cache-Control"] = "private, no-cache"
@@ -1180,6 +1335,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         err = _validate_project_data(data)
         if err:
             return jsonify({"error": err}), 400
+        data = _normalize_project_settings(data, ensure_present=False)
 
         raw_name = payload.get("name") if isinstance(payload, dict) else None
         name = str(raw_name).strip()[:100] if isinstance(raw_name, str) and raw_name.strip() else None
@@ -1304,7 +1460,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
                 latest = db.create_user_project(
                     db_path, user["id"], "Untitled Wiring Project", blank
                 )
-            data = dict(latest["data"])
+            data = _normalize_project_settings(dict(latest["data"]), ensure_present=True)
             data["projectId"] = latest["id"]
             data["name"] = latest["name"]
             resp = jsonify(data)
@@ -1322,6 +1478,7 @@ def create_app(test_config: Dict[str, Any] | None = None) -> Flask:
         err = _validate_project_data(payload)
         if err:
             return jsonify({"error": err}), 400
+        payload = _normalize_project_settings(payload, ensure_present=False)
 
         target_id = payload.get("projectId") if isinstance(payload, dict) else None
         saved = None

@@ -11,3 +11,4 @@ data/*.log.*
 .DS_Store
 venv/
 .venv/
+installation_manuals/

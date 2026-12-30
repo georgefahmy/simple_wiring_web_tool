@@ -18,6 +18,8 @@
     ).trim();
     const IS_READ_ONLY_VIEWER = Boolean((VIEWER_MODE === "embed" || VIEWER_MODE === "view") && SHARE_TOKEN);
     const IS_EMBED_MODE = VIEWER_MODE === "embed" && Boolean(SHARE_TOKEN);
+    const APP_VERSION = (document.body?.dataset?.appVersion || "3.0.0").trim();
+    const WHATS_NEW_STORAGE_KEY = "simple_wiring_seen_release";
     const RESERVED_SHEET_SLUGS = new Set([
         "api", "static", "guide", "terms", "privacy", "view", "embed",
         "admin", "wp-admin", "wp-login", "wp-content", "wp-includes",
@@ -133,6 +135,35 @@
         bulkPinTarget: null,
         wireGroupModalState: null,
         shareModalProject: null,
+        avionicsLibrary: {
+            systems: [],
+            allComponents: null,
+            componentsById: new Map(),
+            loading: false,
+            loaded: false,
+            error: "",
+            searchQuery: "",
+            showSecondary: false,
+            paletteGroupBy: "brand",
+            settingsDraft: null,
+            settingsFilter: "",
+            browserModal: {
+                brandFilter: "all",
+                categoryFilter: "all",
+                query: "",
+                selectedComponentId: null,
+                mainOnly: false,
+                groupBy: "brand",
+                selectedForBatch: new Set(),
+            },
+        },
+        autoWire: {
+            plan: null,
+            loading: false,
+            error: "",
+            selectedGroupIds: new Set(),
+            expandedGroupIds: new Set(),
+        },
         roLastSelectionKey: "",
         pendingInitialSheetSlug: INITIAL_SHEET_SLUG,
         auth: { authRequired: true, authenticated: false, user: null },
@@ -282,6 +313,24 @@
         return !IS_READ_ONLY_VIEWER;
     }
 
+    function setMobileDrawer(side) {
+        if (IS_READ_ONLY_VIEWER) return;
+        const leftOpen = side === "left";
+        const rightOpen = side === "right";
+        document.body.classList.toggle("mobile-left-open", leftOpen);
+        document.body.classList.toggle("mobile-right-open", rightOpen);
+        const libBtn = document.getElementById("mobileLibraryToggleBtn");
+        const inspBtn = document.getElementById("mobileInspectorToggleBtn");
+        const backdrop = document.getElementById("mobileDrawerBackdrop");
+        if (libBtn) libBtn.setAttribute("aria-expanded", leftOpen ? "true" : "false");
+        if (inspBtn) inspBtn.setAttribute("aria-expanded", rightOpen ? "true" : "false");
+        if (backdrop) backdrop.hidden = !(leftOpen || rightOpen);
+    }
+
+    function closeMobileDrawers() {
+        setMobileDrawer(null);
+    }
+
     function setViewerInspectorOpen(open) {
         if (!IS_READ_ONLY_VIEWER) return;
         const isOpen = Boolean(open);
@@ -366,6 +415,8 @@
         state.multiSelectedIds.clear();
         markDirty(true);
         updateUndoButtons();
+        syncProjectSettingsBadge();
+        renderAvionicsLibraryPalette();
         renderAll();
     }
 
@@ -379,6 +430,8 @@
         state.multiSelectedIds.clear();
         markDirty(true);
         updateUndoButtons();
+        syncProjectSettingsBadge();
+        renderAvionicsLibraryPalette();
         renderAll();
     }
 
@@ -684,10 +737,33 @@
         };
     }
 
-    const SIDE_LABEL_HEADROOM = 16;
+    const SIDE_LABEL_HEADROOM = 18;
 
     function connectorHasPinLabels(conn) {
         return Boolean((conn.pins || []).some((p) => p.label && p.label.trim()));
+    }
+
+    function measureConnectorLabelSlotW(conn, dims) {
+        const lbl = formatConnectorDisplayLabel(conn);
+        const lblW = lbl ? Math.ceil(lbl.length * 5.8 + 8) : 0;
+        return Math.max(dims.cw, lblW);
+    }
+
+    function measureSidePinLabelsWidth(items) {
+        let maxLen = 0;
+        for (const d of items || []) {
+            if (d.dims.horizontal || d.dims.isCircular) continue;
+            const isMulti = d.dims.isDual || d.dims.isDualGrid || d.dims.isTriple;
+            for (const p of d.conn.pins || []) {
+                const raw = (p.label || "").trim();
+                if (!raw) continue;
+                const fullLen = isMulti ? (String(p.number || "").length + 2 + raw.length) : raw.length;
+                if (fullLen > maxLen) maxLen = fullLen;
+            }
+        }
+        if (maxLen === 0) return 0;
+        const clampedChars = Math.min(24, Math.max(16, maxLen));
+        return Math.ceil(clampedChars * 4.9 + 16);
     }
 
     function ensureBoxFitsConnectors(box) {
@@ -725,22 +801,25 @@
         const bySide = { top: [], bottom: [], left: [], right: [] };
         for (const c of conns) {
             const side = bySide[c.side] ? c.side : "bottom";
-            bySide[side].push({ conn: c, dims: measureConnector(c) });
+            const dims = measureConnector(c);
+            bySide[side].push({ conn: c, dims, slotW: measureConnectorLabelSlotW(c, dims) });
         }
 
         const gap = 12;
-        const sideGap = 10 + SIDE_LABEL_HEADROOM;
-        const topW = bySide.top.reduce((s, d) => s + d.dims.cw, 0) + Math.max(0, bySide.top.length - 1) * gap + 16;
-        const botW = bySide.bottom.reduce((s, d) => s + d.dims.cw, 0) + Math.max(0, bySide.bottom.length - 1) * gap + 16;
+        const sideGap = 12 + SIDE_LABEL_HEADROOM;
+        const topW = bySide.top.reduce((s, d) => s + d.slotW, 0) + Math.max(0, bySide.top.length - 1) * gap + 16;
+        const botW = bySide.bottom.reduce((s, d) => s + d.slotW, 0) + Math.max(0, bySide.bottom.length - 1) * gap + 16;
         const leftW = bySide.left.reduce((m, d) => Math.max(m, d.dims.cw), 0);
         const rightW = bySide.right.reduce((m, d) => Math.max(m, d.dims.cw), 0);
-        const leftLblW = bySide.left.some((d) => !d.dims.horizontal && !d.dims.isCircular && connectorHasPinLabels(d.conn)) ? 86 : 0;
-        const rightLblW = bySide.right.some((d) => !d.dims.horizontal && !d.dims.isCircular && connectorHasPinLabels(d.conn)) ? 86 : 0;
+        const leftLblW = measureSidePinLabelsWidth(bySide.left);
+        const rightLblW = measureSidePinLabelsWidth(bySide.right);
         const leftReserve = leftW ? (leftW + leftLblW + 16) : 10;
         const rightReserve = rightW ? (rightW + rightLblW + 16) : 10;
 
+        const subtitleMinW = box.subtitle ? Math.min(340, Math.ceil(box.subtitle.length * 5.4 + 24)) : 0;
+        const titleMinW = Math.min(340, Math.max(140, (box.label || "").length * 7.6 + 28, subtitleMinW));
         const reqW = Math.max(
-            140,
+            titleMinW,
             topW + leftReserve + rightReserve,
             botW + leftReserve + rightReserve,
             leftReserve + rightReserve + 20
@@ -748,12 +827,22 @@
 
         const topH = bySide.top.reduce((m, d) => Math.max(m, d.dims.ch + 20), 0);
         const botH = bySide.bottom.reduce((m, d) => Math.max(m, d.dims.ch + 20), 0);
-        const leftH = bySide.left.reduce((s, d) => s + d.dims.ch, 0) + Math.max(0, bySide.left.length - 1) * sideGap;
-        const rightH = bySide.right.reduce((s, d) => s + d.dims.ch, 0) + Math.max(0, bySide.right.length - 1) * sideGap;
-        const topOff = Math.max(SIDE_LABEL_HEADROOM + 4, topH);
+        const sideItemH = (d) => {
+            if (!d.dims.horizontal && !d.dims.isCircular && connectorHasPinLabels(d.conn)) {
+                const labeledCount = (d.conn.pins || []).filter((p) => p.label && p.label.trim()).length;
+                if (labeledCount > 0 && labeledCount <= 40) {
+                    return Math.max(d.dims.ch, Math.ceil(labeledCount * 9.8) + 12);
+                }
+            }
+            return d.dims.ch;
+        };
+        const leftH = bySide.left.reduce((s, d) => s + sideItemH(d), 0) + Math.max(0, bySide.left.length - 1) * sideGap;
+        const rightH = bySide.right.reduce((s, d) => s + sideItemH(d), 0) + Math.max(0, bySide.right.length - 1) * sideGap;
+        const topOff = Math.max(SIDE_LABEL_HEADROOM + 6, topH);
+        const botOff = botH > 0 ? botH + 10 : 8;
         const reqH = Math.max(
             90,
-            HEADER_H + topOff + Math.max(leftH, rightH) + 6,
+            HEADER_H + topOff + Math.max(leftH, rightH) + botOff,
             HEADER_H + topH + botH + 20
         );
 
@@ -772,8 +861,14 @@
         const base = (conn?.label || "").trim();
         const gender = normalizeConnGender(conn?.gender);
         if (!base) return gender === "male" ? "(M)" : gender === "female" ? "(F)" : "";
-        if (gender === "male" && !/\(M\)$/i.test(base)) return `${base} (M)`;
-        if (gender === "female" && !/\(F\)$/i.test(base)) return `${base} (F)`;
+        const hasMaleSuffix =
+            /\((?:[^)]*\dM|\s*M|Male)\)\s*$/i.test(base) ||
+            /(?:^|[\s(-])(?:D|DE|DA|DB|DC|DD|HD)\s*-?\d+M\b/i.test(base);
+        const hasFemaleSuffix =
+            /\((?:[^)]*\dF|\s*F|Female)\)\s*$/i.test(base) ||
+            /(?:^|[\s(-])(?:D|DE|DA|DB|DC|DD|HD)\s*-?\d+F\b/i.test(base);
+        if (gender === "male" && !hasMaleSuffix) return `${base} (M)`;
+        if (gender === "female" && !hasFemaleSuffix) return `${base} (F)`;
         return base;
     }
 
@@ -994,16 +1089,18 @@
         const bySide = { top: [], bottom: [], left: [], right: [] };
         for (const conn of box.connectors || []) {
             const side = bySide[conn.side] ? conn.side : "bottom";
-            bySide[side].push({ conn, dims: measureConnector(conn) });
+            const dims = measureConnector(conn);
+            bySide[side].push({ conn, dims, slotW: measureConnectorLabelSlotW(conn, dims) });
         }
 
         const leftW = bySide.left.reduce((m, it) => Math.max(m, it.dims.cw), 0);
         const rightW = bySide.right.reduce((m, it) => Math.max(m, it.dims.cw), 0);
-        const leftLblW = bySide.left.some((it) => !it.dims.horizontal && !it.dims.isCircular && connectorHasPinLabels(it.conn)) ? 86 : 0;
-        const rightLblW = bySide.right.some((it) => !it.dims.horizontal && !it.dims.isCircular && connectorHasPinLabels(it.conn)) ? 86 : 0;
+        const leftLblW = measureSidePinLabelsWidth(bySide.left);
+        const rightLblW = measureSidePinLabelsWidth(bySide.right);
         const leftReserve = leftW ? (leftW + leftLblW + 16) : 10;
         const rightReserve = rightW ? (rightW + rightLblW + 16) : 10;
         const topH = bySide.top.reduce((m, it) => Math.max(m, it.dims.ch + 20), 0);
+        const botH = bySide.bottom.reduce((m, it) => Math.max(m, it.dims.ch + 20), 0);
 
         const results = new Map();
         for (const [side, items] of Object.entries(bySide)) {
@@ -1016,17 +1113,17 @@
                 const minX = box.x + leftReserve;
                 const maxX = box.x + box.width - rightReserve;
                 const availW = Math.max(0, maxX - minX);
-                const sumW = items.reduce((s, it) => s + it.dims.cw, 0);
+                const sumW = items.reduce((s, it) => s + it.slotW, 0);
                 const totalW = sumW + Math.max(0, items.length - 1) * gap;
-                const cy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - items[0].dims.ch - 5;
 
                 if (align === "spread" && items.length > 1 && availW > sumW) {
                     const spreadGap = (availW - sumW) / (items.length + 1);
                     let cursor = minX + spreadGap;
                     items.forEach((it) => {
                         const itemCy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - it.dims.ch - 5;
-                        results.set(it.conn.id, buildPinCoords(it.conn, cursor, itemCy, it.dims));
-                        cursor += it.dims.cw + spreadGap;
+                        const itemCx = cursor + (it.slotW - it.dims.cw) / 2;
+                        results.set(it.conn.id, buildPinCoords(it.conn, itemCx, itemCy, it.dims));
+                        cursor += it.slotW + spreadGap;
                     });
                 } else {
                     let startX;
@@ -1040,14 +1137,15 @@
                     let cursor = startX;
                     items.forEach((it) => {
                         const itemCy = side === "top" ? box.y + HEADER_H + 5 : box.y + box.height - it.dims.ch - 5;
-                        results.set(it.conn.id, buildPinCoords(it.conn, cursor, itemCy, it.dims));
-                        cursor += it.dims.cw + gap;
+                        const itemCx = cursor + (it.slotW - it.dims.cw) / 2;
+                        results.set(it.conn.id, buildPinCoords(it.conn, itemCx, itemCy, it.dims));
+                        cursor += it.slotW + gap;
                     });
                 }
             } else {
-                const gap = 10 + SIDE_LABEL_HEADROOM;
-                const minY = box.y + HEADER_H + Math.max(SIDE_LABEL_HEADROOM + 4, topH);
-                const maxY = box.y + box.height - 6;
+                const gap = 12 + SIDE_LABEL_HEADROOM;
+                const minY = box.y + HEADER_H + Math.max(SIDE_LABEL_HEADROOM + 6, topH);
+                const maxY = box.y + box.height - (botH > 0 ? botH + 10 : 8);
                 const availH = Math.max(0, maxY - minY);
                 const sumH = items.reduce((s, it) => s + it.dims.ch, 0);
                 const totalH = sumH + Math.max(0, items.length - 1) * gap;
@@ -1069,7 +1167,7 @@
                     } else {
                         startY = Math.max(
                             minY,
-                            Math.min(maxY - totalH, box.y + HEADER_H + (box.height - HEADER_H) / 2 - totalH / 2)
+                            Math.min(maxY - totalH, minY + Math.max(0, availH - totalH) / 2)
                         );
                     }
                     let cursor = startY;
@@ -3127,6 +3225,7 @@
         }
         updateToolbarButtons(page);
         updateConnectorTargetHint();
+        syncAutoWireButtons(page);
         if (!options.skipComponentsView) {
             syncComponentsViewVisibility();
         }
@@ -3339,19 +3438,28 @@
 
             const g = svgEl("g", { "data-pins-box-id": box.id });
             const headerColor = box.color || "#1e293b";
+            const headerTextMaxW = Math.max(60, box.width - (isFreeformConnectorsLocked(box) ? 30 : 20));
+            const maxTitleChars = Math.max(10, Math.floor(headerTextMaxW / 6.8));
+            const dispTitle = box.label && box.label.length > maxTitleChars
+                ? `${box.label.slice(0, maxTitleChars - 1).trimEnd()}…`
+                : (box.label || "");
             g.appendChild(svgEl("text", {
                 class: "cad-box-title",
                 x: box.x + 10,
                 y: box.y + (box.subtitle ? 14 : 19),
                 stroke: headerColor,
-            }, [document.createTextNode(box.label)]));
+            }, [document.createTextNode(dispTitle)]));
             if (box.subtitle) {
+                const maxSubChars = Math.max(12, Math.floor(headerTextMaxW / 5.1));
+                const dispSub = box.subtitle.length > maxSubChars
+                    ? `${box.subtitle.slice(0, maxSubChars - 1).trimEnd()}…`
+                    : box.subtitle;
                 g.appendChild(svgEl("text", {
                     class: "cad-box-subtitle",
                     x: box.x + 10,
                     y: box.y + 25,
                     stroke: headerColor,
-                }, [document.createTextNode(box.subtitle)]));
+                }, [document.createTextNode(dispSub)]));
             }
             if (isFreeformConnectorsLocked(box)) {
                 g.appendChild(svgEl("text", {
@@ -3455,13 +3563,13 @@
                         .slice()
                         .sort((a, b) => (a.y - b.y) || (conn.side === "left" ? a.x - b.x : b.x - a.x));
                     if (labeled.length > 0) {
+                        const boxBotReserve = (box.connectors || [])
+                            .filter((oc) => (oc.side || "bottom") === "bottom")
+                            .reduce((m, oc) => Math.max(m, measureConnector(oc).ch + 20), 0);
                         let minLabelY = box.y + HEADER_H + 10;
-                        let maxLabelY = box.y + box.height - 6;
+                        let maxLabelY = box.y + box.height - (boxBotReserve > 0 ? boxBotReserve + 10 : 8);
                         if (conn.side !== "top") {
-                            const belowConnTitleMin = Math.max(minLabelY, layout.cy + 2);
-                            if (maxLabelY - belowConnTitleMin >= Math.max(0, (labeled.length - 1) * 9.5)) {
-                                minLabelY = belowConnTitleMin;
-                            }
+                            minLabelY = Math.max(minLabelY, layout.cy + 7);
                         }
                         for (const otherConn of box.connectors || []) {
                             if (otherConn.id === conn.id || otherConn.side !== conn.side) continue;
@@ -3478,9 +3586,22 @@
                             maxLabelY = box.y + box.height - 6;
                         }
 
-                        const targets = labeled.map((it) => it.y + 2.5);
-                        const ys = computeBalancedLabelYs(targets, 11, minLabelY, maxLabelY);
-                        const anyShifted = labeled.some((it, i) => Math.abs((ys[i] - 2.5) - it.y) > 1.5);
+                        const availSpanY = Math.max(0, maxLabelY - minLabelY);
+                        const maxFitLabels = Math.max(1, Math.floor(availSpanY / 8.5) + 1);
+                        let visibleLabeled = labeled;
+                        let omittedDenseLabels = false;
+                        if (labeled.length > maxFitLabels) {
+                            omittedDenseLabels = true;
+                            const wiredOnly = labeled.filter((it) => {
+                                const pKey = pinKey(box.id, conn.id, it.pin.id);
+                                return (state.pinWireCounts.get(pKey) || 0) > 0;
+                            });
+                            visibleLabeled = wiredOnly.slice(0, Math.max(0, maxFitLabels - 1));
+                        }
+
+                        const targets = visibleLabeled.map((it) => it.y + 2.5);
+                        const ys = computeBalancedLabelYs(targets, 11, minLabelY, omittedDenseLabels ? Math.max(minLabelY, maxLabelY - 12) : maxLabelY);
+                        const anyShifted = visibleLabeled.some((it, i) => Math.abs((ys[i] - 2.5) - it.y) > 1.5);
                         const showLeaders = isMultiRow || anyShifted;
                         const dir = conn.side === "left" ? 1 : -1;
                         const edgeX = conn.side === "left" ? layout.cx + layout.cw : layout.cx;
@@ -3489,10 +3610,10 @@
                         const availW = hasOtherSideConns
                             ? Math.max(60, box.width / 2 - layout.cw - gutter - 8)
                             : Math.max(70, box.width - layout.cw - gutter - 16);
-                        const maxChars = Math.max(12, Math.min(28, Math.floor(availW / 4.7)));
+                        const maxChars = Math.max(12, Math.min(32, Math.floor(availW / 4.7)));
 
-                        for (let idx = 0; idx < labeled.length; idx++) {
-                            const item = labeled[idx];
+                        for (let idx = 0; idx < visibleLabeled.length; idx++) {
+                            const item = visibleLabeled[idx];
                             const pinNum = String(item.pin.number ?? "");
                             const rawSignal = item.pin.label.trim();
                             const rawLbl = isMultiRow ? `${pinNum}: ${rawSignal}` : rawSignal;
@@ -3568,6 +3689,16 @@
                                     "text-anchor": conn.side === "left" ? "start" : "end",
                                 }, [document.createTextNode(shortLbl)]));
                             }
+                        }
+                        if (omittedDenseLabels) {
+                            const summaryY = visibleLabeled.length > 0 ? maxLabelY : Math.min(maxLabelY, layout.cy + layout.ch / 2 + 3);
+                            g.appendChild(svgEl("text", {
+                                class: "cad-pin-inline-lbl",
+                                x: tx,
+                                y: summaryY.toFixed(1),
+                                "text-anchor": conn.side === "left" ? "start" : "end",
+                                opacity: "0.75",
+                            }, [document.createTextNode(`${labeled.length} pins · hover/inspect`)]));
                         }
                     }
                 }
@@ -4489,10 +4620,2048 @@
     }
 
     // =========================================================================
+    // AVIONICS PARTS LIBRARY & PROJECT SETTINGS (v3.0)
+    // =========================================================================
+    function getAvailableAvionicsSystems() {
+        if (Array.isArray(state.avionicsLibrary.systems) && state.avionicsLibrary.systems.length > 0) {
+            return state.avionicsLibrary.systems;
+        }
+        return Array.isArray(state.catalog?.avionicsSystems) ? state.catalog.avionicsSystems : [];
+    }
+
+    function getProjectSystems() {
+        const raw = state.project?.settings?.systems;
+        if (!Array.isArray(raw)) return [];
+        const seen = new Set();
+        const out = [];
+        for (const item of raw) {
+            const id = String(item || "").trim();
+            if (id && !seen.has(id)) {
+                seen.add(id);
+                out.push(id);
+            }
+        }
+        return out;
+    }
+
+    function ensureProjectSettings() {
+        if (!state.project) return { systems: [] };
+        if (!state.project.settings || typeof state.project.settings !== "object") {
+            state.project.settings = { systems: [] };
+        }
+        if (!Array.isArray(state.project.settings.systems)) {
+            state.project.settings.systems = [];
+        }
+        return state.project.settings;
+    }
+
+    function syncProjectSettingsBadge() {
+        const btn = document.getElementById("projectSettingsBtn");
+        const badge = document.getElementById("projectSettingsBadge");
+        const activeIds = getProjectSystems();
+        const allSys = getAvailableAvionicsSystems();
+        const byId = new Map(allSys.map((s) => [s.id, s]));
+        if (btn) {
+            btn.classList.toggle("has-systems", activeIds.length > 0);
+            if (activeIds.length > 0) {
+                const names = activeIds.map((id) => byId.get(id)?.shortName || byId.get(id)?.name || id);
+                btn.title = `Project Settings — Active Systems: ${names.join(", ")}`;
+            } else {
+                btn.title = "Project Settings — Select Avionics Systems";
+            }
+        }
+        if (badge) {
+            badge.textContent = String(activeIds.length);
+            badge.hidden = activeIds.length === 0;
+        }
+    }
+
+    let avionicsLibraryFetchPromise = null;
+
+    async function fetchAvionicsLibrary({ force = false } = {}) {
+        if (state.avionicsLibrary.loaded && !force) {
+            return state.avionicsLibrary;
+        }
+        if (avionicsLibraryFetchPromise && !force) {
+            return avionicsLibraryFetchPromise;
+        }
+        state.avionicsLibrary.loading = true;
+        state.avionicsLibrary.error = "";
+        avionicsLibraryFetchPromise = (async () => {
+            try {
+                const resp = await fetch("/api/library");
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+                state.avionicsLibrary.systems = Array.isArray(data.systems) ? data.systems : getAvailableAvionicsSystems();
+                const comps = Array.isArray(data.components) ? data.components : [];
+                state.avionicsLibrary.allComponents = comps;
+                state.avionicsLibrary.componentsById.clear();
+                for (const c of comps) {
+                    if (c && c.id) state.avionicsLibrary.componentsById.set(c.id, c);
+                }
+                state.avionicsLibrary.loaded = true;
+                state.avionicsLibrary.error = "";
+            } catch (err) {
+                console.error("Failed to load avionics library:", err);
+                state.avionicsLibrary.error = err?.message || "Failed to load avionics library";
+            } finally {
+                state.avionicsLibrary.loading = false;
+                avionicsLibraryFetchPromise = null;
+                syncProjectSettingsBadge();
+                renderAvionicsLibraryPalette();
+                renderNewProjectSystemsChips();
+                const settingsModal = document.getElementById("projectSettingsModal");
+                if (settingsModal && !settingsModal.hidden) renderProjectSettingsModalBody();
+                const browserModal = document.getElementById("avionicsBrowserModal");
+                if (browserModal && !browserModal.hidden) renderAvionicsBrowserModal();
+            }
+            return state.avionicsLibrary;
+        })();
+        return avionicsLibraryFetchPromise;
+    }
+
+    function makeColorSwatchBackground(colorHex, stripeHex) {
+        const c = normalizeHexColor(colorHex);
+        if (!c) return "";
+        const s = normalizeHexColor(stripeHex);
+        return s ? `repeating-linear-gradient(135deg, ${c} 0 4px, ${s} 4px 7px)` : c;
+    }
+
+    function buildColorDescriptorNode(pin, { emptyText = "—" } = {}) {
+        const color = normalizeHexColor(pin?.color);
+        if (!color) {
+            return domEl("span", { className: "cad-comp-color-none", textContent: emptyText });
+        }
+        const stripe = normalizeHexColor(pin?.stripeColor);
+        const label = formatPinColorSummary(pin) || color;
+        return domEl("span", { className: "cad-color-descriptor", title: label }, [
+            domEl("span", {
+                className: "cad-color-swatch-chip",
+                style: { background: makeColorSwatchBackground(color, stripe) },
+            }),
+            domEl("span", { textContent: label }),
+        ]);
+    }
+
+    function componentMatchesSearchTerms(comp, terms) {
+        if (!terms || terms.length === 0) return true;
+        const parts = [
+            comp.name,
+            comp.shortName,
+            comp.subtitle,
+            comp.category,
+            comp.description,
+            comp.manualRef,
+            comp.systemName,
+            comp.systemShortName,
+            comp.systemId,
+        ];
+        for (const conn of comp.connectors || []) {
+            parts.push(conn.label, conn.shortName, conn.partNumber, conn.notes);
+            for (const pin of conn.pins || []) {
+                parts.push(pin.number, pin.label, pin.colorName, pin.notes);
+            }
+        }
+        const haystack = parts.filter(Boolean).join(" ").toLowerCase();
+        return terms.every((t) => haystack.includes(t));
+    }
+
+    function filterAvionicsComponents({ query = "", systemIds = null, brand = null, sysById = null, includeSecondary = true, category = "all" } = {}) {
+        const all = state.avionicsLibrary.allComponents || [];
+        const sysSet = Array.isArray(systemIds) ? new Set(systemIds) : null;
+        const brandFilter = brand && brand !== "all" && brand !== "active" ? brand : null;
+        const terms = String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+        return all.filter((comp) => {
+            if (sysSet && !sysSet.has(comp.systemId)) return false;
+            if (brandFilter) {
+                const sys = sysById ? sysById.get(comp.systemId) : null;
+                if (getComponentBrand(comp, sys) !== brandFilter) return false;
+            }
+            if (!includeSecondary && !comp.isMain) return false;
+            if (category && category !== "all" && comp.category !== category) return false;
+            return componentMatchesSearchTerms(comp, terms);
+        });
+    }
+
+    function componentHasWireColors(comp) {
+        return (comp?.connectors || []).some((cn) =>
+            (cn.pins || []).some((p) => Boolean(normalizeHexColor(p.color)))
+        );
+    }
+
+    function buildAvionicsPaletteItemRow(comp, { showSystemBadge = false } = {}) {
+        const connCount = comp.connectorCount ?? (comp.connectors?.length || 0);
+        const pinCount = comp.pinCount ?? (comp.connectors || []).reduce((s, c) => s + (c.pins?.length || 0), 0);
+        const hasColors = componentHasWireColors(comp);
+        const tooltipParts = [
+            comp.name,
+            comp.subtitle || "",
+            `${connCount} connector${connCount === 1 ? "" : "s"} · ${pinCount} pins`,
+            hasColors ? "Includes wire harness colors" : "",
+            "Click to place complete box on canvas",
+        ].filter(Boolean);
+
+        return domEl("div", { className: "cad-avionics-item-row" }, [
+            domEl(
+                "button",
+                {
+                    type: "button",
+                    className: "cad-avionics-item-btn",
+                    style: { borderLeftColor: normalizeHexColor(comp.color) || normalizeHexColor(comp.systemColor) || "#0284c7" },
+                    title: tooltipParts.join("\n"),
+                    onClick: () => placeAvionicsComponentOnCanvas(comp),
+                },
+                [
+                    domEl("div", { className: "cad-avionics-item-top" }, [
+                        domEl("span", { className: "cad-avionics-item-name", textContent: comp.shortName || comp.name }),
+                        domEl("span", { className: "cad-conn-pins-pill", textContent: `${connCount}c · ${pinCount}p` }),
+                    ]),
+                    domEl("div", { className: "cad-avionics-item-sub" }, [
+                        showSystemBadge
+                            ? domEl("span", { className: "cad-sys-pill-tag" }, [
+                                  domEl("span", {
+                                      className: "cad-sys-pill-dot",
+                                      style: { backgroundColor: normalizeHexColor(comp.systemColor) || "#0284c7" },
+                                  }),
+                                  domEl("span", { textContent: comp.systemShortName || comp.systemName || comp.systemId }),
+                              ])
+                            : null,
+                        domEl("span", {
+                            className: "cad-avionics-item-sub-text",
+                            textContent: comp.subtitle || comp.category || "",
+                        }),
+                    ].filter(Boolean)),
+                ]
+            ),
+            domEl("button", {
+                type: "button",
+                className: "cad-avionics-preview-btn",
+                title: `Inspect ${comp.name} connectors & pinout`,
+                "aria-label": `Inspect ${comp.name} pinout`,
+                textContent: "👁",
+                onClick: (e) => {
+                    e.stopPropagation();
+                    openAvionicsBrowserModal({ componentId: comp.id });
+                },
+            }),
+        ]);
+    }
+
+    const SINGLE_BRAND_SYSTEM_NAMES = {
+        "dynon-hdx": "Dynon Avionics",
+        "garmin-g3x": "Garmin",
+        "garmin-axis": "Garmin",
+        "garmin-g5": "Garmin",
+        "grt-avionics": "GRT Avionics",
+        "afs-efis": "Advanced Flight Systems",
+        "afs-acm": "Advanced Flight Systems",
+        "mgl-iefis": "MGL Avionics",
+        "kanardia": "Kanardia",
+        "vertical-power": "Vertical Power",
+        "uavionix": "uAvionix",
+        "trig-avionics": "Trig Avionics",
+        "ps-engineering": "PS Engineering",
+    };
+
+    function getComponentBrand(comp, sys = null) {
+        const id = String(comp?.id || "").toLowerCase();
+        const sysId = String(comp?.systemId || "").toLowerCase();
+        // Multi-brand & cross-brand prefix rules first
+        if (id.startsWith("acc-tcw-")) return "TCW Technologies";
+        if (id.startsWith("acc-aerocruze-")) return "BendixKing / TruTrak";
+        if (id.startsWith("acc-ei-")) return "Electronics International";
+        if (id.startsWith("acc-icom-")) return "Icom";
+        if (id.startsWith("acc-bc-") || id.startsWith("pt-bc-")) return "B&C Specialty Products";
+        if (id.startsWith("acc-aeroleds-")) return "AeroLEDs";
+        if (id.startsWith("acc-aveo-")) return "Aveo Engineering";
+        if (id.startsWith("nav-ifd")) return "Avidyne";
+        if (id.startsWith("nav-md302-")) return "Mid-Continent";
+        if (id.startsWith("nav-")) return "Garmin";
+        if (id.startsWith("ign-emag-")) return "E-MAG Air";
+        if (id.startsWith("ign-sds-")) return "Simple Digital Systems (SDS)";
+        if (id.startsWith("ign-surefly-")) return "SureFly";
+        if (id.startsWith("ign-lse-")) return "Light Speed Engineering";
+        if (id.startsWith("ign-electroair-")) return "Electroair";
+        if (id.startsWith("pt-earthx-")) return "EarthX";
+        if (id.startsWith("pt-pp-")) return "Plane-Power";
+        if (id.startsWith("pt-ra-") || id.startsWith("vp-ray-allen-")) return "Ray Allen Company";
+        if (id.startsWith("elt-ack-")) return "ACK Technologies";
+        if (id.startsWith("elt-artex-")) return "Artex (ACR)";
+        if (id.startsWith("elt-kannad-")) return "Kannad (Orolia)";
+        if (SINGLE_BRAND_SYSTEM_NAMES[sysId]) return SINGLE_BRAND_SYSTEM_NAMES[sysId];
+        return sys?.manufacturer || comp?.systemShortName || comp?.systemName || comp?.systemId || "Other";
+    }
+
+    function compareCategoryLabels(a, b) {
+        const oa = BATCH_CATEGORY_ORDER[a] ?? 50;
+        const ob = BATCH_CATEGORY_ORDER[b] ?? 50;
+        if (oa !== ob) return oa - ob;
+        return String(a).localeCompare(String(b));
+    }
+
+    function groupAvionicsComponents(comps, mode, sysById) {
+        const map = new Map();
+        for (const comp of comps || []) {
+            const key = mode === "category"
+                ? (comp.category || "Other")
+                : getComponentBrand(comp, sysById.get(comp.systemId));
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push(comp);
+        }
+        const keys = Array.from(map.keys()).sort((a, b) =>
+            mode === "category" ? compareCategoryLabels(a, b) : a.localeCompare(b)
+        );
+        return keys.map((title) => ({ title, comps: map.get(title) }));
+    }
+
+    function syncGroupToggleButtons(containerId, attrName, activeValue) {
+        const wrap = document.getElementById(containerId);
+        if (!wrap) return;
+        wrap.querySelectorAll("button").forEach((btn) => {
+            const val = btn.getAttribute(attrName);
+            const isAct = val === activeValue;
+            btn.classList.toggle("active", isAct);
+            btn.setAttribute("aria-pressed", String(isAct));
+        });
+    }
+
+    function renderAvionicsLibraryPalette() {
+        const listEl = document.getElementById("avionicsLibraryList");
+        const badgesEl = document.getElementById("activeSystemsBadges");
+        const groupBarEl = document.getElementById("paletteGroupBar");
+        if (!listEl) return;
+
+        syncProjectSettingsBadge();
+        const paletteGroupMode = state.avionicsLibrary.paletteGroupBy === "category" ? "category" : "brand";
+        syncGroupToggleButtons("paletteGroupByToggle", "data-palette-group", paletteGroupMode);
+
+        const activeIds = getProjectSystems();
+        const allSystems = getAvailableAvionicsSystems();
+        const sysById = new Map(allSystems.map((s) => [s.id, s]));
+
+        if (badgesEl) {
+            if (activeIds.length > 0) {
+                badgesEl.hidden = false;
+                badgesEl.replaceChildren(
+                    ...activeIds.map((id) => {
+                        const sys = sysById.get(id);
+                        return domEl(
+                            "span",
+                            {
+                                className: "cad-sys-pill",
+                                title: sys ? `${sys.name} (${sys.manufacturer})` : id,
+                            },
+                            [
+                                domEl("span", {
+                                    className: "cad-sys-pill-dot",
+                                    style: { backgroundColor: normalizeHexColor(sys?.color) || "#0284c7" },
+                                }),
+                                domEl("span", { textContent: sys?.shortName || sys?.name || id }),
+                            ]
+                        );
+                    })
+                );
+            } else {
+                badgesEl.hidden = true;
+                badgesEl.replaceChildren();
+            }
+        }
+
+        const query = (state.avionicsLibrary.searchQuery || "").trim();
+
+        if (!state.avionicsLibrary.loaded) {
+            if (groupBarEl) groupBarEl.hidden = true;
+            if (state.avionicsLibrary.loading) {
+                listEl.replaceChildren(
+                    domEl("p", { className: "cad-micro-note", style: { margin: 0 }, textContent: "Loading avionics parts library…" })
+                );
+                return;
+            }
+            if (state.avionicsLibrary.error) {
+                listEl.replaceChildren(
+                    domEl("div", { className: "cad-library-empty-card" }, [
+                        domEl("div", { className: "cad-library-empty-title", textContent: "Could not load avionics library." }),
+                        domEl("button", {
+                            type: "button",
+                            className: "cad-btn cad-btn-sm",
+                            textContent: "↻ Retry",
+                            onClick: () => fetchAvionicsLibrary({ force: true }),
+                        }),
+                    ])
+                );
+                return;
+            }
+        }
+
+        // Case 1: User typed a search query — search across ALL systems (selected + unselected, main + secondary)
+        if (query) {
+            const matches = filterAvionicsComponents({ query, systemIds: null, includeSecondary: true });
+            if (groupBarEl) groupBarEl.hidden = matches.length === 0;
+            if (matches.length === 0) {
+                listEl.replaceChildren(
+                    domEl("p", {
+                        className: "cad-micro-note",
+                        style: { margin: "0.25rem 0" },
+                        textContent: `No avionics components match "${query}".`,
+                    })
+                );
+                return;
+            }
+            const activeSet = new Set(activeIds);
+            const sorted = matches.slice().sort((a, b) => {
+                const aIn = activeSet.has(a.systemId) ? 0 : 1;
+                const bIn = activeSet.has(b.systemId) ? 0 : 1;
+                if (aIn !== bIn) return aIn - bIn;
+                if (Boolean(a.isMain) !== Boolean(b.isMain)) return a.isMain ? -1 : 1;
+                return (a.shortName || a.name).localeCompare(b.shortName || b.name);
+            });
+            const grouped = groupAvionicsComponents(sorted.slice(0, 80), paletteGroupMode, sysById);
+            const searchNodes = [];
+            for (const grp of grouped) {
+                searchNodes.push(
+                    domEl("div", { className: "cad-avionics-group-hdr" }, [
+                        domEl("span", { textContent: grp.title }),
+                        domEl("span", { textContent: String(grp.comps.length) }),
+                    ])
+                );
+                for (const comp of grp.comps) {
+                    searchNodes.push(buildAvionicsPaletteItemRow(comp, { showSystemBadge: true }));
+                }
+            }
+            listEl.replaceChildren(...searchNodes);
+            return;
+        }
+
+        // Case 2: No active systems selected — show clean prompt card
+        if (activeIds.length === 0) {
+            if (groupBarEl) groupBarEl.hidden = true;
+            listEl.replaceChildren(
+                domEl("div", { className: "cad-library-empty-card" }, [
+                    domEl("div", {
+                        className: "cad-library-empty-title",
+                        textContent: "Select your avionics system(s) in Project Settings to load pre-built boxes & pinouts.",
+                    }),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm cad-btn-primary",
+                        textContent: "⚙️ Choose Avionics Systems",
+                        onClick: openProjectSettingsModal,
+                    }),
+                    domEl("p", {
+                        className: "cad-micro-note",
+                        style: { margin: 0 },
+                        textContent: "Or type above to search across all systems anytime.",
+                    }),
+                ])
+            );
+            return;
+        }
+
+        // Case 3: Systems selected — show Main components, plus toggle for secondary components
+        const allInSelected = filterAvionicsComponents({ systemIds: activeIds, includeSecondary: true });
+        const mainComponents = allInSelected.filter((c) => c.isMain);
+        const secondaryComponents = allInSelected.filter((c) => !c.isMain);
+        const visibleComponents = state.avionicsLibrary.showSecondary ? allInSelected : mainComponents;
+
+        if (allInSelected.length === 0) {
+            if (groupBarEl) groupBarEl.hidden = true;
+            listEl.replaceChildren(
+                domEl("p", {
+                    className: "cad-micro-note",
+                    style: { margin: 0 },
+                    textContent: "No components found for the selected system(s).",
+                })
+            );
+            return;
+        }
+
+        if (groupBarEl) groupBarEl.hidden = false;
+        const nodes = [];
+        const grouped = groupAvionicsComponents(visibleComponents, paletteGroupMode, sysById);
+        for (const grp of grouped) {
+            nodes.push(
+                domEl("div", { className: "cad-avionics-group-hdr" }, [
+                    domEl("span", { textContent: grp.title }),
+                    domEl("span", { textContent: String(grp.comps.length) }),
+                ])
+            );
+            for (const comp of grp.comps) {
+                nodes.push(buildAvionicsPaletteItemRow(comp, { showSystemBadge: activeIds.length > 1 }));
+            }
+        }
+
+        if (secondaryComponents.length > 0) {
+            nodes.push(
+                domEl("button", {
+                    type: "button",
+                    id: "toggleSecondaryComponentsBtn",
+                    className: "cad-btn cad-btn-sm cad-library-toggle-btn",
+                    textContent: state.avionicsLibrary.showSecondary
+                        ? `▾ Hide ${secondaryComponents.length} secondary accessories`
+                        : `▸ Show all ${allInSelected.length} components (+${secondaryComponents.length} more)`,
+                    onClick: () => {
+                        state.avionicsLibrary.showSecondary = !state.avionicsLibrary.showSecondary;
+                        renderAvionicsLibraryPalette();
+                    },
+                })
+            );
+        }
+
+        listEl.replaceChildren(...nodes);
+    }
+
+    function buildCanvasConnectorFromLibrary(libConn, offset = 0.5) {
+        const validSides = new Set(["top", "bottom", "left", "right"]);
+        const validLayouts = new Set(["single", "dual-dsub", "dual-grid", "triple-dsub", "circular"]);
+        const side = validSides.has(libConn?.side) ? libConn.side : "bottom";
+        const layout = validLayouts.has(libConn?.layout) ? libConn.layout : "single";
+        const pins = (libConn?.pins || []).map((p, idx) => {
+            const color = normalizeHexColor(p.color);
+            const stripeColor = color ? normalizeHexColor(p.stripeColor) : "";
+            const colorName = (p.colorName || "").trim() || (color ? formatPinColorSummary({ color, stripeColor }) : "");
+            return {
+                id: uid("pin"),
+                number: String(p.number ?? idx + 1),
+                label: p.label || "",
+                awg: p.awg || "",
+                breaker: p.breaker || "",
+                notes: p.notes || "",
+                color,
+                stripeColor,
+                colorName,
+            };
+        });
+        return {
+            id: uid("conn"),
+            libraryConnectorId: libConn?.id || "",
+            label: libConn?.label || libConn?.shortName || "Connector",
+            presetId: libConn?.presetId || "custom",
+            side,
+            offset,
+            layout,
+            orientation: normalizeConnOrientation(libConn?.orientation),
+            gender: normalizeConnGender(libConn?.gender),
+            partNumber: libConn?.partNumber || "",
+            notes: libConn?.notes || "",
+            hideWireLabels: false,
+            pins: pins.length > 0 ? pins : makePinsArray(1),
+        };
+    }
+
+    function buildAvionicsBoxFromLibrary(comp) {
+        const rawConns = Array.isArray(comp?.connectors) ? comp.connectors : [];
+        const sideBuckets = { top: [], bottom: [], left: [], right: [] };
+        rawConns.forEach((c, idx) => {
+            const s = sideBuckets[c?.side] ? c.side : "bottom";
+            sideBuckets[s].push({ c, idx });
+        });
+
+        const builtConns = new Array(rawConns.length);
+        for (const items of Object.values(sideBuckets)) {
+            items.forEach(({ c, idx }, sideIdx) => {
+                const offset = Number(((sideIdx + 1) / (items.length + 1)).toFixed(3));
+                builtConns[idx] = buildCanvasConnectorFromLibrary(c, offset);
+            });
+        }
+
+        const box = {
+            id: uid("box"),
+            label: comp.shortName || comp.name || "Avionics Unit",
+            subtitle: comp.subtitle || "",
+            x: 80,
+            y: 80,
+            width: 220,
+            height: 120,
+            color: normalizeHexColor(comp.color) || normalizeHexColor(comp.systemColor) || "#1d4ed8",
+            libraryComponentId: comp.id,
+            librarySystemId: comp.systemId || "",
+            connectors: builtConns.filter(Boolean),
+        };
+        ensureBoxFitsConnectors(box);
+        return box;
+    }
+
+    function findCleanGridBoxPosition(page, box) {
+        const boxes = page?.boxes || [];
+        const margin = 44;
+        const gapX = 110;
+        const gapY = 90;
+        const overlapsAny = (cx, cy) =>
+            boxes.some(
+                (other) =>
+                    cx < other.x + other.width + margin &&
+                    cx + box.width + margin > other.x &&
+                    cy < other.y + other.height + margin &&
+                    cy + box.height + margin > other.y
+            );
+
+        const c = centerWorldCoords();
+        const centeredX = snap(c.x - box.width / 2);
+        const centeredY = snap(c.y - box.height / 2);
+        if (boxes.length === 0 || !overlapsAny(centeredX, centeredY)) {
+            return { x: centeredX, y: centeredY };
+        }
+
+        // Build clean row-major placement alongside existing boxes
+        const originX = snap(Math.min(...boxes.map((b) => b.x)));
+        const originY = snap(Math.min(...boxes.map((b) => b.y)));
+        const maxRowW = Math.max(1550, box.width * 3 + gapX * 2);
+
+        // Cluster existing boxes into horizontal bands (rows) sorted top-to-bottom
+        const sortedByY = boxes.slice().sort((a, b) => (a.y - b.y) || (a.x - b.x));
+        const rows = [];
+        for (const b of sortedByY) {
+            const lastRow = rows[rows.length - 1];
+            if (lastRow && b.y < lastRow.maxBottom - 20) {
+                lastRow.boxes.push(b);
+                lastRow.maxRight = Math.max(lastRow.maxRight, b.x + b.width);
+                lastRow.maxBottom = Math.max(lastRow.maxBottom, b.y + b.height);
+            } else {
+                rows.push({
+                    topY: b.y,
+                    maxRight: b.x + b.width,
+                    maxBottom: b.y + b.height,
+                    boxes: [b],
+                });
+            }
+        }
+
+        // Try placing to the right of existing rows (preferring the last row first so rapid clicks build left-to-right!)
+        for (let rIdx = rows.length - 1; rIdx >= 0; rIdx--) {
+            const row = rows[rIdx];
+            const candX = snap(row.maxRight + gapX);
+            const candY = snap(row.topY);
+            if (candX - originX + box.width <= maxRowW && !overlapsAny(candX, candY)) {
+                return { x: candX, y: candY };
+            }
+        }
+
+        // Otherwise start a fresh row cleanly below the lowest box
+        const maxBottom = Math.max(...boxes.map((b) => b.y + b.height));
+        const nextRowY = snap(maxBottom + gapY);
+        if (!overlapsAny(originX, nextRowY)) {
+            return { x: originX, y: nextRowY };
+        }
+        return findNonOverlappingBoxPosition(page, { ...box, x: originX, y: nextRowY });
+    }
+
+    function placeAvionicsComponentOnCanvas(comp) {
+        if (!comp) return;
+        if (!canEdit()) return openAuthModal();
+        const page = activePage();
+        if (!page) return;
+        pushUndo();
+
+        const box = buildAvionicsBoxFromLibrary(comp);
+        const pos = findCleanGridBoxPosition(page, box);
+        box.x = pos.x;
+        box.y = pos.y;
+
+        page.boxes.push(box);
+        state.selection = { type: "box", id: box.id };
+        state.multiSelectedIds.clear();
+        state.expandedConnectorId = box.connectors[0]?.id || null;
+        state.selectedConnector = box.connectors[0] ? { boxId: box.id, connId: box.connectors[0].id } : null;
+        if (state.componentsView.open) {
+            toggleComponentsView(false);
+        }
+        recomputePagePinIndex(page);
+        renderAll();
+        closeMobileDrawers();
+        fitViewToContent({ maxZoom: 1.0 });
+        const totalPins = box.connectors.reduce((s, cn) => s + (cn.pins?.length || 0), 0);
+        const hud = document.getElementById("hoverHud");
+        if (hud) {
+            hud.textContent = `✈️ Placed ${box.label} (${box.connectors.length} connector${box.connectors.length === 1 ? "" : "s"}, ${totalPins} pins)`;
+            hud.hidden = false;
+        }
+    }
+
+    const BATCH_CATEGORY_ORDER = {
+        "Display": 0,
+        "Power / Distribution": 1,
+        "Interface / Adapter": 2,
+        "AHRS / Air Data": 3,
+        "Engine Monitor": 4,
+        "Engine Sensor": 5,
+        "Navigation": 6,
+        "Radio / Audio": 7,
+        "Transponder / ADS-B": 8,
+        "Autopilot": 9,
+        "Ignition / EFI": 10,
+        "Lighting": 11,
+        "Switch / Control": 12,
+        "Safety / ELT": 13,
+        "Sensor / Accessory": 14,
+    };
+
+    function placeMultipleAvionicsComponentsOnCanvas(comps) {
+        if (!Array.isArray(comps) || comps.length === 0) return;
+        if (!canEdit()) return openAuthModal();
+        const page = activePage();
+        if (!page) return;
+        if (comps.length === 1) {
+            placeAvionicsComponentOnCanvas(comps[0]);
+            return;
+        }
+
+        pushUndo();
+        const ordered = comps.slice().sort((a, b) => {
+            const ca = BATCH_CATEGORY_ORDER[a.category] ?? 50;
+            const cb = BATCH_CATEGORY_ORDER[b.category] ?? 50;
+            if (ca !== cb) return ca - cb;
+            return (a.shortName || a.name || "").localeCompare(b.shortName || b.name || "");
+        });
+
+        const builtBoxes = ordered.map((comp) => buildAvionicsBoxFromLibrary(comp));
+        const existing = page.boxes || [];
+        const startX = existing.length > 0 ? snap(Math.min(...existing.map((b) => b.x))) : 80;
+        const startY = existing.length > 0
+            ? snap(Math.max(...existing.map((b) => b.y + b.height)) + 100)
+            : 80;
+
+        const cols = builtBoxes.length <= 3 ? builtBoxes.length : builtBoxes.length <= 6 ? 3 : 4;
+        const gapX = 110;
+        const gapY = 90;
+
+        let curY = startY;
+        for (let rStart = 0; rStart < builtBoxes.length; rStart += cols) {
+            const rowBoxes = builtBoxes.slice(rStart, rStart + cols);
+            let curX = startX;
+            let rowMaxH = 0;
+            for (const bx of rowBoxes) {
+                bx.x = snap(curX);
+                bx.y = snap(curY);
+                curX += bx.width + gapX;
+                rowMaxH = Math.max(rowMaxH, bx.height);
+            }
+            curY += rowMaxH + gapY;
+        }
+
+        for (const bx of builtBoxes) {
+            page.boxes.push(bx);
+        }
+        state.selection = { type: "box", id: builtBoxes[0].id };
+        state.multiSelectedIds.clear();
+        state.expandedConnectorId = builtBoxes[0].connectors[0]?.id || null;
+        state.selectedConnector = builtBoxes[0].connectors[0]
+            ? { boxId: builtBoxes[0].id, connId: builtBoxes[0].connectors[0].id }
+            : null;
+        if (state.componentsView.open) {
+            toggleComponentsView(false);
+        }
+        recomputePagePinIndex(page);
+        renderAll();
+        closeMobileDrawers();
+        fitViewToContent({ maxZoom: 1.0 });
+        const hud = document.getElementById("hoverHud");
+        if (hud) {
+            hud.textContent = `✈️ Placed ${builtBoxes.length} avionics components — click ⚡ Auto-Wire to connect!`;
+            hud.hidden = false;
+        }
+    }
+
+    function attachLibraryConnectorToSelectedBox(comp, libConn) {
+        if (!libConn) return;
+        if (!canEdit()) return openAuthModal();
+        const page = activePage();
+        if (!page) return;
+        const selectedBox = state.selection && state.selection.type === "box"
+            ? (page.boxes || []).find((b) => b.id === state.selection.id)
+            : null;
+        pushUndo();
+        const newConn = buildCanvasConnectorFromLibrary(libConn, 0.5);
+        if (selectedBox) {
+            if (isFreeformBox(selectedBox)) {
+                const slot = findFreeConnectorSlot(selectedBox, measureConnector(newConn));
+                newConn.rx = slot.rx;
+                newConn.ry = slot.ry;
+                newConn.labelPos = "bottom";
+            } else {
+                const sameSide = (selectedBox.connectors || []).filter((cn) => (cn.side || "bottom") === newConn.side);
+                newConn.offset = Number(((sameSide.length + 1) / (sameSide.length + 2)).toFixed(3));
+            }
+            selectedBox.connectors.push(newConn);
+            ensureBoxFitsConnectors(selectedBox);
+            state.expandedConnectorId = newConn.id;
+            state.selectedConnector = { boxId: selectedBox.id, connId: newConn.id };
+            recomputePagePinIndex(page);
+            renderAll();
+            const hud = document.getElementById("hoverHud");
+            if (hud) {
+                hud.textContent = `🔌 Attached ${newConn.label} (${newConn.pins.length} pins) to ${selectedBox.label}`;
+                hud.hidden = false;
+            }
+            return;
+        }
+        const box = {
+            id: uid("box"),
+            label: comp ? `${comp.shortName || comp.name} · ${newConn.label}` : newConn.label,
+            subtitle: comp?.subtitle || `${newConn.pins.length}-Pin Connector`,
+            x: 80,
+            y: 80,
+            width: 190,
+            height: 110,
+            color: normalizeHexColor(comp?.color) || "#1e293b",
+            connectors: [newConn],
+        };
+        ensureBoxFitsConnectors(box);
+        const pos = findCleanGridBoxPosition(page, box);
+        box.x = pos.x;
+        box.y = pos.y;
+        page.boxes.push(box);
+        state.selection = { type: "box", id: box.id };
+        state.expandedConnectorId = newConn.id;
+        if (state.componentsView.open) {
+            toggleComponentsView(false);
+        }
+        recomputePagePinIndex(page);
+        renderAll();
+        fitViewToContent({ maxZoom: 1.0 });
+    }
+
+    // --- Project Settings Modal ---
+    function getProjectSettingsDraftSet() {
+        if (!(state.avionicsLibrary.settingsDraft instanceof Set)) {
+            state.avionicsLibrary.settingsDraft = new Set(getProjectSystems());
+        }
+        return state.avionicsLibrary.settingsDraft;
+    }
+
+    function updateProjectSettingsSummary() {
+        const sumEl = document.getElementById("projectSettingsSelectionSummary");
+        if (!sumEl) return;
+        const draft = getProjectSettingsDraftSet();
+        if (draft.size === 0) {
+            sumEl.textContent = "Custom-Only Mode — no pre-built avionics system selected (you can still search all systems anytime).";
+            return;
+        }
+        const sysById = new Map(getAvailableAvionicsSystems().map((s) => [s.id, s]));
+        const names = Array.from(draft).map((id) => sysById.get(id)?.shortName || sysById.get(id)?.name || id);
+        sumEl.textContent = `Active Avionics Systems (${draft.size}): ${names.join(" + ")}`;
+    }
+
+    function renderProjectSettingsModalBody() {
+        const host = document.getElementById("projectSettingsSystemsHost");
+        if (!host) return;
+        const systems = getAvailableAvionicsSystems();
+        const draftSet = getProjectSettingsDraftSet();
+
+        if (systems.length === 0) {
+            host.replaceChildren(
+                domEl("p", {
+                    className: "cad-micro-note",
+                    textContent: state.avionicsLibrary.loading
+                        ? "Loading available avionics systems…"
+                        : "No avionics systems are currently available.",
+                })
+            );
+            updateProjectSettingsSummary();
+            return;
+        }
+
+        const q = (state.avionicsLibrary.settingsFilter || "").trim().toLowerCase();
+        const matchesFilter = (sys) => {
+            if (!q) return true;
+            return [sys.name, sys.shortName, sys.manufacturer, sys.description, sys.id]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase()
+                .includes(q);
+        };
+
+        const visibleSystems = systems.filter(matchesFilter);
+        const primary = visibleSystems.filter((s) => s.category !== "supplemental");
+        const supplemental = visibleSystems.filter((s) => s.category === "supplemental");
+
+        const renderCard = (sys) =>
+            domEl(
+                "label",
+                {
+                    className: "cad-settings-sys-card",
+                    style: { borderLeftColor: normalizeHexColor(sys.color) || "#0284c7" },
+                    title: sys.manualTitle ? `${sys.manualTitle}${sys.manualRevision ? " · " + sys.manualRevision : ""}` : sys.name,
+                },
+                [
+                    domEl("input", {
+                        type: "checkbox",
+                        className: "cad-settings-sys-cb",
+                        value: sys.id,
+                        "data-sys-name": sys.shortName || sys.name,
+                        checked: draftSet.has(sys.id),
+                        onChange: (e) => {
+                            if (e.target.checked) draftSet.add(sys.id);
+                            else draftSet.delete(sys.id);
+                            updateProjectSettingsSummary();
+                        },
+                    }),
+                    domEl("div", { className: "cad-settings-sys-info" }, [
+                        domEl("div", { className: "cad-settings-sys-head" }, [
+                            domEl("span", { className: "cad-settings-sys-name", textContent: sys.name }),
+                            domEl("span", { className: "cad-settings-sys-mfg", textContent: sys.manufacturer || "" }),
+                        ]),
+                        domEl("div", { className: "cad-settings-sys-desc", textContent: sys.description || "" }),
+                        domEl("div", { className: "cad-settings-sys-counts" }, [
+                            domEl("span", {
+                                className: "cad-comp-badge",
+                                textContent: `${sys.mainComponentCount ?? 0} main · ${sys.componentCount ?? 0} total`,
+                            }),
+                            domEl("span", {
+                                className: "cad-comp-badge",
+                                textContent: `${sys.connectorCount ?? 0} conns`,
+                            }),
+                        ]),
+                    ]),
+                ]
+            );
+
+        const sections = [];
+        if (primary.length > 0) {
+            sections.push(
+                domEl("div", {}, [
+                    domEl("div", { className: "cad-settings-group-title", textContent: `Primary EFIS Systems (${primary.length})` }),
+                    domEl("div", { className: "cad-settings-sys-grid" }, primary.map(renderCard)),
+                ])
+            );
+        }
+        if (supplemental.length > 0) {
+            sections.push(
+                domEl("div", {}, [
+                    domEl("div", { className: "cad-settings-group-title", textContent: `Supplemental, Power & Mixed Systems (${supplemental.length})` }),
+                    domEl("div", { className: "cad-settings-sys-grid" }, supplemental.map(renderCard)),
+                ])
+            );
+        }
+        if (sections.length === 0) {
+            sections.push(
+                domEl("p", {
+                    className: "cad-micro-note",
+                    style: { margin: "0.5rem 0" },
+                    textContent: `No avionics systems match "${state.avionicsLibrary.settingsFilter}".`,
+                })
+            );
+        }
+        host.replaceChildren(...sections);
+        updateProjectSettingsSummary();
+    }
+
+    function openProjectSettingsModal() {
+        if (IS_READ_ONLY_VIEWER) return;
+        const modal = document.getElementById("projectSettingsModal");
+        if (!modal) return;
+        state.avionicsLibrary.settingsDraft = new Set(getProjectSystems());
+        state.avionicsLibrary.settingsFilter = "";
+        const searchEl = document.getElementById("projectSettingsSearchInput");
+        if (searchEl) searchEl.value = "";
+        if (!state.avionicsLibrary.loaded && !state.avionicsLibrary.loading) {
+            fetchAvionicsLibrary();
+        }
+        renderProjectSettingsModalBody();
+        modal.hidden = false;
+    }
+
+    function closeProjectSettingsModal() {
+        const modal = document.getElementById("projectSettingsModal");
+        if (modal) modal.hidden = true;
+        state.avionicsLibrary.settingsDraft = null;
+        state.avionicsLibrary.settingsFilter = "";
+    }
+
+    function saveProjectSettingsFromModal() {
+        if (!canEdit()) return openAuthModal();
+        const availableOrder = getAvailableAvionicsSystems().map((s) => s.id);
+        const draftSet = getProjectSettingsDraftSet();
+        const selectedIds = [
+            ...availableOrder.filter((id) => draftSet.has(id)),
+            ...Array.from(draftSet).filter((id) => !availableOrder.includes(id)),
+        ];
+        pushUndo();
+        const settings = ensureProjectSettings();
+        settings.systems = selectedIds;
+        state.avionicsLibrary.showSecondary = false;
+        closeProjectSettingsModal();
+        syncProjectSettingsBadge();
+        renderAvionicsLibraryPalette();
+        if (!state.avionicsLibrary.loaded && !state.avionicsLibrary.loading) {
+            fetchAvionicsLibrary();
+        }
+        const hud = document.getElementById("hoverHud");
+        if (hud) {
+            hud.textContent = selectedIds.length > 0
+                ? `⚙️ Updated project avionics systems (${selectedIds.length} active)`
+                : "⚙️ Set project to Custom-Only mode";
+            hud.hidden = false;
+        }
+    }
+
+    // --- New Project Quick Systems Picker (in Projects Modal) ---
+    function renderNewProjectSystemsChips() {
+        const wrap = document.getElementById("newProjectSystemsWrap");
+        const host = document.getElementById("newProjectSystemsChips");
+        if (!wrap || !host) return;
+        const systems = getAvailableAvionicsSystems();
+        if (systems.length === 0) {
+            wrap.hidden = true;
+            host.replaceChildren();
+            return;
+        }
+        wrap.hidden = false;
+        const prevChecked = new Set(
+            Array.from(host.querySelectorAll("input[type='checkbox']:checked")).map((cb) => cb.value)
+        );
+        host.replaceChildren(
+            ...systems.map((sys) =>
+                domEl("label", { className: "cad-sys-chip", title: sys.description || sys.name }, [
+                    domEl("input", {
+                        type: "checkbox",
+                        className: "cad-new-proj-sys-cb",
+                        value: sys.id,
+                        checked: prevChecked.has(sys.id),
+                    }),
+                    domEl("span", {
+                        className: "cad-sys-pill-dot",
+                        style: { backgroundColor: normalizeHexColor(sys.color) || "#0284c7" },
+                    }),
+                    domEl("span", { textContent: sys.shortName || sys.name }),
+                ])
+            )
+        );
+    }
+
+    function getSelectedNewProjectSystems() {
+        return Array.from(document.querySelectorAll("#newProjectSystemsChips .cad-new-proj-sys-cb:checked"))
+            .map((cb) => cb.value)
+            .filter(Boolean);
+    }
+
+    function clearSelectedNewProjectSystems() {
+        document.querySelectorAll("#newProjectSystemsChips .cad-new-proj-sys-cb").forEach((cb) => {
+            cb.checked = false;
+        });
+    }
+
+    // --- Avionics Library Browser & Pinout Inspector Modal ---
+    function openAvionicsBrowserModal({ componentId = null, initialQuery = null, defaultToActive = false } = {}) {
+        if (IS_READ_ONLY_VIEWER) return;
+        const modal = document.getElementById("avionicsBrowserModal");
+        if (!modal) return;
+        const bm = state.avionicsLibrary.browserModal;
+        const activeSys = getProjectSystems();
+        if (typeof initialQuery === "string") bm.query = initialQuery;
+        if (componentId) {
+            bm.selectedComponentId = componentId;
+            bm.brandFilter = "all";
+            bm.categoryFilter = "all";
+            bm.mainOnly = false;
+            bm.query = "";
+        } else if (defaultToActive) {
+            const hasQuery = Boolean((bm.query || "").trim());
+            bm.brandFilter = !hasQuery && activeSys.length > 0 ? "active" : "all";
+            bm.categoryFilter = "all";
+        }
+        const searchEl = document.getElementById("browserSearchInput");
+        const mainCheck = document.getElementById("browserMainOnlyCheck");
+        if (searchEl) searchEl.value = bm.query || "";
+        if (mainCheck) mainCheck.checked = Boolean(bm.mainOnly);
+        modal.hidden = false;
+        if (!state.avionicsLibrary.loaded && !state.avionicsLibrary.loading) {
+            fetchAvionicsLibrary();
+        }
+        renderAvionicsBrowserModal();
+        requestAnimationFrame(() => {
+            if (!componentId) searchEl?.focus();
+        });
+    }
+
+    function closeAvionicsBrowserModal() {
+        const modal = document.getElementById("avionicsBrowserModal");
+        if (modal) modal.hidden = true;
+    }
+
+    function renderAvionicsBrowserModal() {
+        const tabsEl = document.getElementById("browserSystemTabs");
+        const sysSel = document.getElementById("browserSystemSelect");
+        const catSel = document.getElementById("browserCategorySelect");
+        const listEl = document.getElementById("browserComponentList");
+        const detailEl = document.getElementById("browserDetailPane");
+        if (!tabsEl || !listEl || !detailEl) return;
+
+        const bm = state.avionicsLibrary.browserModal;
+        const groupMode = bm.groupBy === "category" ? "category" : "brand";
+        syncGroupToggleButtons("browserGroupByToggle", "data-group-by", groupMode);
+        const systems = getAvailableAvionicsSystems();
+        const sysById = new Map(systems.map((s) => [s.id, s]));
+        const activeProjectSys = getProjectSystems();
+        const allComps = state.avionicsLibrary.allComponents || [];
+
+        const brandColors = new Map();
+        const brandSet = new Set();
+        const catSet = new Set();
+        for (const comp of allComps) {
+            const brand = getComponentBrand(comp, sysById.get(comp.systemId));
+            brandSet.add(brand);
+            if (!brandColors.has(brand)) {
+                brandColors.set(brand, normalizeHexColor(comp.color) || normalizeHexColor(comp.systemColor) || "#0284c7");
+            }
+            if (comp.category) catSet.add(comp.category);
+        }
+        const allBrands = Array.from(brandSet).sort((a, b) => a.localeCompare(b));
+        const allCategories = Array.from(catSet).sort(compareCategoryLabels);
+
+        // Normalize filters against available options
+        if (bm.brandFilter === "active" && activeProjectSys.length === 0) {
+            bm.brandFilter = "all";
+        } else if (bm.brandFilter !== "all" && bm.brandFilter !== "active" && !brandSet.has(bm.brandFilter)) {
+            bm.brandFilter = activeProjectSys.length > 0 ? "active" : "all";
+        }
+        if (bm.categoryFilter !== "all" && !catSet.has(bm.categoryFilter)) {
+            bm.categoryFilter = "all";
+        }
+
+        // Cross-scoped live counts:
+        // - Brand counts reflect current search, mainOnly, and category filter
+        // - Category counts reflect current search, mainOnly, and brand/active-systems filter
+        const compsForBrandCounts = filterAvionicsComponents({
+            query: bm.query,
+            systemIds: null,
+            brand: null,
+            sysById,
+            includeSecondary: !bm.mainOnly,
+            category: bm.categoryFilter,
+        });
+        const brandCounts = new Map();
+        for (const comp of compsForBrandCounts) {
+            const b = getComponentBrand(comp, sysById.get(comp.systemId));
+            brandCounts.set(b, (brandCounts.get(b) || 0) + 1);
+        }
+
+        const filterSysIds = bm.brandFilter === "active" ? activeProjectSys : null;
+        const filterBrandName = bm.brandFilter !== "all" && bm.brandFilter !== "active" ? bm.brandFilter : null;
+
+        const compsForCategoryCounts = filterAvionicsComponents({
+            query: bm.query,
+            systemIds: filterSysIds,
+            brand: filterBrandName,
+            sysById,
+            includeSecondary: !bm.mainOnly,
+            category: "all",
+        });
+        const catCounts = new Map();
+        for (const comp of compsForCategoryCounts) {
+            if (comp.category) catCounts.set(comp.category, (catCounts.get(comp.category) || 0) + 1);
+        }
+
+        // Dropdown 1: Pure Brands (+ My Active Systems when project has active systems)
+        if (sysSel) {
+            sysSel.replaceChildren(...[
+                activeProjectSys.length > 0
+                    ? domEl("option", {
+                          value: "active",
+                          textContent: `My Active Systems (${activeProjectSys.length})`,
+                          selected: bm.brandFilter === "active",
+                      })
+                    : null,
+                domEl("option", {
+                    value: "all",
+                    textContent: `All Brands (${allBrands.length})`,
+                    selected: bm.brandFilter === "all",
+                }),
+                ...allBrands.map((brand) =>
+                    domEl("option", {
+                        value: brand,
+                        textContent: `${brand} (${brandCounts.get(brand) || 0})`,
+                        selected: bm.brandFilter === brand,
+                    })
+                ),
+            ].filter(Boolean));
+            sysSel.value = bm.brandFilter;
+        }
+
+        // Dropdown 2: Pure Categories (canonical order with live counts)
+        if (catSel) {
+            catSel.replaceChildren(
+                domEl("option", {
+                    value: "all",
+                    textContent: `All Categories (${compsForCategoryCounts.length})`,
+                    selected: bm.categoryFilter === "all",
+                }),
+                ...allCategories.map((cat) =>
+                    domEl("option", {
+                        value: cat,
+                        textContent: `${cat} (${catCounts.get(cat) || 0})`,
+                        selected: bm.categoryFilter === cat,
+                    })
+                )
+            );
+            catSel.value = bm.categoryFilter;
+        }
+
+        // Dynamic Pill Strip synced with active Group by mode (Brand vs Category)
+        if (groupMode === "category") {
+            tabsEl.setAttribute("aria-label", "Filter by category");
+            const catTabDefs = [
+                { id: "all", label: `All Categories (${compsForCategoryCounts.length})`, count: compsForCategoryCounts.length },
+                ...allCategories.map((cat) => {
+                    const cnt = catCounts.get(cat) || 0;
+                    return { id: cat, label: `${cat} (${cnt})`, count: cnt };
+                }),
+            ];
+            tabsEl.replaceChildren(
+                ...catTabDefs.map((t) => {
+                    const isAct = bm.categoryFilter === t.id;
+                    const isEmpty = t.id !== "all" && t.count === 0;
+                    return domEl(
+                        "button",
+                        {
+                            type: "button",
+                            className: `cad-browser-sys-tab${isAct ? " active" : ""}${isEmpty ? " is-empty" : ""}`,
+                            role: "tab",
+                            "aria-selected": String(isAct),
+                            onClick: () => {
+                                bm.categoryFilter = t.id;
+                                renderAvionicsBrowserModal();
+                            },
+                        },
+                        [domEl("span", { textContent: t.label })]
+                    );
+                })
+            );
+        } else {
+            tabsEl.setAttribute("aria-label", "Filter by brand");
+            const brandTabDefs = [];
+            if (activeProjectSys.length > 0) {
+                brandTabDefs.push({
+                    id: "active",
+                    label: `My Active Systems (${activeProjectSys.length})`,
+                    color: "",
+                    count: activeProjectSys.length,
+                });
+            }
+            brandTabDefs.push({
+                id: "all",
+                label: `All Brands (${allBrands.length})`,
+                color: "",
+                count: compsForBrandCounts.length,
+            });
+            for (const brand of allBrands) {
+                const cnt = brandCounts.get(brand) || 0;
+                if (cnt === 0 && bm.brandFilter !== brand && (bm.categoryFilter !== "all" || bm.query.trim() || bm.mainOnly)) {
+                    continue;
+                }
+                brandTabDefs.push({
+                    id: brand,
+                    label: `${brand} (${cnt})`,
+                    color: brandColors.get(brand) || "",
+                    count: cnt,
+                });
+            }
+            tabsEl.replaceChildren(
+                ...brandTabDefs.map((t) => {
+                    const isAct = bm.brandFilter === t.id;
+                    const isEmpty = t.id !== "all" && t.id !== "active" && t.count === 0;
+                    return domEl(
+                        "button",
+                        {
+                            type: "button",
+                            className: `cad-browser-sys-tab${isAct ? " active" : ""}${isEmpty ? " is-empty" : ""}`,
+                            role: "tab",
+                            "aria-selected": String(isAct),
+                            onClick: () => {
+                                bm.brandFilter = t.id;
+                                renderAvionicsBrowserModal();
+                            },
+                        },
+                        [
+                            t.color
+                                ? domEl("span", { className: "cad-sys-pill-dot", style: { backgroundColor: t.color } })
+                                : null,
+                            domEl("span", { textContent: t.label }),
+                        ].filter(Boolean)
+                    );
+                })
+            );
+        }
+
+        if (!state.avionicsLibrary.loaded && state.avionicsLibrary.loading) {
+            listEl.replaceChildren(domEl("p", { className: "cad-micro-note", textContent: "Loading avionics library…" }));
+            detailEl.replaceChildren();
+            return;
+        }
+
+        const filtered = filterAvionicsComponents({
+            query: bm.query,
+            systemIds: filterSysIds,
+            brand: filterBrandName,
+            sysById,
+            includeSecondary: !bm.mainOnly,
+            category: bm.categoryFilter,
+        });
+
+        if (filtered.length === 0) {
+            listEl.replaceChildren(
+                domEl("p", { className: "cad-micro-note", style: { padding: "0.5rem" }, textContent: "No matching components found." })
+            );
+            detailEl.replaceChildren(
+                domEl("div", { className: "cad-comp-empty", textContent: "Adjust your search, brand, or category filter to inspect components." })
+            );
+            updateBrowserBatchFooter();
+            return;
+        }
+
+        const selectedComp = filtered.find((c) => c.id === bm.selectedComponentId) || filtered[0];
+        bm.selectedComponentId = selectedComp.id;
+
+        const prevListScroll = listEl.scrollTop;
+        const groupedSections = groupAvionicsComponents(filtered, groupMode, sysById);
+
+        const buildBrowserRow = (comp) => {
+            const isAct = comp.id === selectedComp.id;
+            const isChecked = bm.selectedForBatch.has(comp.id);
+            const connCount = comp.connectorCount ?? (comp.connectors?.length || 0);
+            const pinCount = comp.pinCount ?? (comp.connectors || []).reduce((s, c) => s + (c.pins?.length || 0), 0);
+            return domEl("div", { className: "cad-browser-comp-row" }, [
+                domEl(
+                    "label",
+                    {
+                        className: "cad-browser-batch-label",
+                        title: `Select ${comp.shortName || comp.name} for batch placement`,
+                    },
+                    [
+                        domEl("input", {
+                            type: "checkbox",
+                            className: "cad-browser-batch-cb",
+                            checked: isChecked,
+                            "aria-label": `Select ${comp.name} for batch placement`,
+                            onChange: (e) => {
+                                if (e.target.checked) bm.selectedForBatch.add(comp.id);
+                                else bm.selectedForBatch.delete(comp.id);
+                                updateBrowserBatchFooter();
+                            },
+                        }),
+                    ]
+                ),
+                domEl(
+                    "button",
+                    {
+                        type: "button",
+                        className: `cad-browser-comp-card${isAct ? " active" : ""}`,
+                        style: { borderLeftColor: normalizeHexColor(comp.color) || normalizeHexColor(comp.systemColor) || "#0284c7" },
+                        onClick: () => {
+                            bm.selectedComponentId = comp.id;
+                            renderAvionicsBrowserModal();
+                        },
+                    },
+                    [
+                        domEl("div", { className: "cad-avionics-item-top" }, [
+                            domEl("span", { className: "cad-avionics-item-name", textContent: comp.name }),
+                            domEl("span", { className: "cad-conn-pins-pill", textContent: `${connCount}c · ${pinCount}p` }),
+                        ]),
+                        comp.subtitle
+                            ? domEl("div", { className: "cad-browser-comp-sub", textContent: comp.subtitle })
+                            : null,
+                        domEl("div", { className: "cad-browser-comp-meta" }, [
+                            domEl("span", { className: "cad-sys-pill-tag" }, [
+                                domEl("span", {
+                                    className: "cad-sys-pill-dot",
+                                    style: { backgroundColor: normalizeHexColor(comp.systemColor) || "#0284c7" },
+                                }),
+                                domEl("span", { textContent: comp.systemShortName || comp.systemName || comp.systemId }),
+                            ]),
+                            comp.category
+                                ? domEl("span", { className: "cad-comp-badge", textContent: comp.category })
+                                : null,
+                        ].filter(Boolean)),
+                    ].filter(Boolean)
+                ),
+                domEl("button", {
+                    type: "button",
+                    className: "cad-browser-quick-add-btn",
+                    title: `Place ${comp.shortName || comp.name} onto canvas immediately`,
+                    "aria-label": `Place ${comp.name} on canvas`,
+                    textContent: "+",
+                    onClick: (e) => {
+                        e.stopPropagation();
+                        const btn = e.currentTarget;
+                        placeAvionicsComponentOnCanvas(comp);
+                        btn.textContent = "✓";
+                        btn.classList.add("added");
+                        setTimeout(() => {
+                            btn.textContent = "+";
+                            btn.classList.remove("added");
+                        }, 900);
+                    },
+                }),
+            ]);
+        };
+
+        const listNodes = [];
+        for (const grp of groupedSections) {
+            listNodes.push(
+                domEl("div", { className: "cad-browser-group-hdr" }, [
+                    domEl("span", { textContent: grp.title }),
+                    domEl("span", { textContent: String(grp.comps.length) }),
+                ])
+            );
+            for (const comp of grp.comps) {
+                listNodes.push(buildBrowserRow(comp));
+            }
+        }
+        listEl.replaceChildren(...listNodes);
+        listEl.scrollTop = prevListScroll;
+        updateBrowserBatchFooter();
+
+        const page = activePage();
+        const selectedCanvasBox = state.selection && state.selection.type === "box"
+            ? (page?.boxes || []).find((b) => b.id === state.selection.id)
+            : null;
+        const totalPins = (selectedComp.connectors || []).reduce((s, c) => s + (c.pins?.length || 0), 0);
+
+        const hero = domEl(
+            "div",
+            {
+                className: "cad-browser-detail-hero",
+                style: { borderLeftColor: normalizeHexColor(selectedComp.color) || "#0284c7" },
+            },
+            [
+                domEl("div", { className: "cad-browser-hero-top" }, [
+                    domEl("div", {}, [
+                        domEl("h3", { className: "cad-browser-hero-title", textContent: selectedComp.name }),
+                        selectedComp.subtitle
+                            ? domEl("div", { className: "cad-browser-hero-sub", textContent: selectedComp.subtitle })
+                            : null,
+                    ].filter(Boolean)),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-primary",
+                        textContent: "+ Place Complete Box on Canvas",
+                        onClick: () => {
+                            placeAvionicsComponentOnCanvas(selectedComp);
+                            closeAvionicsBrowserModal();
+                        },
+                    }),
+                ]),
+                domEl("div", { className: "cad-browser-hero-badges" }, [
+                    domEl("span", { className: "cad-sys-pill" }, [
+                        domEl("span", {
+                            className: "cad-sys-pill-dot",
+                            style: { backgroundColor: normalizeHexColor(selectedComp.systemColor) || "#0284c7" },
+                        }),
+                        domEl("span", { textContent: selectedComp.systemName || selectedComp.systemId }),
+                    ]),
+                    selectedComp.category
+                        ? domEl("span", { className: "cad-comp-badge", textContent: selectedComp.category })
+                        : null,
+                    domEl("span", {
+                        className: "cad-comp-badge",
+                        textContent: `${(selectedComp.connectors || []).length} connectors · ${totalPins} pins`,
+                    }),
+                    selectedComp.isMain
+                        ? domEl("span", { className: "cad-comp-badge wired", textContent: "Main Component" })
+                        : domEl("span", { className: "cad-comp-badge", textContent: "Accessory / Optional" }),
+                    selectedComp.manualRef
+                        ? domEl("span", { className: "cad-comp-badge", textContent: selectedComp.manualRef })
+                        : null,
+                ].filter(Boolean)),
+                selectedComp.description
+                    ? domEl("p", { className: "cad-micro-note", style: { margin: 0 }, textContent: selectedComp.description })
+                    : null,
+            ].filter(Boolean)
+        );
+
+        const connCards = (selectedComp.connectors || []).map((cn) => {
+            const pins = cn.pins || [];
+            const genderTag = cn.gender === "male" ? "Male (M)" : cn.gender === "female" ? "Female (F)" : "";
+            const metaParts = [
+                `${pins.length} pins`,
+                cn.layout || "single",
+                genderTag,
+                cn.side ? `side: ${cn.side}` : "",
+                cn.partNumber ? `P/N: ${cn.partNumber}` : "",
+            ].filter(Boolean);
+
+            return domEl("div", { className: "cad-browser-conn-card" }, [
+                domEl("div", { className: "cad-browser-conn-hdr" }, [
+                    domEl("div", {}, [
+                        domEl("div", { className: "cad-browser-conn-title", textContent: cn.label || cn.shortName || "Connector" }),
+                        domEl("div", { className: "cad-micro-note", style: { margin: 0 }, textContent: metaParts.join(" · ") }),
+                    ]),
+                    domEl("button", {
+                        type: "button",
+                        className: "cad-btn cad-btn-sm",
+                        textContent: selectedCanvasBox
+                            ? `+ Attach to ${selectedCanvasBox.label}`
+                            : "+ Place Connector as Box",
+                        onClick: () => {
+                            attachLibraryConnectorToSelectedBox(selectedComp, cn);
+                            closeAvionicsBrowserModal();
+                        },
+                    }),
+                ]),
+                cn.notes ? domEl("div", { className: "cad-browser-conn-notes", textContent: cn.notes }) : null,
+                domEl("table", { className: "cad-browser-pin-table" }, [
+                    domEl("thead", {}, [
+                        domEl("tr", {}, [
+                            domEl("th", { textContent: "Pin" }),
+                            domEl("th", { textContent: "Wire Color" }),
+                            domEl("th", { textContent: "Signal / Function" }),
+                            domEl("th", { textContent: "AWG" }),
+                            domEl("th", { textContent: "CB" }),
+                            domEl("th", { textContent: "Notes" }),
+                        ]),
+                    ]),
+                    domEl(
+                        "tbody",
+                        {},
+                        pins.map((p, idx) =>
+                            domEl("tr", {}, [
+                                domEl("td", { className: "cad-comp-pin-num", textContent: String(p.number ?? idx + 1) }),
+                                domEl("td", {}, [buildColorDescriptorNode(p)]),
+                                domEl("td", { textContent: p.label || "—" }),
+                                domEl("td", { textContent: p.awg || "—" }),
+                                domEl("td", { textContent: p.breaker || "—" }),
+                                domEl("td", { style: { color: "var(--muted)", fontSize: "0.71rem" }, textContent: p.notes || "" }),
+                            ])
+                        )
+                    ),
+                ]),
+            ].filter(Boolean));
+        });
+
+        detailEl.replaceChildren(hero, ...connCards);
+    }
+
+    function updateBrowserBatchFooter() {
+        const bm = state.avionicsLibrary.browserModal;
+        const summaryEl = document.getElementById("browserBatchSummary");
+        const clearBtn = document.getElementById("browserClearBatchBtn");
+        const placeBtn = document.getElementById("browserPlaceBatchBtn");
+        const selectedComps = Array.from(bm.selectedForBatch)
+            .map((id) => state.avionicsLibrary.componentsById.get(id))
+            .filter(Boolean);
+        const count = selectedComps.length;
+
+        if (summaryEl) {
+            summaryEl.classList.toggle("has-selection", count > 0);
+            if (count === 0) {
+                summaryEl.textContent = "Tip: check multiple components to place a full panel at once";
+            } else {
+                const names = selectedComps.slice(0, 5).map((c) => c.shortName || c.name);
+                const extra = count > 5 ? ` +${count - 5} more` : "";
+                summaryEl.textContent = `Selected (${count}): ${names.join(", ")}${extra}`;
+            }
+        }
+        if (clearBtn) clearBtn.disabled = count === 0;
+        if (placeBtn) {
+            placeBtn.disabled = count === 0;
+            placeBtn.textContent = `+ Place Selected (${count})`;
+        }
+    }
+
+    // =========================================================================
+    // AUTO-WIRE PREVIEW & APPLY ENGINE (v3.0)
+    // =========================================================================
+    const AUTOWIRE_CATEGORY_LABELS = {
+        can: "CAN Bus",
+        svnet: "SV-NET",
+        power: "Power",
+        sensors: "Engine Sensors",
+        dedicated: "Dedicated",
+        serial: "RS-232",
+        arinc: "ARINC 429",
+        audio: "Audio",
+        ethernet: "Ethernet",
+    };
+
+    function syncAutoWireButtons(page) {
+        const p = page || activePage();
+        const boxCount = (p?.boxes || []).length;
+        const palBtn = document.getElementById("paletteAutoWireBtn");
+        if (palBtn) {
+            palBtn.hidden = IS_READ_ONLY_VIEWER;
+            palBtn.title = boxCount < 2
+                ? "Place at least 2 avionics boxes on this sheet to auto-wire their interconnects"
+                : "Preview & apply automatic interconnects between avionics boxes on this sheet";
+        }
+    }
+
+    function normalizeWireForAutoWirePlan(wire) {
+        const normEp = (ep) => {
+            if (!ep || typeof ep !== "object") return null;
+            const kind = ep.type || ep.kind || "";
+            if (kind === "pin") {
+                const cid = ep.connectorId || ep.connId || "";
+                return {
+                    type: "pin",
+                    kind: "pin",
+                    boxId: ep.boxId || "",
+                    connectorId: cid,
+                    connId: cid,
+                    pinId: ep.pinId || "",
+                };
+            }
+            return {
+                type: kind,
+                kind,
+                terminationId: ep.terminationId || "",
+            };
+        };
+        return {
+            id: wire.id || "",
+            from: normEp(wire.from),
+            to: normEp(wire.to),
+            label: wire.customLabel || "",
+        };
+    }
+
+    function updateAutoWireApplyButton() {
+        const btn = document.getElementById("applyAutoWireBtn");
+        if (!btn) return;
+        const plan = state.autoWire.plan;
+        if (!plan || !Array.isArray(plan.groups)) {
+            btn.disabled = true;
+            btn.textContent = "⚡ Apply Auto-Wire (0 wires)";
+            return;
+        }
+        let wireTotal = 0;
+        for (const grp of plan.groups) {
+            if (state.autoWire.selectedGroupIds.has(grp.id)) {
+                wireTotal += (grp.wires || []).length;
+            }
+        }
+        btn.disabled = wireTotal === 0 || state.autoWire.loading;
+        btn.textContent = `⚡ Apply Auto-Wire (${wireTotal} wire${wireTotal === 1 ? "" : "s"})`;
+    }
+
+    function renderAutoWireModal() {
+        const body = document.getElementById("autoWireBody");
+        if (!body) return;
+
+        if (state.autoWire.loading) {
+            body.replaceChildren(
+                domEl("div", { className: "cad-autowire-loading" }, [
+                    domEl("span", { className: "cad-loading-spinner", "aria-hidden": "true" }),
+                    domEl("span", { textContent: "Analyzing sheet avionics & computing interconnect plan…" }),
+                ])
+            );
+            updateAutoWireApplyButton();
+            return;
+        }
+
+        if (state.autoWire.error) {
+            body.replaceChildren(
+                domEl("div", { className: "cad-autowire-advisory warning" }, [
+                    domEl("span", { textContent: "⚠️" }),
+                    domEl("span", { textContent: state.autoWire.error }),
+                ])
+            );
+            updateAutoWireApplyButton();
+            return;
+        }
+
+        const plan = state.autoWire.plan;
+        if (!plan) {
+            body.replaceChildren();
+            updateAutoWireApplyButton();
+            return;
+        }
+
+        const groups = Array.isArray(plan.groups) ? plan.groups : [];
+        const advisories = Array.isArray(plan.advisories) ? plan.advisories : [];
+        const stats = plan.stats || {};
+        const nodes = [];
+
+        // 1. Summary Bar
+        const matched = stats.matchedBoxes ?? 0;
+        const totalBoxes = stats.totalBoxes ?? (activePage()?.boxes?.length || 0);
+        const totalWires = stats.totalWires ?? groups.reduce((s, g) => s + (g.wires?.length || 0), 0);
+        const skipped = stats.skippedExisting ?? 0;
+        nodes.push(
+            domEl("div", { className: "cad-autowire-summary-bar" }, [
+                domEl("span", {
+                    textContent: `Matched ${matched} of ${totalBoxes} component${totalBoxes === 1 ? "" : "s"} · ${totalWires} proposed wire${totalWires === 1 ? "" : "s"} across ${groups.length} group${groups.length === 1 ? "" : "s"}`,
+                }),
+                skipped > 0
+                    ? domEl("span", {
+                          className: "cad-comp-badge",
+                          textContent: `${skipped} already wired skipped`,
+                      })
+                    : null,
+            ].filter(Boolean))
+        );
+
+        // 2. Bus Topology Banners
+        const topologies = Array.isArray(plan.topologies) && plan.topologies.length > 0
+            ? plan.topologies
+            : groups
+                  .filter((g) => (g.category === "can" || g.category === "svnet") && g.summary)
+                  .map((g) => ({ category: g.category, title: g.title, summary: g.summary }));
+        for (const topo of topologies) {
+            if (!topo || !topo.summary) continue;
+            nodes.push(
+                domEl("div", { className: `cad-autowire-topology ${topo.category === "svnet" ? "svnet" : "can"}` }, [
+                    domEl("div", { className: "cad-autowire-topology-title", textContent: `🔗 ${topo.title || "Bus Topology"}` }),
+                    domEl("div", { className: "cad-autowire-topology-chain", textContent: topo.summary }),
+                ])
+            );
+        }
+
+        // 3. Advisories
+        if (advisories.length > 0) {
+            nodes.push(
+                domEl(
+                    "div",
+                    { className: "cad-autowire-advisories" },
+                    advisories.map((adv) => {
+                        const lvl = adv.level === "warning" ? "warning" : "info";
+                        return domEl("div", { className: `cad-autowire-advisory ${lvl}` }, [
+                            domEl("span", { textContent: lvl === "warning" ? "⚠️" : "ℹ️" }),
+                            domEl("span", { textContent: adv.message || "" }),
+                        ]);
+                    })
+                )
+            );
+        }
+
+        // 4. Connection Groups
+        if (groups.length === 0) {
+            nodes.push(
+                domEl("div", {
+                    className: "cad-comp-empty",
+                    textContent:
+                        totalBoxes < 2
+                            ? "Place at least 2 compatible avionics library components on this sheet to auto-wire their interconnects."
+                            : "No new interconnects to wire — all recognized connections on this sheet are already wired (or uncheck 'Skip pins that already have wires' to review).",
+                })
+            );
+        } else {
+            const groupCards = groups.map((grp) => {
+                const isChecked = state.autoWire.selectedGroupIds.has(grp.id);
+                const isExpanded = state.autoWire.expandedGroupIds.has(grp.id);
+                const wires = Array.isArray(grp.wires) ? grp.wires : [];
+                const wGroups = Array.isArray(grp.wireGroups) ? grp.wireGroups : [];
+                const hasShielded = wGroups.some((wg) => wg.shielded) || wires.some((w) => w.shielded);
+                const catKey = String(grp.category || "dedicated").toLowerCase();
+                const catLabel = AUTOWIRE_CATEGORY_LABELS[catKey] || catKey;
+
+                return domEl("div", { className: `cad-autowire-group-card${isChecked ? "" : " unchecked"}` }, [
+                    domEl("div", { className: "cad-autowire-group-hdr" }, [
+                        domEl("label", { className: "cad-autowire-group-left" }, [
+                            domEl("input", {
+                                type: "checkbox",
+                                checked: isChecked,
+                                onChange: (e) => {
+                                    if (e.target.checked) state.autoWire.selectedGroupIds.add(grp.id);
+                                    else state.autoWire.selectedGroupIds.delete(grp.id);
+                                    renderAutoWireModal();
+                                },
+                            }),
+                            domEl("div", { className: "cad-autowire-group-titles" }, [
+                                domEl("div", { className: "cad-autowire-group-title-row" }, [
+                                    domEl("span", { className: `cad-autowire-cat-badge cat-${catKey}`, textContent: catLabel }),
+                                    domEl("span", { className: "cad-autowire-group-name", textContent: grp.title || "Connection Group" }),
+                                ]),
+                                grp.subtitle
+                                    ? domEl("div", { className: "cad-autowire-group-sub", textContent: grp.subtitle })
+                                    : null,
+                            ].filter(Boolean)),
+                        ]),
+                        domEl("div", { className: "cad-row-inline" }, [
+                            hasShielded ? domEl("span", { className: "cad-comp-badge", textContent: "🛡️ Shielded" }) : null,
+                            domEl("span", { className: "cad-conn-pins-pill", textContent: `${wires.length}w` }),
+                            domEl("button", {
+                                type: "button",
+                                className: "cad-btn cad-btn-sm",
+                                textContent: isExpanded ? "▾ Hide" : "▸ Preview",
+                                onClick: () => {
+                                    if (isExpanded) state.autoWire.expandedGroupIds.delete(grp.id);
+                                    else state.autoWire.expandedGroupIds.add(grp.id);
+                                    renderAutoWireModal();
+                                },
+                            }),
+                        ].filter(Boolean)),
+                    ]),
+                    isExpanded && wires.length > 0
+                        ? domEl("div", { className: "cad-autowire-group-wires" }, [
+                              domEl("table", { className: "cad-autowire-wire-table" }, [
+                                  domEl("thead", {}, [
+                                      domEl("tr", {}, [
+                                          domEl("th", { textContent: "From" }),
+                                          domEl("th", { textContent: "To" }),
+                                          domEl("th", { textContent: "Signal / Label" }),
+                                          domEl("th", { textContent: "Wire" }),
+                                      ]),
+                                  ]),
+                                  domEl(
+                                      "tbody",
+                                      {},
+                                      wires.map((w) => {
+                                          const fromStr = `${w.fromBoxLabel || "Box"} · ${w.fromConnLabel || ""} #${w.fromPinNumber || "?"}${w.fromPinLabel ? ` (${w.fromPinLabel})` : ""}`;
+                                          const toStr = `${w.toBoxLabel || "Box"} · ${w.toConnLabel || ""} #${w.toPinNumber || "?"}${w.toPinLabel ? ` (${w.toPinLabel})` : ""}`;
+                                          const wColor = normalizeHexColor(w.color);
+                                          const wStripe = wColor ? normalizeHexColor(w.stripeColor) : "";
+                                          const colorDesc = formatPinColorSummary({ color: wColor, stripeColor: wStripe });
+                                          return domEl("tr", {}, [
+                                              domEl("td", { textContent: fromStr }),
+                                              domEl("td", { textContent: toStr }),
+                                              domEl("td", { textContent: w.label || "—" }),
+                                              domEl("td", {}, [
+                                                  domEl("span", { className: "cad-color-descriptor" }, [
+                                                      wColor
+                                                          ? domEl("span", {
+                                                                className: "cad-color-swatch-chip",
+                                                                style: { background: makeColorSwatchBackground(wColor, wStripe) },
+                                                            })
+                                                          : null,
+                                                      domEl("span", {
+                                                          textContent: [colorDesc, w.awg ? `${w.awg} AWG` : ""].filter(Boolean).join(" · ") || "—",
+                                                      }),
+                                                  ].filter(Boolean)),
+                                              ]),
+                                          ]);
+                                      })
+                                  ),
+                              ]),
+                          ])
+                        : null,
+                ].filter(Boolean));
+            });
+            nodes.push(domEl("div", { className: "cad-autowire-groups" }, groupCards));
+        }
+
+        body.replaceChildren(...nodes);
+        updateAutoWireApplyButton();
+    }
+
+    async function fetchAutoWirePlan() {
+        const page = activePage();
+        if (!page) return;
+        const skipWiredPins = Boolean(document.getElementById("autoWireSkipWiredCheck")?.checked ?? true);
+        state.autoWire.loading = true;
+        state.autoWire.error = "";
+        renderAutoWireModal();
+
+        try {
+            const resp = await fetch("/api/autowire/plan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    boxes: page.boxes || [],
+                    wires: (page.wires || []).map(normalizeWireForAutoWirePlan),
+                    options: {
+                        skipWiredPins,
+                        includeCan: true,
+                        includeSvNet: true,
+                        includeDedicated: true,
+                        includeSerial: true,
+                        includeArinc: true,
+                        includeAudio: true,
+                        includeEthernet: true,
+                        includeSensors: true,
+                    },
+                }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) {
+                throw new Error(data.error || `HTTP ${resp.status}`);
+            }
+            state.autoWire.plan = data;
+            state.autoWire.selectedGroupIds = new Set(
+                (data.groups || []).filter((g) => g.defaultSelected !== false).map((g) => g.id)
+            );
+            state.autoWire.expandedGroupIds = new Set();
+        } catch (err) {
+            state.autoWire.plan = null;
+            state.autoWire.error = `Could not compute auto-wire plan: ${err?.message || "Unknown error"}`;
+        } finally {
+            state.autoWire.loading = false;
+            renderAutoWireModal();
+        }
+    }
+
+    function openAutoWireModal() {
+        if (IS_READ_ONLY_VIEWER) return;
+        if (!canEdit()) return openAuthModal();
+        const modal = document.getElementById("autoWireModal");
+        if (!modal) return;
+        modal.hidden = false;
+        fetchAutoWirePlan();
+    }
+
+    function closeAutoWireModal() {
+        const modal = document.getElementById("autoWireModal");
+        if (modal) modal.hidden = true;
+    }
+
+    function openDisclaimerModal() {
+        const modal = document.getElementById("disclaimerModal");
+        if (!modal) return;
+        modal.hidden = false;
+        requestAnimationFrame(() => {
+            document.getElementById("closeDisclaimerFooterBtn")?.focus();
+        });
+    }
+
+    function closeDisclaimerModal() {
+        const modal = document.getElementById("disclaimerModal");
+        if (modal) modal.hidden = true;
+    }
+
+    function hasSeenWhatsNew() {
+        if (!APP_VERSION) return true;
+        try {
+            return localStorage.getItem(WHATS_NEW_STORAGE_KEY) === APP_VERSION;
+        } catch (_) {
+            return true;
+        }
+    }
+
+    function markWhatsNewSeen() {
+        if (!APP_VERSION) return;
+        try {
+            localStorage.setItem(WHATS_NEW_STORAGE_KEY, APP_VERSION);
+        } catch (_) {}
+    }
+
+    function openWhatsNewModal({ force = false } = {}) {
+        if (IS_READ_ONLY_VIEWER) return;
+        const modal = document.getElementById("whatsNewModal");
+        if (!modal) return;
+        if (!force) {
+            if (hasSeenWhatsNew()) return;
+            const authModal = document.getElementById("authModal");
+            if (authModal && !authModal.hidden) return;
+        }
+        modal.hidden = false;
+        requestAnimationFrame(() => {
+            document.getElementById("whatsNewStartBtn")?.focus();
+        });
+    }
+
+    function closeWhatsNewModal({ markSeen = true } = {}) {
+        const modal = document.getElementById("whatsNewModal");
+        if (modal) modal.hidden = true;
+        if (markSeen) markWhatsNewSeen();
+    }
+
+    function maybeShowWhatsNewModal() {
+        if (IS_READ_ONLY_VIEWER || hasSeenWhatsNew()) return;
+        requestAnimationFrame(() => {
+            openWhatsNewModal({ force: false });
+        });
+    }
+
+    function applyAutoWirePlan() {
+        if (!canEdit()) return openAuthModal();
+        const page = activePage();
+        const plan = state.autoWire.plan;
+        if (!page || !plan || !Array.isArray(plan.groups)) return;
+
+        const chosenGroups = plan.groups.filter((g) => state.autoWire.selectedGroupIds.has(g.id));
+        if (chosenGroups.length === 0) {
+            closeAutoWireModal();
+            return;
+        }
+
+        // Index valid pin IDs on the sheet so we never create dangling wires
+        const validPins = new Set();
+        for (const bx of page.boxes || []) {
+            for (const cn of bx.connectors || []) {
+                for (const pn of cn.pins || []) {
+                    validPins.add(pinKey(bx.id, cn.id, pn.id));
+                }
+            }
+        }
+
+        const shouldDeconflict = Boolean(document.getElementById("autoWireDeconflictCheck")?.checked ?? true);
+        pushUndo();
+        page.wires = page.wires || [];
+        const wireGroupsList = ensurePageWireGroups(page);
+
+        let addedWireCount = 0;
+        let addedGroupCount = 0;
+
+        for (const grp of chosenGroups) {
+            const grpWires = Array.isArray(grp.wires) ? grp.wires : [];
+            const shieldedGroupWireIndices = new Set();
+            for (const wg of grp.wireGroups || []) {
+                if (wg && wg.shielded !== false && Array.isArray(wg.wireIndices) && wg.wireIndices.length >= 2) {
+                    wg.wireIndices.forEach((i) => shieldedGroupWireIndices.add(i));
+                }
+            }
+            const createdIdsByIdx = new Map();
+            grpWires.forEach((pw, idx) => {
+                const fromKey = pinKey(pw.fromBoxId, pw.fromConnId, pw.fromPinId);
+                const toKey = pinKey(pw.toBoxId, pw.toConnId, pw.toPinId);
+                if (!validPins.has(fromKey) || !validPins.has(toKey) || fromKey === toKey) return;
+                const color = normalizeHexColor(pw.color) || "#334155";
+                const stripeColor = normalizeHexColor(pw.stripeColor);
+                const inMultiShieldGroup = shieldedGroupWireIndices.has(idx);
+                const wire = {
+                    id: uid("wire"),
+                    from: { type: "pin", boxId: pw.fromBoxId, connectorId: pw.fromConnId, pinId: pw.fromPinId },
+                    to: { type: "pin", boxId: pw.toBoxId, connectorId: pw.toConnId, pinId: pw.toPinId },
+                    color,
+                    stripeColor,
+                    shielded: inMultiShieldGroup ? false : Boolean(pw.shielded),
+                    dashed: false,
+                    awg: String(pw.awg || ""),
+                    routing: "orthogonal",
+                    waypoints: [],
+                    midCoord: null,
+                    showLabel: null,
+                    customLabel: String(pw.label || "").trim(),
+                };
+                page.wires.push(wire);
+                createdIdsByIdx.set(idx, wire.id);
+                addedWireCount += 1;
+            });
+
+            for (const wg of grp.wireGroups || []) {
+                const memberIds = (wg.wireIndices || [])
+                    .map((i) => createdIdsByIdx.get(i))
+                    .filter(Boolean);
+                if (memberIds.length === 0) continue;
+                wireGroupsList.push({
+                    id: uid("wgrp"),
+                    name: String(wg.name || grp.title || "").trim().slice(0, 80),
+                    wireIds: Array.from(new Set(memberIds)),
+                    shielded: wg.shielded !== undefined ? Boolean(wg.shielded) : true,
+                    twisted: Boolean(wg.twisted),
+                    showLabel: false,
+                    drainMode: ["gnd", "none", "label"].includes(wg.drainMode) ? wg.drainMode : "gnd",
+                    drainNote: String(wg.drainNote || "").trim().slice(0, 40),
+                    sourceConnectorId: null,
+                    anchor: null,
+                });
+                addedGroupCount += 1;
+            }
+        }
+
+        if (shouldDeconflict) {
+            page.autoDeconflictWires = true;
+        }
+        closeAutoWireModal();
+        recomputePagePinIndex(page);
+        renderAll();
+
+        const hud = document.getElementById("hoverHud");
+        if (hud) {
+            const grpTxt = addedGroupCount > 0 ? ` (${addedGroupCount} cable group${addedGroupCount === 1 ? "" : "s"})` : "";
+            hud.textContent = `⚡ Auto-wired ${addedWireCount} connection${addedWireCount === 1 ? "" : "s"}${grpTxt} — press Cmd/Ctrl+Z to undo`;
+            hud.hidden = false;
+        }
+    }
+
+    // =========================================================================
     // PALETTE, PAGE TABS, INSPECTOR
     // =========================================================================
     function renderCatalogPalette() {
         if (!state.catalog) return;
+        if (Array.isArray(state.catalog.avionicsSystems) && state.avionicsLibrary.systems.length === 0) {
+            state.avionicsLibrary.systems = state.catalog.avionicsSystems;
+        }
+        renderAvionicsLibraryPalette();
+        renderNewProjectSystemsChips();
         renderUserConnectorLibrary();
         const list = document.getElementById("connectorCatalogList");
         if (list) {
@@ -4630,9 +6799,19 @@
     function formatPinColorSummary(pin) {
         const color = normalizeHexColor(pin?.color);
         if (!color) return "";
+        const explicitName = String(pin?.colorName || "").trim();
+        if (explicitName) return explicitName;
         const baseName = findWireColorName(color);
         const stripe = normalizeHexColor(pin?.stripeColor);
-        return stripe ? `${baseName} / ${findWireColorName(stripe)}` : baseName;
+        return stripe ? `${baseName}/${findWireColorName(stripe)}` : baseName;
+    }
+
+    function computeWireColorName(colorHex, stripeHex) {
+        const color = normalizeHexColor(colorHex);
+        if (!color) return "";
+        const baseName = findWireColorName(color);
+        const stripe = normalizeHexColor(stripeHex);
+        return stripe ? `${baseName}/${findWireColorName(stripe)}` : baseName;
     }
 
     function stylePinColorButton(btn, pin) {
@@ -4867,7 +7046,7 @@
     function makePinsArray(count, startNum = 1) {
         const arr = [];
         for (let i = 0; i < count; i++) {
-            arr.push({ id: uid("pin"), number: String(startNum + i), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+            arr.push({ id: uid("pin"), number: String(startNum + i), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" });
         }
         return arr;
     }
@@ -4877,6 +7056,7 @@
             return preset.pins.map((p, idx) => {
                 const color = normalizeHexColor(p.color);
                 const stripeColor = color ? normalizeHexColor(p.stripeColor) : "";
+                const colorName = color ? (String(p.colorName || "").trim() || computeWireColorName(color, stripeColor)) : "";
                 return {
                     id: uid("pin"),
                     number: String(p.number || idx + 1),
@@ -4886,6 +7066,7 @@
                     notes: p.notes || "",
                     color,
                     stripeColor,
+                    colorName,
                 };
             });
         }
@@ -4934,14 +7115,13 @@
             return;
         }
 
-        const c = centerWorldCoords();
         const pins = makePinsFromPreset(preset);
         const box = {
             id: uid("box"),
             label: preset.name,
             subtitle: preset.description || `${pins.length}-Pin Connector`,
-            x: snap(c.x - 100),
-            y: snap(c.y - 60),
+            x: 80,
+            y: 80,
             width: 170,
             height: 110,
             color: "#1e293b",
@@ -4961,10 +7141,18 @@
             ],
         };
         ensureBoxFitsConnectors(box);
+        const pos = findCleanGridBoxPosition(page, box);
+        box.x = pos.x;
+        box.y = pos.y;
         page.boxes.push(box);
         state.selection = { type: "box", id: box.id };
         state.expandedConnectorId = box.connectors[0].id;
+        if (state.componentsView.open) {
+            toggleComponentsView(false);
+        }
         renderAll();
+        closeMobileDrawers();
+        fitViewToContent({ maxZoom: 1.0 });
     }
 
     // =========================================================================
@@ -4973,6 +7161,7 @@
     function copyConnectorPins(box, conn) {
         const snapPins = (conn.pins || []).map((p, idx) => {
             const color = normalizeHexColor(p.color);
+            const stripeColor = color ? normalizeHexColor(p.stripeColor) : "";
             return {
                 number: String(p.number || idx + 1),
                 label: p.label || "",
@@ -4980,7 +7169,8 @@
                 breaker: p.breaker || "",
                 notes: p.notes || "",
                 color,
-                stripeColor: color ? normalizeHexColor(p.stripeColor) : "",
+                stripeColor,
+                colorName: color ? (String(p.colorName || "").trim() || computeWireColorName(color, stripeColor)) : "",
             };
         });
         const copied = {
@@ -5001,6 +7191,7 @@
             const src = sourcePins[i];
             const color = normalizeHexColor(src.color);
             const stripeColor = color ? normalizeHexColor(src.stripeColor) : "";
+            const colorName = color ? (String(src.colorName || "").trim() || computeWireColorName(color, stripeColor)) : "";
             if (i < targetConn.pins.length) {
                 if (src.number) targetConn.pins[i].number = normalizePinNumberToken(src.number) || targetConn.pins[i].number;
                 targetConn.pins[i].label = src.label || "";
@@ -5009,6 +7200,7 @@
                 targetConn.pins[i].notes = src.notes || "";
                 targetConn.pins[i].color = color;
                 targetConn.pins[i].stripeColor = stripeColor;
+                targetConn.pins[i].colorName = colorName;
             } else {
                 targetConn.pins.push({
                     id: uid("pin"),
@@ -5019,6 +7211,7 @@
                     notes: src.notes || "",
                     color,
                     stripeColor,
+                    colorName,
                 });
             }
         }
@@ -5051,6 +7244,7 @@
 
         const srcPins = (sourceConn.pins || []).map((p, idx) => {
             const color = normalizeHexColor(p.color);
+            const stripeColor = color ? normalizeHexColor(p.stripeColor) : "";
             return {
                 number: String(p.number || idx + 1),
                 label: p.label || "",
@@ -5058,7 +7252,8 @@
                 breaker: p.breaker || "",
                 notes: p.notes || "",
                 color,
-                stripeColor: color ? normalizeHexColor(p.stripeColor) : "",
+                stripeColor,
+                colorName: color ? (String(p.colorName || "").trim() || computeWireColorName(color, stripeColor)) : "",
             };
         });
         state.applyPinsSource = {
@@ -5160,9 +7355,11 @@
         pink: "#ec4899",
         cyn: "#06b6d4",
         cyan: "#06b6d4",
-        gray: "#334155",
-        grey: "#334155",
+        gray: "#64748b",
+        grey: "#64748b",
         slate: "#334155",
+        tan: "#d97706",
+        gold: "#d97706",
     };
 
     function splitDelimitedLine(line, delim) {
@@ -5329,7 +7526,7 @@
 
         if (hasHeader) {
             for (const row of dataRows) {
-                if (parsed.length >= 80) break;
+                if (parsed.length >= 128) break;
                 const entry = { number: "", label: "", awg: "", color: "", stripeColor: "", breaker: "", notes: "" };
                 row.forEach((cell, cIdx) => {
                     const role = colRoleMap.get(cIdx);
@@ -5371,7 +7568,7 @@
             const labelCol = leadPinCol ? 1 : 0;
 
             for (const row of dataRows) {
-                if (parsed.length >= 80) break;
+                if (parsed.length >= 128) break;
                 const pinNum = leadPinCol ? normalizePinNumberToken(row[0]) : "";
                 if (pinNum) fieldsSet.add("pin #s");
                 const entry = {
@@ -5416,10 +7613,10 @@
         let updated = 0;
         for (let i = 0; i < parsedPins.length; i++) {
             const idx = startIdx + i;
-            if (idx >= 80) break;
+            if (idx >= 128) break;
             if (idx >= targetPins.length) {
                 if (!expand) break;
-                while (targetPins.length <= idx && targetPins.length < 80) {
+                while (targetPins.length <= idx && targetPins.length < 128) {
                     targetPins.push(makeNewPin(String(targetPins.length + 1)));
                 }
             }
@@ -5432,6 +7629,7 @@
             if (src.color) {
                 dst.color = src.color;
                 dst.stripeColor = src.stripeColor || "";
+                dst.colorName = computeWireColorName(dst.color, dst.stripeColor);
             }
             if (src.breaker) dst.breaker = src.breaker;
             if (src.notes) dst.notes = src.notes;
@@ -5451,7 +7649,7 @@
         const preview = document.getElementById("bulkPinPreview");
         const startEl = document.getElementById("bulkPinStartIndex");
         if (!textarea || !preview) return;
-        const startNum = Math.max(1, Math.min(80, parseInt(startEl?.value || "1", 10) || 1));
+        const startNum = Math.max(1, Math.min(128, parseInt(startEl?.value || "1", 10) || 1));
         const { pins, detectedFields } = parseBulkPinsText(textarea.value);
         if (pins.length === 0) {
             preview.replaceChildren(
@@ -5721,6 +7919,7 @@
                     makePinColorButton(p, false, (color, stripeColor) => {
                         p.color = color;
                         p.stripeColor = stripeColor;
+                        p.colorName = computeWireColorName(color, stripeColor);
                     }),
                     domEl("input", {
                         type: "text",
@@ -5804,6 +8003,7 @@
             if (descEl) descEl.value = editingPreset.description || "";
             pins = (editingPreset.pins || []).map((p, idx) => {
                 const color = normalizeHexColor(p.color);
+                const stripeColor = color ? normalizeHexColor(p.stripeColor) : "";
                 return {
                     number: String(p.number || idx + 1),
                     label: p.label || "",
@@ -5811,7 +8011,8 @@
                     breaker: p.breaker || "",
                     notes: p.notes || "",
                     color,
-                    stripeColor: color ? normalizeHexColor(p.stripeColor) : "",
+                    stripeColor,
+                    colorName: color ? (String(p.colorName || "").trim() || computeWireColorName(color, stripeColor)) : "",
                 };
             });
         } else if (fromConnector) {
@@ -5828,6 +8029,7 @@
             if (descEl) descEl.value = "";
             pins = (fromConnector.pins || []).map((p, idx) => {
                 const color = normalizeHexColor(p.color);
+                const stripeColor = color ? normalizeHexColor(p.stripeColor) : "";
                 return {
                     number: String(p.number || idx + 1),
                     label: p.label || "",
@@ -5835,7 +8037,8 @@
                     breaker: p.breaker || "",
                     notes: p.notes || "",
                     color,
-                    stripeColor: color ? normalizeHexColor(p.stripeColor) : "",
+                    stripeColor,
+                    colorName: color ? (String(p.colorName || "").trim() || computeWireColorName(color, stripeColor)) : "",
                 };
             });
         } else {
@@ -5848,11 +8051,11 @@
             if (genderEl) genderEl.value = "";
             if (descEl) descEl.value = "";
             for (let i = 1; i <= 9; i++) {
-                pins.push({ number: String(i), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+                pins.push({ number: String(i), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" });
             }
         }
         if (pins.length === 0) {
-            pins.push({ number: "1", label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+            pins.push({ number: "1", label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" });
         }
         state.libraryModalState.pins = pins;
         renderLibConnPinsList();
@@ -5869,13 +8072,12 @@
         const isFreeform = mode === "freeform";
         const w = isFreeform ? 420 : 190;
         const h = isFreeform ? 320 : 110;
-        const c = centerWorldCoords();
         const box = {
             id: uid("box"),
             label: isFreeform ? "Custom Interface Board" : (isSystemBlock ? "Avionics System" : "New Avionics Box"),
             subtitle: isFreeform ? "Freeform Layout" : (isSystemBlock ? "System Block" : ""),
-            x: snap(c.x - w / 2),
-            y: snap(c.y - h / 2),
+            x: 80,
+            y: 80,
             width: w,
             height: h,
             color: isFreeform ? "#334155" : (isSystemBlock ? "#0284c7" : "#1e293b"),
@@ -5895,9 +8097,17 @@
                   ]
                 : [],
         };
+        const pos = findCleanGridBoxPosition(page, box);
+        box.x = pos.x;
+        box.y = pos.y;
         page.boxes.push(box);
         state.selection = { type: "box", id: box.id };
+        if (state.componentsView.open) {
+            toggleComponentsView(false);
+        }
         renderAll();
+        closeMobileDrawers();
+        fitViewToContent({ maxZoom: 1.0 });
     }
 
     function addTextNote() {
@@ -6424,6 +8634,7 @@
                 connDisplay,
                 row.pin.number,
                 row.pin.label || "",
+                formatPinColorSummary(row.pin),
                 row.pin.awg || "",
                 row.pin.breaker || "",
                 row.pin.notes || "",
@@ -6586,11 +8797,13 @@
                 const connStr = r.connectedSummary
                     ? esc(r.connectedSummary)
                     : '<span style="color:#64748b;font-style:italic;">Unwired</span>';
+                const pinClr = formatPinColorSummary(r.pin);
                 return `<tr>
                     <td>${esc(r.pageName)}</td>
                     <td><strong>${esc(r.box.label)}</strong>${r.box.subtitle ? `<div style="font-size:11px;color:#64748b;">${esc(r.box.subtitle)}</div>` : ""}</td>
                     <td>${esc(r.displayName)}</td>
                     <td style="font-family:monospace;font-weight:700;">${esc(r.pin.number)}</td>
+                    <td>${esc(pinClr || "—")}</td>
                     <td>${esc(r.pin.label || "—")}</td>
                     <td>${esc(r.pin.awg || "—")}</td>
                     <td>${esc(r.pin.breaker || "—")}</td>
@@ -6627,9 +8840,9 @@
   </div>
   <table>
     <thead>
-      <tr><th>Sheet</th><th>Component</th><th>Connector</th><th>Pin</th><th>Signal / Label</th><th>AWG</th><th>Breaker</th><th>Connected To</th></tr>
+      <tr><th>Sheet</th><th>Component</th><th>Connector</th><th>Pin</th><th>Wire Color</th><th>Signal / Label</th><th>AWG</th><th>Breaker</th><th>Connected To</th></tr>
     </thead>
-    <tbody>${rowsHtml || '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:20px;">No matching pins.</td></tr>'}</tbody>
+    <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center;color:#64748b;padding:20px;">No matching pins.</td></tr>'}</tbody>
   </table>
 </body>
 </html>`;
@@ -7212,6 +9425,7 @@
         if (!canEdit()) {
             return [
                 domEl("td", { className: "cad-comp-pin-num", textContent: pin.number }),
+                domEl("td", {}, [buildColorDescriptorNode(pin)]),
                 domEl("td", { textContent: pin.label || "—" }),
                 domEl("td", { textContent: pin.awg || "—" }),
                 domEl("td", { textContent: pin.breaker || "—" }),
@@ -7250,6 +9464,24 @@
             },
         });
 
+        const colorNameSpan = domEl("span", {
+            className: normalizeHexColor(pin.color) ? "cad-comp-color-name" : "cad-comp-color-none",
+            textContent: formatPinColorSummary(pin) || "—",
+        });
+        const colorBtn = makePinColorButton(pin, false, (color, stripeColor) => {
+            pushUndo();
+            pin.color = color;
+            pin.stripeColor = stripeColor;
+            pin.colorName = computeWireColorName(color, stripeColor);
+            const summary = formatPinColorSummary(pin);
+            colorNameSpan.textContent = summary || "—";
+            colorNameSpan.className = summary ? "cad-comp-color-name" : "cad-comp-color-none";
+            renderAll({ skipComponentsView: true });
+        });
+        const colorCell = domEl("td", {}, [
+            domEl("div", { className: "cad-comp-color-cell" }, [colorBtn, colorNameSpan]),
+        ]);
+
         const labelInput = domEl("input", {
             type: "text",
             className: "cad-comp-cell-input pin-label",
@@ -7278,7 +9510,7 @@
                     parsedPins,
                     pinRow.pinIndex ?? 0,
                     true,
-                    (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+                    (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" })
                 );
                 ensureBoxFitsConnectors(pinRow.box);
                 renderAll();
@@ -7323,6 +9555,7 @@
 
         return [
             domEl("td", { className: "cad-comp-pin-num" }, [numInput]),
+            colorCell,
             domEl("td", {}, [labelInput]),
             domEl("td", {}, [awgInput]),
             domEl("td", {}, [breakerInput]),
@@ -7396,6 +9629,7 @@
                         makeSortTh("component", "Component"),
                         makeSortTh("connector", "Connector"),
                         makeSortTh("pin", "Pin #"),
+                        domEl("th", { textContent: "Wire Color" }),
                         makeSortTh("label", "Signal / Label"),
                         domEl("th", { textContent: "AWG" }),
                         domEl("th", { textContent: "Breaker" }),
@@ -7517,6 +9751,7 @@
                                   domEl("thead", {}, [
                                       domEl("tr", {}, [
                                           domEl("th", { textContent: "Pin #" }),
+                                          domEl("th", { textContent: "Wire Color" }),
                                           domEl("th", { textContent: "Signal / Label" }),
                                           domEl("th", { textContent: "AWG" }),
                                           domEl("th", { textContent: "Breaker" }),
@@ -8113,6 +10348,7 @@
                               domEl("thead", {}, [
                                   domEl("tr", {}, [
                                       domEl("th", { textContent: "#" }),
+                                      domEl("th", { textContent: "Color" }),
                                       domEl("th", { textContent: "Signal" }),
                                       domEl("th", { textContent: "AWG" }),
                                       domEl("th", { textContent: "CB" }),
@@ -8121,22 +10357,15 @@
                               domEl(
                                   "tbody",
                                   {},
-                                  (conn.pins || []).map((p, idx) => {
-                                      const color = normalizeHexColor(p.color);
-                                      const stripe = color ? normalizeHexColor(p.stripeColor) : "";
-                                      const dotBg = color
-                                          ? (stripe ? `linear-gradient(135deg, ${color} 50%, ${stripe} 50%)` : color)
-                                          : "";
-                                      return domEl("tr", { "data-inspector-pin-id": p.id }, [
-                                          domEl("td", { className: "cad-ro-pin-num" }, [
-                                              dotBg ? domEl("span", { className: "cad-ro-pin-dot", style: { background: dotBg } }) : null,
-                                              String(p.number || idx + 1),
-                                          ]),
+                                  (conn.pins || []).map((p, idx) =>
+                                      domEl("tr", { "data-inspector-pin-id": p.id }, [
+                                          domEl("td", { className: "cad-ro-pin-num", textContent: String(p.number || idx + 1) }),
+                                          domEl("td", {}, [buildColorDescriptorNode(p)]),
                                           domEl("td", { textContent: p.label || "—" }),
                                           domEl("td", { textContent: p.awg || "—" }),
                                           domEl("td", { textContent: p.breaker || "—" }),
-                                      ]);
-                                  })
+                                      ])
+                                  )
                               ),
                           ])
                         : null,
@@ -8723,7 +10952,7 @@
                                 onClick: () => {
                                     pushUndo();
                                     const nextNum = nextPinNumber(conn.pins);
-                                    conn.pins.push({ id: uid("pin"), number: String(nextNum), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+                                    conn.pins.push({ id: uid("pin"), number: String(nextNum), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" });
                                     ensureBoxFitsConnectors(box);
                                     renderAll();
                                 },
@@ -8939,78 +11168,96 @@
                               buildEdgeAlignButtons(box, conn.side || "bottom", disabled),
                               buildEdgeOrderButtons(box, conn, disabled, null, false),
                           ]),
+                    (conn.partNumber || conn.notes)
+                        ? domEl("div", {
+                              className: "cad-conn-meta-note",
+                              textContent: [conn.partNumber ? `P/N: ${conn.partNumber}` : "", conn.notes || ""].filter(Boolean).join(" · "),
+                          })
+                        : null,
                     isExp
                         ? domEl("div", { className: "cad-pin-editor-list", "data-pin-list-conn-id": conn.id }, [
-                              ...conn.pins.map((p, pIdx) =>
-                                  domEl("div", { className: "cad-pin-edit-row" }, [
-                                      domEl("input", {
-                                          type: "text",
-                                          className: "cad-pin-num-input",
-                                          value: String(p.number || pIdx + 1),
-                                          maxlength: "12",
-                                          "aria-label": `Pin ${pIdx + 1} number`,
-                                          title: "Edit pin number (e.g. skip unpopulated pins)",
-                                          disabled,
-                                          onChange: (e) => {
-                                              const nextNum = normalizePinNumberToken(e.target.value) || String(pIdx + 1);
-                                              e.target.value = nextNum;
-                                              if (nextNum === String(p.number || "")) return;
+                              ...conn.pins.map((p, pIdx) => {
+                                  const colorDesc = formatPinColorSummary(p);
+                                  const hasMeta = Boolean(colorDesc || (p.breaker && p.breaker.trim()) || (p.notes && p.notes.trim()));
+                                  return domEl("div", { className: "cad-pin-edit-item" }, [
+                                      domEl("div", { className: "cad-pin-edit-row" }, [
+                                          domEl("input", {
+                                              type: "text",
+                                              className: "cad-pin-num-input",
+                                              value: String(p.number || pIdx + 1),
+                                              maxlength: "12",
+                                              "aria-label": `Pin ${pIdx + 1} number`,
+                                              title: "Edit pin number (e.g. skip unpopulated pins)",
+                                              disabled,
+                                              onChange: (e) => {
+                                                  const nextNum = normalizePinNumberToken(e.target.value) || String(pIdx + 1);
+                                                  e.target.value = nextNum;
+                                                  if (nextNum === String(p.number || "")) return;
+                                                  pushUndo();
+                                                  p.number = nextNum;
+                                                  renderAll({ skipInspector: true });
+                                              },
+                                          }),
+                                          makePinColorButton(p, disabled, (color, stripeColor) => {
                                               pushUndo();
-                                              p.number = nextNum;
-                                              renderAll({ skipInspector: true });
-                                          },
-                                      }),
-                                      makePinColorButton(p, disabled, (color, stripeColor) => {
-                                          pushUndo();
-                                          p.color = color;
-                                          p.stripeColor = stripeColor;
-                                          renderAll({ skipInspector: true });
-                                      }),
-                                      domEl("input", {
-                                          type: "text",
-                                          className: "cad-input cad-input-sm",
-                                          placeholder: "Pin label...",
-                                          value: p.label || "",
-                                          "data-inspector-pin-id": p.id,
-                                          disabled,
-                                          onChange: (e) => {
-                                              pushUndo();
-                                              p.label = e.target.value;
-                                              renderAll({ skipInspector: true });
-                                          },
-                                          onPaste: (e) => {
-                                              if (disabled) return;
-                                              const txt = e.clipboardData?.getData("text/plain") || "";
-                                              if (!txt.includes("\n") && !txt.includes("\t")) return;
-                                              const { pins: parsedPins } = parseBulkPinsText(txt);
-                                              if (parsedPins.length <= 1 && !txt.includes("\t")) return;
-                                              e.preventDefault();
-                                              pushUndo();
-                                              applyParsedPinsToPinArray(
-                                                  conn.pins,
-                                                  parsedPins,
-                                                  pIdx,
-                                                  true,
-                                                  (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
-                                              );
-                                              ensureBoxFitsConnectors(box);
+                                              p.color = color;
+                                              p.stripeColor = stripeColor;
+                                              p.colorName = computeWireColorName(color, stripeColor);
                                               renderAll();
-                                          },
-                                      }),
-                                      domEl("input", {
-                                          type: "text",
-                                          className: "cad-input cad-input-sm",
-                                          placeholder: "AWG",
-                                          value: p.awg || "",
-                                          disabled,
-                                          onChange: (e) => {
-                                              pushUndo();
-                                              p.awg = e.target.value;
-                                              renderAll({ skipInspector: true });
-                                          },
-                                      }),
-                                  ])
-                              ),
+                                          }),
+                                          domEl("input", {
+                                              type: "text",
+                                              className: "cad-input cad-input-sm",
+                                              placeholder: "Pin label...",
+                                              value: p.label || "",
+                                              "data-inspector-pin-id": p.id,
+                                              disabled,
+                                              onChange: (e) => {
+                                                  pushUndo();
+                                                  p.label = e.target.value;
+                                                  renderAll({ skipInspector: true });
+                                              },
+                                              onPaste: (e) => {
+                                                  if (disabled) return;
+                                                  const txt = e.clipboardData?.getData("text/plain") || "";
+                                                  if (!txt.includes("\n") && !txt.includes("\t")) return;
+                                                  const { pins: parsedPins } = parseBulkPinsText(txt);
+                                                  if (parsedPins.length <= 1 && !txt.includes("\t")) return;
+                                                  e.preventDefault();
+                                                  pushUndo();
+                                                  applyParsedPinsToPinArray(
+                                                      conn.pins,
+                                                      parsedPins,
+                                                      pIdx,
+                                                      true,
+                                                      (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" })
+                                                  );
+                                                  ensureBoxFitsConnectors(box);
+                                                  renderAll();
+                                              },
+                                          }),
+                                          domEl("input", {
+                                              type: "text",
+                                              className: "cad-input cad-input-sm",
+                                              placeholder: "AWG",
+                                              value: p.awg || "",
+                                              disabled,
+                                              onChange: (e) => {
+                                                  pushUndo();
+                                                  p.awg = e.target.value;
+                                                  renderAll({ skipInspector: true });
+                                              },
+                                          }),
+                                      ]),
+                                      hasMeta
+                                          ? domEl("div", { className: "cad-pin-color-meta" }, [
+                                                colorDesc ? domEl("span", { className: "cad-pin-color-meta-name", textContent: colorDesc }) : null,
+                                                p.breaker ? domEl("span", { textContent: `CB ${p.breaker}` }) : null,
+                                                p.notes ? domEl("span", { textContent: p.notes }) : null,
+                                            ].filter(Boolean))
+                                          : null,
+                                  ].filter(Boolean));
+                              }),
                               domEl("div", { className: "cad-row-inline", style: { marginTop: "0.35rem" } }, [
                                   domEl("button", {
                                       type: "button",
@@ -9863,16 +12110,16 @@
         for (const { srcPin, dstPin } of newPairs) {
             const fromEp = { type: "pin", boxId: srcBox.id, connectorId: srcConn.id, pinId: srcPin.id };
             const toEp = { type: "pin", boxId: dstBox.id, connectorId: dstConn.id, pinId: dstPin.id };
-            const startStyle = resolveWireStyleFromStartEp(page, fromEp);
+            const wireStyle = resolveWireStyleBetweenEndpoints(page, fromEp, toEp);
             page.wires.push({
                 id: uid("wire"),
                 from: fromEp,
                 to: toEp,
-                color: startStyle.color,
-                stripeColor: startStyle.stripeColor,
+                color: wireStyle.color,
+                stripeColor: wireStyle.stripeColor,
                 shielded: state.wireStyle.shielded,
                 dashed: false,
-                awg: state.wireStyle.awg,
+                awg: wireStyle.awg,
                 routing: "orthogonal",
                 waypoints: [],
                 midCoord: null,
@@ -9918,16 +12165,16 @@
 
     function createWireAndSelect(page, fromEp, toEp) {
         pushUndo();
-        const startStyle = resolveWireStyleFromStartEp(page, fromEp);
+        const wireStyle = resolveWireStyleBetweenEndpoints(page, fromEp, toEp);
         const wire = {
             id: uid("wire"),
             from: fromEp,
             to: toEp,
-            color: startStyle.color,
-            stripeColor: startStyle.stripeColor,
+            color: wireStyle.color,
+            stripeColor: wireStyle.stripeColor,
             shielded: state.wireStyle.shielded,
             dashed: false,
-            awg: state.wireStyle.awg,
+            awg: wireStyle.awg,
             routing: "orthogonal",
             waypoints: [],
             showLabel: null,
@@ -9945,7 +12192,8 @@
         let snapPt = worldPt;
         let snapEp = null;
         let snapLabel = "Drop on open canvas to terminate wire";
-        let bestD = 18 / state.view.zoom;
+        const isCoarse = Boolean(dragObj.isTouch || (window.matchMedia && window.matchMedia("(pointer: coarse)").matches));
+        let bestD = (isCoarse ? 26 : 18) / state.view.zoom;
 
         for (const [k, pinfo] of state.pinPositions.entries()) {
             if (endpointKey(dragObj.fromEp) === k) continue;
@@ -9955,7 +12203,8 @@
                 bestD = d;
                 snapPt = { x: pinfo.x, y: pinfo.y };
                 snapEp = { type: "pin", boxId: pinfo.box.id, connectorId: pinfo.conn.id, pinId: pinfo.pin.id };
-                snapLabel = `Connect to ${pinfo.box.label} ${pinfo.conn.label}.${pinfo.pin.number}${pinfo.pin.label ? " (" + pinfo.pin.label + ")" : ""}`;
+                const pColor = formatPinColorSummary(pinfo.pin);
+                snapLabel = `Connect to ${pinfo.box.label} ${pinfo.conn.label}.${pinfo.pin.number}${pinfo.pin.label ? " (" + pinfo.pin.label + ")" : ""}${pColor ? " · " + pColor : ""}`;
             }
         }
         if (!snapEp) {
@@ -9976,7 +12225,7 @@
         const targetGeom = { x: snapPt.x, y: snapPt.y, side: snapEp && snapEp.type === "pin" ? state.pinPositions.get(endpointKey(snapEp))?.side : null };
         const previewGeom = computeRouteFromEndpoints(dragObj.startPt, targetGeom, "orthogonal", [], "preview");
 
-        const previewStyle = resolveWireStyleFromStartEp(page, dragObj.fromEp);
+        const previewStyle = resolveWireStyleBetweenEndpoints(page, dragObj.fromEp, dragObj.snapEp);
         const previewPath = svgEl("path", {
             d: previewGeom.d,
             fill: "none",
@@ -10598,6 +12847,31 @@
                     closeCompWirePicker();
                     return;
                 }
+                const disclaimerModal = document.getElementById("disclaimerModal");
+                if (disclaimerModal && !disclaimerModal.hidden) {
+                    closeDisclaimerModal();
+                    return;
+                }
+                const whatsNewModal = document.getElementById("whatsNewModal");
+                if (whatsNewModal && !whatsNewModal.hidden) {
+                    closeWhatsNewModal({ markSeen: true });
+                    return;
+                }
+                const autoWireModal = document.getElementById("autoWireModal");
+                if (autoWireModal && !autoWireModal.hidden) {
+                    closeAutoWireModal();
+                    return;
+                }
+                const avionicsBrowserModal = document.getElementById("avionicsBrowserModal");
+                if (avionicsBrowserModal && !avionicsBrowserModal.hidden) {
+                    closeAvionicsBrowserModal();
+                    return;
+                }
+                const projectSettingsModal = document.getElementById("projectSettingsModal");
+                if (projectSettingsModal && !projectSettingsModal.hidden) {
+                    closeProjectSettingsModal();
+                    return;
+                }
                 const wgModal = document.getElementById("wireGroupModal");
                 if (wgModal && !wgModal.hidden) {
                     closeWireGroupModal();
@@ -10660,6 +12934,13 @@
                     toggleComponentsView(false);
                     return;
                 }
+                if (
+                    document.body.classList.contains("mobile-left-open") ||
+                    document.body.classList.contains("mobile-right-open")
+                ) {
+                    closeMobileDrawers();
+                    return;
+                }
             }
             if (e.code === "Space") {
                 spaceDown = true;
@@ -10717,15 +12998,120 @@
             applyViewportTransform();
         }, { passive: false });
 
-        // Right-click waypoint handle to delete bend, or connector to open quick-edit menu
-        svg.addEventListener("contextmenu", (e) => {
-            if (!canEdit()) return;
-            const wpIdxStr = e.target.getAttribute("data-wp-idx");
-            if (wpIdxStr !== null && canEdit()) {
-                e.preventDefault();
+        // Prevent native iOS/iPadOS Safari page pinch gestures over the SVG canvas
+        ["gesturestart", "gesturechange", "gestureend"].forEach((evtName) => {
+            svg.addEventListener(evtName, (e) => e.preventDefault(), { passive: false });
+        });
+
+        const MIN_ZOOM = 0.18;
+        const MAX_ZOOM = 3.5;
+        const safeCapturePointer = (pointerId) => {
+            try {
+                if (typeof svg.setPointerCapture === "function") svg.setPointerCapture(pointerId);
+            } catch (_) {}
+        };
+
+        const activeTouchPointers = new Map(); // pointerId -> { x, y }
+        let pinchSession = null; // { startDist, startZoom, worldMidX, worldMidY }
+        let longPressTimer = null;
+        let longPressState = null; // { pointerId, startX, startY, target }
+        let longPressTriggered = false;
+        let lastEmptyTap = null; // { time, clientX, clientY }
+        let transientHudTimer = null;
+
+        const showTransientHud = (text, ms = 1100) => {
+            if (!hud) return;
+            if (transientHudTimer) clearTimeout(transientHudTimer);
+            hud.textContent = text;
+            hud.hidden = false;
+            transientHudTimer = setTimeout(() => {
+                transientHudTimer = null;
+                if (!state.drag && !state.pendingAutoConnect) hud.hidden = true;
+            }, ms);
+        };
+
+        const cancelLongPress = () => {
+            if (longPressTimer) {
+                clearTimeout(longPressTimer);
+                longPressTimer = null;
+            }
+            longPressState = null;
+        };
+
+        const startPinchSessionFromActiveTouches = () => {
+            const pts = Array.from(activeTouchPointers.values());
+            if (pts.length < 2) return null;
+            const rect = svg.getBoundingClientRect();
+            const p1 = pts[0];
+            const p2 = pts[1];
+            const midX = (p1.x + p2.x) / 2 - rect.left;
+            const midY = (p1.y + p2.y) / 2 - rect.top;
+            const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+            pinchSession = {
+                startDist: dist,
+                startZoom: state.view.zoom,
+                worldMidX: (midX - state.view.x) / state.view.zoom,
+                worldMidY: (midY - state.view.y) / state.view.zoom,
+            };
+            return pinchSession;
+        };
+
+        const abortActiveDragForPinch = (page) => {
+            const drag = state.drag;
+            if (!drag) return;
+            state.drag = null;
+            if (drag.kind === "wire-draw" || drag.kind === "wire-click") {
+                renderOverlayLayer();
+                hud.hidden = true;
+                return;
+            }
+            if (!page) return;
+            let restored = false;
+            if (drag.kind === "group-move" && drag.moved) {
+                for (const entry of drag.boxes || []) {
+                    entry.item.x = entry.origX;
+                    entry.item.y = entry.origY;
+                }
+                for (const entry of drag.terms || []) {
+                    entry.item.x = entry.origX;
+                    entry.item.y = entry.origY;
+                }
+                restored = true;
+            } else if (drag.kind === "freeform-conn" && drag.moved && drag.conn) {
+                drag.conn.rx = drag.origRx;
+                drag.conn.ry = drag.origRy;
+                restored = true;
+            } else if (drag.kind === "resize" && drag.box) {
+                drag.box.width = drag.startW;
+                drag.box.height = drag.startH;
+                restored = true;
+            } else if ((drag.kind === "term" || drag.kind === "note" || drag.kind === "wire-seg" || drag.kind === "wire-group" || drag.kind === "waypoint") && drag.moved) {
+                // Restore cleanly from the undo snapshot that was pushed when this drag began
+                if (state.undoStack.length > 0) {
+                    const prev = JSON.parse(state.undoStack.pop());
+                    state.project = prev.project;
+                    state.activePageId = prev.activePageId;
+                    updateUndoButtons();
+                    renderAll();
+                    return;
+                }
+            }
+            if (restored) {
+                if (state.undoStack.length > 0) {
+                    state.undoStack.pop();
+                    updateUndoButtons();
+                }
+                renderAll();
+            }
+        };
+
+        const openContextMenuForTarget = (targetEl, clientX, clientY) => {
+            if (!canEdit() || !targetEl) return false;
+            const wpIdxStr = targetEl.getAttribute ? targetEl.getAttribute("data-wp-idx") : null;
+            if (wpIdxStr !== null) {
                 closeConnectorMenu();
                 const page = activePage();
-                const wire = page?.wires.find((w) => w.id === e.target.getAttribute("data-wire-id"));
+                const wire = page?.wires.find((w) => w.id === targetEl.getAttribute("data-wire-id"));
                 if (wire && Array.isArray(wire.waypoints)) {
                     pushUndo();
                     syncWireWaypointsToCleanPts(page, wire);
@@ -10735,11 +13121,12 @@
                         syncWireWaypointsToCleanPts(page, wire);
                     }
                     renderAll();
+                    return true;
                 }
-                return;
+                return false;
             }
 
-            const connTarget = e.target && e.target.closest ? e.target.closest("[data-conn-id]") : null;
+            const connTarget = targetEl.closest ? targetEl.closest("[data-conn-id]") : null;
             if (connTarget) {
                 const connId = connTarget.getAttribute("data-conn-id");
                 const boxId = connTarget.getAttribute("data-conn-box-id") || connTarget.getAttribute("data-box-id");
@@ -10747,7 +13134,6 @@
                 const box = page?.boxes.find((b) => b.id === boxId);
                 const conn = box?.connectors.find((c) => c.id === connId);
                 if (page && box && conn) {
-                    e.preventDefault();
                     const autoConnectSource = resolveAutoConnectSource(page, conn.id);
                     state.drag = null;
                     state.selection = { type: "box", id: box.id };
@@ -10755,34 +13141,32 @@
                     state.expandedConnectorId = conn.id;
                     state.selectedConnector = { boxId: box.id, connId: conn.id };
                     renderAll();
-                    openConnectorMenu(page, box, conn, e.clientX, e.clientY, autoConnectSource);
-                    return;
+                    openConnectorMenu(page, box, conn, clientX, clientY, autoConnectSource);
+                    return true;
                 }
             }
 
-            const wgTarget = e.target && e.target.closest ? e.target.closest("[data-wire-group-id]") : null;
+            const wgTarget = targetEl.closest ? targetEl.closest("[data-wire-group-id]") : null;
             if (wgTarget) {
                 const gid = wgTarget.getAttribute("data-wire-group-id");
                 const page = activePage();
                 const grp = (page?.wireGroups || []).find((g) => g.id === gid);
                 if (page && grp) {
-                    e.preventDefault();
                     state.drag = null;
                     state.selection = { type: "wireGroup", id: grp.id };
                     state.multiSelectedIds.clear();
                     renderAll();
-                    openWireGroupMenu(page, grp, e.clientX, e.clientY);
-                    return;
+                    openWireGroupMenu(page, grp, clientX, clientY);
+                    return true;
                 }
             }
 
-            const wireTarget = e.target && e.target.closest ? e.target.closest("[data-wire-id]") : null;
+            const wireTarget = targetEl.closest ? targetEl.closest("[data-wire-id]") : null;
             if (wireTarget) {
                 const wid = wireTarget.getAttribute("data-wire-id");
                 const page = activePage();
                 const wire = (page?.wires || []).find((w) => w.id === wid);
                 if (page && wire) {
-                    e.preventDefault();
                     state.drag = null;
                     const keepMulti =
                         state.selection &&
@@ -10793,25 +13177,34 @@
                         state.multiSelectedIds.clear();
                         renderAll();
                     }
-                    openWireMenu(page, wire, e.clientX, e.clientY);
-                    return;
+                    openWireMenu(page, wire, clientX, clientY);
+                    return true;
                 }
             }
 
-            const noteTarget = e.target && e.target.closest ? e.target.closest("[data-note-id]") : null;
+            const noteTarget = targetEl.closest ? targetEl.closest("[data-note-id]") : null;
             if (noteTarget) {
                 const nid = noteTarget.getAttribute("data-note-id");
                 const page = activePage();
                 const note = (page?.notes || []).find((n) => n.id === nid);
                 if (page && note) {
-                    e.preventDefault();
                     state.drag = null;
                     state.selection = { type: "note", id: note.id };
                     state.multiSelectedIds.clear();
                     renderAll();
-                    openNoteMenu(page, note, e.clientX, e.clientY);
-                    return;
+                    openNoteMenu(page, note, clientX, clientY);
+                    return true;
                 }
+            }
+            return false;
+        };
+
+        // Right-click waypoint handle to delete bend, or connector/wire/group/note to open quick-edit menu
+        svg.addEventListener("contextmenu", (e) => {
+            if (!canEdit()) return;
+            if (openContextMenuForTarget(e.target, e.clientX, e.clientY)) {
+                e.preventDefault();
+                return;
             }
             closeConnectorMenu();
         });
@@ -10825,6 +13218,53 @@
             const page = activePage();
             if (!page) return;
             setHoveredWire(page, null);
+
+            if (e.pointerType === "touch") {
+                activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                if (activeTouchPointers.size >= 2) {
+                    cancelLongPress();
+                    longPressTriggered = false;
+                    lastEmptyTap = null;
+                    abortActiveDragForPinch(page);
+                    startPinchSessionFromActiveTouches();
+                    safeCapturePointer(e.pointerId);
+                    return;
+                }
+                longPressTriggered = false;
+                if (canEdit()) {
+                    const t = e.target;
+                    const isCtxTarget = Boolean(
+                        (t.getAttribute && t.getAttribute("data-wp-idx") !== null) ||
+                        (t.closest && (
+                            t.closest("[data-conn-id]") ||
+                            t.closest("[data-wire-group-id]") ||
+                            t.closest("[data-wire-id]") ||
+                            t.closest("[data-note-id]")
+                        ))
+                    );
+                    if (isCtxTarget) {
+                        cancelLongPress();
+                        longPressState = {
+                            pointerId: e.pointerId,
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            target: t,
+                        };
+                        longPressTimer = setTimeout(() => {
+                            const lp = longPressState;
+                            longPressTimer = null;
+                            longPressState = null;
+                            if (!lp || pinchSession || activeTouchPointers.size !== 1) return;
+                            abortActiveDragForPinch(activePage());
+                            if (openContextMenuForTarget(lp.target, lp.startX, lp.startY)) {
+                                longPressTriggered = true;
+                                lastEmptyTap = null;
+                            }
+                        }, 500);
+                    }
+                }
+            }
+
             if (e.button === 2 || (e.button === 0 && e.ctrlKey)) return;
             const target = e.target;
             const worldPt = screenToWorld(e.clientX, e.clientY);
@@ -10889,7 +13329,7 @@
                     origViewX: state.view.x,
                     origViewY: state.view.y,
                 };
-                svg.setPointerCapture(e.pointerId);
+                safeCapturePointer(e.pointerId);
                 return;
             }
 
@@ -10924,8 +13364,9 @@
                         snapEp: null,
                         startClientX: e.clientX,
                         startClientY: e.clientY,
+                        isTouch: e.pointerType === "touch",
                     };
-                    svg.setPointerCapture(e.pointerId);
+                    safeCapturePointer(e.pointerId);
                     return;
                 }
             }
@@ -10957,7 +13398,7 @@
                             nextIsHoriz: Math.abs(nextPt.y - currPt.y) < 0.5 && Math.abs(nextPt.x - currPt.x) >= 0.5,
                             nextIsVert: Math.abs(nextPt.x - currPt.x) < 0.5 && Math.abs(nextPt.y - currPt.y) >= 0.5,
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                         return;
                     }
                 }
@@ -10970,7 +13411,7 @@
                 if (box) {
                     pushUndo();
                     state.drag = { kind: "resize", box, startW: box.width, startH: box.height, startPt: worldPt };
-                    svg.setPointerCapture(e.pointerId);
+                    safeCapturePointer(e.pointerId);
                     return;
                 }
             }
@@ -10991,7 +13432,7 @@
                             startClientY: e.clientY,
                             moved: false,
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                     }
                     renderAll();
                     return;
@@ -11023,7 +13464,7 @@
                         mode: null,
                         wpIndices: null,
                     };
-                    svg.setPointerCapture(e.pointerId);
+                    safeCapturePointer(e.pointerId);
                     if (!alreadySoleSelected) renderAll();
                     return;
                 }
@@ -11077,7 +13518,7 @@
                             mode: null,
                             wpIndices: null,
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                     }
                 }
                 if (!alreadySoleSelected) renderAll();
@@ -11099,7 +13540,7 @@
                             startClientX: e.clientX,
                             startClientY: e.clientY,
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                         return;
                     }
                     if (e.shiftKey && state.selection) {
@@ -11119,7 +13560,7 @@
                             moved: false,
                             pendingTermClick: { tid },
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                         return;
                     }
                     state.selection = { type: "term", id: tid };
@@ -11127,7 +13568,7 @@
                     if (canEdit()) {
                         pushUndo();
                         state.drag = { kind: "term", term, offsetX: worldPt.x - term.x, offsetY: worldPt.y - term.y, moved: false };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                     }
                     renderAll();
                     return;
@@ -11165,7 +13606,7 @@
                                 prevBoxClick,
                             },
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                         return;
                     }
                     const prevSelConnId = state.selectedConnector && state.selectedConnector.boxId === bid ? state.selectedConnector.connId : null;
@@ -11207,7 +13648,7 @@
                                 startClientY: e.clientY,
                                 moved: false,
                             };
-                            svg.setPointerCapture(e.pointerId);
+                            safeCapturePointer(e.pointerId);
                             if (!selectionUnchanged) renderAll();
                             requestAnimationFrame(() => scrollInspectorToConnector(clickedConnId));
                             return;
@@ -11232,7 +13673,7 @@
                             prevBoxClick: canBoxDblClick ? prevBoxClick : null,
                             moved: false,
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                     } else if (canBoxDblClick) {
                         state.drag = {
                             kind: "box-click",
@@ -11269,7 +13710,7 @@
                             moved: false,
                             pendingNoteClick: { nid: note.id },
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                         return;
                     }
                     state.selection = { type: "note", id: note.id };
@@ -11282,7 +13723,7 @@
                             offsetY: worldPt.y - note.y,
                             moved: false,
                         };
-                        svg.setPointerCapture(e.pointerId);
+                        safeCapturePointer(e.pointerId);
                     }
                     renderAll();
                     return;
@@ -11298,13 +13739,41 @@
                 origViewY: state.view.y,
                 clearOnClick: true,
                 moved: false,
+                isTouch: e.pointerType === "touch",
             };
-            svg.setPointerCapture(e.pointerId);
+            safeCapturePointer(e.pointerId);
         });
 
         svg.addEventListener("pointermove", (e) => {
             const page = activePage();
             if (!page) return;
+
+            if (e.pointerType === "touch" && activeTouchPointers.has(e.pointerId)) {
+                activeTouchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+                if (
+                    longPressState &&
+                    longPressState.pointerId === e.pointerId &&
+                    Math.hypot(e.clientX - longPressState.startX, e.clientY - longPressState.startY) > 10
+                ) {
+                    cancelLongPress();
+                }
+                if (pinchSession && activeTouchPointers.size >= 2) {
+                    const pts = Array.from(activeTouchPointers.values());
+                    const rect = svg.getBoundingClientRect();
+                    const p1 = pts[0];
+                    const p2 = pts[1];
+                    const midX = (p1.x + p2.x) / 2 - rect.left;
+                    const midY = (p1.y + p2.y) / 2 - rect.top;
+                    const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+                    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchSession.startZoom * (dist / pinchSession.startDist)));
+                    state.view.zoom = nextZoom;
+                    state.view.x = midX - pinchSession.worldMidX * nextZoom;
+                    state.view.y = midY - pinchSession.worldMidY * nextZoom;
+                    applyViewportTransform();
+                    return;
+                }
+            }
+
             const worldPt = screenToWorld(e.clientX, e.clientY);
 
             if (!state.drag) {
@@ -11317,7 +13786,21 @@
                     const info = state.pinPositions.get(key);
                     if (info) {
                         const colorSummary = formatPinColorSummary(info.pin);
-                        hud.textContent = `${info.box.label} · ${info.conn.label} · Pin ${info.pin.number}${info.pin.label ? " — " + info.pin.label : ""}${info.pin.awg ? " (" + info.pin.awg + " AWG)" : ""}${colorSummary ? " · " + colorSummary : ""}`;
+                        const pinColor = normalizeHexColor(info.pin.color);
+                        const pinStripe = pinColor ? normalizeHexColor(info.pin.stripeColor) : "";
+                        const baseText = `${info.box.label} · ${info.conn.label} · Pin ${info.pin.number}${info.pin.label ? " — " + info.pin.label : ""}${info.pin.awg ? " (" + info.pin.awg + " AWG)" : ""}`;
+                        if (pinColor && colorSummary) {
+                            hud.replaceChildren(
+                                document.createTextNode(`${baseText} · `),
+                                domEl("span", {
+                                    className: "cad-hud-swatch",
+                                    style: { background: makeColorSwatchBackground(pinColor, pinStripe) },
+                                }),
+                                document.createTextNode(colorSummary)
+                            );
+                        } else {
+                            hud.textContent = `${baseText}${colorSummary ? " · " + colorSummary : ""}`;
+                        }
                         hud.hidden = false;
                         highlightPinWires(page, key);
                     }
@@ -11593,16 +14076,61 @@
             }
         });
 
+        const handleTouchPointerEnd = (e, isCancel) => {
+            cancelLongPress();
+            if (e.pointerType === "touch") {
+                activeTouchPointers.delete(e.pointerId);
+                if (pinchSession) {
+                    if (activeTouchPointers.size >= 2) {
+                        startPinchSessionFromActiveTouches();
+                    } else if (activeTouchPointers.size === 1 && !isCancel) {
+                        pinchSession = null;
+                        const remaining = Array.from(activeTouchPointers.values())[0];
+                        state.drag = {
+                            kind: "pan",
+                            startClientX: remaining.x,
+                            startClientY: remaining.y,
+                            origViewX: state.view.x,
+                            origViewY: state.view.y,
+                            clearOnClick: false,
+                            moved: true,
+                            isTouch: true,
+                        };
+                    } else {
+                        pinchSession = null;
+                        state.drag = null;
+                    }
+                    return true;
+                }
+                if (longPressTriggered) {
+                    longPressTriggered = false;
+                    state.drag = null;
+                    return true;
+                }
+            }
+            if (isCancel && state.drag) {
+                abortActiveDragForPinch(activePage());
+                return true;
+            }
+            return false;
+        };
+
+        svg.addEventListener("pointercancel", (e) => {
+            handleTouchPointerEnd(e, true);
+        });
+
         svg.addEventListener("pointerup", (e) => {
+            if (handleTouchPointerEnd(e, false)) return;
             if (!state.drag) return;
             const page = activePage();
             const drag = state.drag;
 
             if (drag.kind === "wire-draw" && page) {
                 const movedScreen = Math.hypot(e.clientX - drag.startClientX, e.clientY - drag.startClientY);
-                // If user clicked a pin in Wire mode without dragging, switch to click-to-wire session!
-                if (movedScreen < 6 && state.tool === "wire") {
-                    state.drag = { kind: "wire-click", fromEp: drag.fromEp, startPt: drag.startPt, snapEp: null };
+                const tapThreshold = e.pointerType === "touch" ? 14 : 6;
+                // If user clicked/tapped a pin in Wire mode without dragging, switch to click/tap-to-wire session!
+                if (movedScreen < tapThreshold && state.tool === "wire") {
+                    state.drag = { kind: "wire-click", fromEp: drag.fromEp, startPt: drag.startPt, snapEp: null, isTouch: e.pointerType === "touch" };
                     return;
                 }
                 state.drag = null;
@@ -11630,6 +14158,9 @@
 
             state.drag = null;
             if (drag.kind === "pan") {
+                if (drag.moved) {
+                    lastEmptyTap = null;
+                }
                 if (!drag.moved) {
                     if (drag.pendingBoxClick && page) {
                         const { box, bid, clickedConnId, canBoxDblClick, prevBoxClick } = drag.pendingBoxClick;
@@ -11682,14 +14213,46 @@
                         renderAll();
                         return;
                     }
-                    if (
-                        drag.clearOnClick &&
-                        (state.selection || state.selectedConnector || state.multiSelectedIds.size > 0)
-                    ) {
-                        state.selection = null;
-                        state.selectedConnector = null;
-                        state.multiSelectedIds.clear();
-                        renderAll();
+                    if (drag.clearOnClick) {
+                        if (e.pointerType === "touch") {
+                            const now = performance.now();
+                            if (
+                                lastEmptyTap &&
+                                now - lastEmptyTap.time <= 340 &&
+                                Math.hypot(e.clientX - lastEmptyTap.clientX, e.clientY - lastEmptyTap.clientY) <= 38
+                            ) {
+                                lastEmptyTap = null;
+                                const fitted = computeFittedViewTransform({ maxZoom: 1.0 });
+                                const isAlreadyFitted = Boolean(
+                                    fitted &&
+                                    Math.abs(state.view.zoom - fitted.zoom) <= 0.08 &&
+                                    Math.hypot(state.view.x - fitted.x, state.view.y - fitted.y) <= 45
+                                );
+                                if (isAlreadyFitted) {
+                                    const rect = svg.getBoundingClientRect();
+                                    const mx = e.clientX - rect.left;
+                                    const my = e.clientY - rect.top;
+                                    const nextZoom = Math.min(MAX_ZOOM, state.view.zoom * 1.6);
+                                    const scaleChange = nextZoom / state.view.zoom;
+                                    state.view.x = mx - (mx - state.view.x) * scaleChange;
+                                    state.view.y = my - (my - state.view.y) * scaleChange;
+                                    state.view.zoom = nextZoom;
+                                    applyViewportTransform();
+                                    showTransientHud(`🔍 Zoomed to ${Math.round(nextZoom * 100)}%`);
+                                } else {
+                                    fitViewToContent({ maxZoom: 1.0 });
+                                    showTransientHud("Fit diagram to screen");
+                                }
+                                return;
+                            }
+                            lastEmptyTap = { time: now, clientX: e.clientX, clientY: e.clientY };
+                        }
+                        if (state.selection || state.selectedConnector || state.multiSelectedIds.size > 0) {
+                            state.selection = null;
+                            state.selectedConnector = null;
+                            state.multiSelectedIds.clear();
+                            renderAll();
+                        }
                     }
                 }
                 return;
@@ -11937,12 +14500,13 @@
     // =========================================================================
     // FIT VIEW, SEARCH, EXPORT, SAVE, AUTH
     // =========================================================================
-    function fitViewToContent() {
+    function computeFittedViewTransform(options = {}) {
+        const { maxZoom = 1.0 } = options || {};
         const page = activePage();
         const svg = document.getElementById("schematicSvg");
-        if (!page || !svg) return;
+        if (!page || !svg) return null;
         const rect = svg.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
+        if (!rect.width || !rect.height) return null;
 
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         for (const b of page.boxes || []) {
@@ -11957,18 +14521,34 @@
             maxX = Math.max(maxX, t.x + 45);
             maxY = Math.max(maxY, t.y + 25);
         }
+        for (const n of page.notes || []) {
+            const nw = Math.max(120, n.width || 160);
+            const nh = Math.max(40, n.height || 60);
+            minX = Math.min(minX, n.x);
+            minY = Math.min(minY, n.y);
+            maxX = Math.max(maxX, n.x + nw);
+            maxY = Math.max(maxY, n.y + nh);
+        }
         if (!Number.isFinite(minX)) {
-            state.view = { x: 40, y: 40, zoom: 1 };
-            applyViewportTransform();
-            return;
+            return { x: 40, y: 40, zoom: 1 };
         }
         const pad = 60;
         const contentW = Math.max(200, maxX - minX + pad * 2);
         const contentH = Math.max(200, maxY - minY + pad * 2);
-        const zoom = Math.max(0.2, Math.min(1.15, Math.min(rect.width / contentW, rect.height / contentH)));
-        state.view.zoom = zoom;
-        state.view.x = (rect.width - (maxX - minX) * zoom) / 2 - minX * zoom;
-        state.view.y = (rect.height - (maxY - minY) * zoom) / 2 - minY * zoom;
+        const zoom = Math.max(0.18, Math.min(maxZoom, Math.min(rect.width / contentW, rect.height / contentH)));
+        return {
+            zoom,
+            x: (rect.width - (maxX - minX) * zoom) / 2 - minX * zoom,
+            y: (rect.height - (maxY - minY) * zoom) / 2 - minY * zoom,
+        };
+    }
+
+    function fitViewToContent(options = {}) {
+        const fitted = computeFittedViewTransform(options);
+        if (!fitted) return;
+        state.view.zoom = fitted.zoom;
+        state.view.x = fitted.x;
+        state.view.y = fitted.y;
         applyViewportTransform();
     }
 
@@ -12128,6 +14708,8 @@
         state.redoStack = [];
         markDirty(false);
         syncActiveProjectLabel();
+        syncProjectSettingsBadge();
+        renderAvionicsLibraryPalette();
         if (state.activePageId) recomputePagePinIndex(activePage());
         fitViewToContent();
         renderAll();
@@ -12542,6 +15124,8 @@
         state.redoStack = [];
         markDirty(false);
         syncActiveProjectLabel();
+        syncProjectSettingsBadge();
+        renderAvionicsLibraryPalette();
         if (state.activePageId) recomputePagePinIndex(activePage());
         fitViewToContent();
         renderAll();
@@ -12555,10 +15139,15 @@
         if (errEl) errEl.hidden = true;
         const rawName = (nameInput?.value || "").trim();
         const defaultName = template === "starter" ? "Sample Wiring Schematic" : "Untitled Wiring Project";
+        const selectedSystems = getSelectedNewProjectSystems();
         const resp = await fetch("/api/projects", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: rawName || defaultName, template }),
+            body: JSON.stringify({
+                name: rawName || defaultName,
+                template,
+                ...(selectedSystems.length > 0 ? { systems: selectedSystems } : {}),
+            }),
         });
         const created = await resp.json().catch(() => ({}));
         if (!resp.ok) {
@@ -12569,6 +15158,7 @@
             return;
         }
         if (nameInput) nameInput.value = "";
+        clearSelectedNewProjectSystems();
         state.project = created.data;
         state.project.name = created.name;
         state.project.projectId = created.id;
@@ -12580,6 +15170,8 @@
         state.redoStack = [];
         markDirty(false);
         syncActiveProjectLabel();
+        syncProjectSettingsBadge();
+        renderAvionicsLibraryPalette();
         if (state.activePageId) recomputePagePinIndex(activePage());
         fitViewToContent();
         renderAll();
@@ -12700,6 +15292,7 @@
         const errEl = document.getElementById("projectsErrorMsg");
         if (errEl) errEl.hidden = true;
         updateAuthUi();
+        renderNewProjectSystemsChips();
         if (modal) modal.hidden = false;
         await refreshProjectsList();
     }
@@ -13065,6 +15658,7 @@
                 fitViewToContent();
                 renderAll();
                 schedulePostLayoutSvgRefresh(true);
+                fetchAvionicsLibrary();
             } finally {
                 hideCanvasLoading();
             }
@@ -13103,9 +15697,6 @@
             setDimUnselectedWires(!state.dimUnselectedWires);
         });
         document.getElementById("toggleLockPositionsBtn")?.addEventListener("click", () => {
-            setLockPositions(!state.lockPositions);
-        });
-        document.getElementById("lockPositionsBtn")?.addEventListener("click", () => {
             setLockPositions(!state.lockPositions);
         });
         document.getElementById("toggleGridSnapBtn")?.addEventListener("click", () => {
@@ -13180,6 +15771,8 @@
                 state.selection = null;
                 state.multiSelectedIds.clear();
                 syncActiveProjectLabel();
+                syncProjectSettingsBadge();
+                renderAvionicsLibraryPalette();
                 if (state.activePageId) recomputePagePinIndex(activePage());
                 fitViewToContent();
                 renderAll();
@@ -13206,15 +15799,177 @@
         document.getElementById("addCustomBoxBtn")?.addEventListener("click", () => addBlankBox("freeform"));
         document.getElementById("addTextNoteBtn")?.addEventListener("click", addTextNote);
         document.getElementById("addCustomConnBtn")?.addEventListener("click", () => {
-            const count = Math.max(1, Math.min(80, parseInt(document.getElementById("customPinCountInput")?.value || "12", 10)));
+            const count = Math.max(1, Math.min(128, parseInt(document.getElementById("customPinCountInput")?.value || "12", 10)));
             handleAddConnectorPreset({
                 id: `custom-${count}`,
                 name: `Custom ${count}-pin`,
                 shortName: `J-${count}`,
                 pinCount: count,
-                layout: count >= 9 ? "dual-dsub" : "single",
+                layout: count >= 45 ? "triple-dsub" : count >= 9 ? "dual-dsub" : "single",
             });
         });
+
+        // Avionics Parts Library & Project Settings wiring
+        document.getElementById("projectSettingsBtn")?.addEventListener("click", openProjectSettingsModal);
+        document.getElementById("paletteSystemsSettingsBtn")?.addEventListener("click", openProjectSettingsModal);
+        document.getElementById("userMenuProjectSettingsBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            openProjectSettingsModal();
+        });
+        document.getElementById("closeProjectSettingsModalBtn")?.addEventListener("click", closeProjectSettingsModal);
+        document.getElementById("cancelProjectSettingsBtn")?.addEventListener("click", closeProjectSettingsModal);
+        document.getElementById("projectSettingsModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "projectSettingsModal") closeProjectSettingsModal();
+        });
+        document.getElementById("clearProjectSystemsBtn")?.addEventListener("click", () => {
+            getProjectSettingsDraftSet().clear();
+            renderProjectSettingsModalBody();
+        });
+        document.getElementById("projectSettingsSearchInput")?.addEventListener("input", (e) => {
+            state.avionicsLibrary.settingsFilter = e.target.value || "";
+            renderProjectSettingsModalBody();
+        });
+        document.getElementById("projectSettingsForm")?.addEventListener("submit", (e) => {
+            e.preventDefault();
+            saveProjectSettingsFromModal();
+        });
+
+        document.getElementById("avionicsLibrarySearch")?.addEventListener("input", (e) => {
+            state.avionicsLibrary.searchQuery = e.target.value || "";
+            if (!state.avionicsLibrary.loaded && !state.avionicsLibrary.loading) {
+                fetchAvionicsLibrary();
+            }
+            renderAvionicsLibraryPalette();
+        });
+        const openPopoutLibrary = () => {
+            const q = document.getElementById("avionicsLibrarySearch")?.value || "";
+            openAvionicsBrowserModal({ initialQuery: q, defaultToActive: true });
+        };
+        document.getElementById("popoutAvionicsLibraryBtn")?.addEventListener("click", openPopoutLibrary);
+        document.getElementById("openAvionicsBrowserBtn")?.addEventListener("click", openPopoutLibrary);
+        document.getElementById("closeAvionicsBrowserModalBtn")?.addEventListener("click", closeAvionicsBrowserModal);
+        document.getElementById("avionicsBrowserModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "avionicsBrowserModal") closeAvionicsBrowserModal();
+        });
+        document.getElementById("browserOpenSettingsBtn")?.addEventListener("click", () => {
+            closeAvionicsBrowserModal();
+            openProjectSettingsModal();
+        });
+        document.getElementById("browserSearchInput")?.addEventListener("input", (e) => {
+            state.avionicsLibrary.browserModal.query = e.target.value || "";
+            renderAvionicsBrowserModal();
+        });
+        document.getElementById("browserSystemSelect")?.addEventListener("change", (e) => {
+            state.avionicsLibrary.browserModal.brandFilter = e.target.value || "all";
+            renderAvionicsBrowserModal();
+        });
+        document.getElementById("browserCategorySelect")?.addEventListener("change", (e) => {
+            state.avionicsLibrary.browserModal.categoryFilter = e.target.value || "all";
+            renderAvionicsBrowserModal();
+        });
+        document.querySelectorAll("#browserGroupByToggle [data-group-by]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const mode = btn.getAttribute("data-group-by") === "category" ? "category" : "brand";
+                state.avionicsLibrary.browserModal.groupBy = mode;
+                renderAvionicsBrowserModal();
+            });
+        });
+        document.querySelectorAll("#paletteGroupByToggle [data-palette-group]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const mode = btn.getAttribute("data-palette-group") === "category" ? "category" : "brand";
+                state.avionicsLibrary.paletteGroupBy = mode;
+                renderAvionicsLibraryPalette();
+            });
+        });
+        document.getElementById("browserMainOnlyCheck")?.addEventListener("change", (e) => {
+            state.avionicsLibrary.browserModal.mainOnly = Boolean(e.target.checked);
+            renderAvionicsBrowserModal();
+        });
+        document.getElementById("browserClearBatchBtn")?.addEventListener("click", () => {
+            state.avionicsLibrary.browserModal.selectedForBatch.clear();
+            renderAvionicsBrowserModal();
+        });
+        document.getElementById("browserPlaceBatchBtn")?.addEventListener("click", () => {
+            const bm = state.avionicsLibrary.browserModal;
+            const selectedComps = Array.from(bm.selectedForBatch)
+                .map((id) => state.avionicsLibrary.componentsById.get(id))
+                .filter(Boolean);
+            if (selectedComps.length === 0) return;
+            bm.selectedForBatch.clear();
+            closeAvionicsBrowserModal();
+            placeMultipleAvionicsComponentsOnCanvas(selectedComps);
+        });
+
+        // Auto-Wire modal wiring
+        document.getElementById("paletteAutoWireBtn")?.addEventListener("click", openAutoWireModal);
+        document.getElementById("closeAutoWireModalBtn")?.addEventListener("click", closeAutoWireModal);
+        document.getElementById("cancelAutoWireBtn")?.addEventListener("click", closeAutoWireModal);
+        document.getElementById("autoWireModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "autoWireModal") closeAutoWireModal();
+        });
+        document.getElementById("autoWireSkipWiredCheck")?.addEventListener("change", () => {
+            if (!document.getElementById("autoWireModal")?.hidden) {
+                fetchAutoWirePlan();
+            }
+        });
+        document.getElementById("autoWireSelectAllBtn")?.addEventListener("click", () => {
+            const groups = state.autoWire.plan?.groups || [];
+            state.autoWire.selectedGroupIds = new Set(groups.map((g) => g.id));
+            renderAutoWireModal();
+        });
+        document.getElementById("autoWireSelectNoneBtn")?.addEventListener("click", () => {
+            state.autoWire.selectedGroupIds.clear();
+            renderAutoWireModal();
+        });
+        document.getElementById("applyAutoWireBtn")?.addEventListener("click", applyAutoWirePlan);
+
+        // In-window Third-Party Disclaimer modal wiring
+        document.querySelectorAll("[data-open-disclaimer]").forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openDisclaimerModal();
+            });
+        });
+        document.getElementById("closeDisclaimerModalBtn")?.addEventListener("click", closeDisclaimerModal);
+        document.getElementById("closeDisclaimerFooterBtn")?.addEventListener("click", closeDisclaimerModal);
+        document.getElementById("disclaimerModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "disclaimerModal") closeDisclaimerModal();
+        });
+
+        // One-time What's New release splash modal wiring
+        document.getElementById("closeWhatsNewModalBtn")?.addEventListener("click", () => {
+            closeWhatsNewModal({ markSeen: true });
+        });
+        document.getElementById("whatsNewStartBtn")?.addEventListener("click", () => {
+            closeWhatsNewModal({ markSeen: true });
+        });
+        document.getElementById("whatsNewModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "whatsNewModal") closeWhatsNewModal({ markSeen: true });
+        });
+        document.getElementById("whatsNewOpenSettingsBtn")?.addEventListener("click", () => {
+            closeWhatsNewModal({ markSeen: true });
+            openProjectSettingsModal();
+        });
+        document.getElementById("whatsNewGuideLink")?.addEventListener("click", () => {
+            markWhatsNewSeen();
+        });
+        document.getElementById("footerVersionBadge")?.addEventListener("click", () => {
+            if (!IS_READ_ONLY_VIEWER) openWhatsNewModal({ force: true });
+        });
+        document.getElementById("userMenuWhatsNewBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            openWhatsNewModal({ force: true });
+        });
+
+        // Mobile drawer toggle wiring (<= 900px viewports)
+        document.getElementById("mobileLibraryToggleBtn")?.addEventListener("click", () => {
+            setMobileDrawer(document.body.classList.contains("mobile-left-open") ? null : "left");
+        });
+        document.getElementById("mobileInspectorToggleBtn")?.addEventListener("click", () => {
+            setMobileDrawer(document.body.classList.contains("mobile-right-open") ? null : "right");
+        });
+        document.getElementById("mobileDrawerBackdrop")?.addEventListener("click", closeMobileDrawers);
 
         document.getElementById("newWireShielded")?.addEventListener("change", (e) => {
             state.wireStyle.shielded = e.target.checked;
@@ -13565,8 +16320,8 @@
         });
         document.getElementById("libConnAddPinBtn")?.addEventListener("click", () => {
             const pins = state.libraryModalState.pins;
-            if (pins.length >= 80) return;
-            pins.push({ number: nextPinNumber(pins), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+            if (pins.length >= 128) return;
+            pins.push({ number: nextPinNumber(pins), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" });
             renderLibConnPinsList();
         });
         document.getElementById("libConnRemovePinBtn")?.addEventListener("click", () => {
@@ -13577,10 +16332,10 @@
         });
         document.getElementById("libConnApplyPinCountBtn")?.addEventListener("click", () => {
             const rawCount = parseInt(document.getElementById("libConnPinCountInput")?.value || "1", 10);
-            const targetCount = Math.max(1, Math.min(80, Number.isFinite(rawCount) ? rawCount : 1));
+            const targetCount = Math.max(1, Math.min(128, Number.isFinite(rawCount) ? rawCount : 1));
             const pins = state.libraryModalState.pins;
             while (pins.length < targetCount) {
-                pins.push({ number: nextPinNumber(pins), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" });
+                pins.push({ number: nextPinNumber(pins), label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" });
             }
             if (pins.length > targetCount) {
                 pins.length = targetCount;
@@ -13602,7 +16357,7 @@
             const errEl = document.getElementById("bulkPinErrorMsg");
             if (errEl) errEl.hidden = true;
             const rawText = document.getElementById("bulkPinTextarea")?.value || "";
-            const startNum = Math.max(1, Math.min(80, parseInt(document.getElementById("bulkPinStartIndex")?.value || "1", 10) || 1));
+            const startNum = Math.max(1, Math.min(128, parseInt(document.getElementById("bulkPinStartIndex")?.value || "1", 10) || 1));
             const expand = Boolean(document.getElementById("bulkPinExpandCheck")?.checked ?? true);
             const { pins: parsedPins } = parseBulkPinsText(rawText);
             if (parsedPins.length === 0) {
@@ -13623,7 +16378,7 @@
                     parsedPins,
                     startNum - 1,
                     expand,
-                    (num) => ({ number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+                    (num) => ({ number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" })
                 );
                 renderLibConnPinsList();
                 closeBulkPinPasteModal();
@@ -13640,7 +16395,7 @@
                 parsedPins,
                 startNum - 1,
                 expand,
-                (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "" })
+                (num) => ({ id: uid("pin"), number: num, label: "", awg: "", breaker: "", notes: "", color: "", stripeColor: "", colorName: "" })
             );
             ensureBoxFitsConnectors(box);
             state.expandedConnectorId = conn.id;
@@ -13923,6 +16678,10 @@
             renderAll();
             if (shouldOpenFeedback) openProfileModal("feedback");
         });
+
+        if (!IS_READ_ONLY_VIEWER) {
+            maybeShowWhatsNewModal();
+        }
     }
 
     init().catch((err) => console.error("Schematics editor init failed:", err));

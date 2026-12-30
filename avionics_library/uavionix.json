@@ -1,0 +1,1172 @@
+{
+  "system": {
+    "id": "uavionix",
+    "name": "uAvionix (AV-30 / echoUAT / Beacons)",
+    "shortName": "uAvionix",
+    "manufacturer": "uAvionix",
+    "description": "uAvionix AV-30-E & AV-20-E standby displays, AV-Mag, AV-Link, echoUAT ADS-B, SkyFYX GPS, and tailBeaconX / skyBeacon transponders.",
+    "color": "#ea580c",
+    "category": "supplemental",
+    "manualTitle": "uAvionix AV-30-E (UAV-1004234-001), AV-20/AV-20-S (UAV-1003613-001), echoUAT (UAV-1001006-001), SkyFYX (UAV-1001102-001), tailBeaconX-EXP (UAV-1003598-001) & skyBeacon TSO (UAV-1001421-001) Installation Manuals",
+    "manualRevision": "AV-30-E Rev G / AV-20 Rev E / echoUAT Rev G / SkyFYX Rev A / tailBeaconX-EXP Rev A / skyBeacon Rev H"
+  },
+  "components": [
+    {
+      "id": "uavionix-av-30-e",
+      "systemId": "uavionix",
+      "name": "uAvionix AV-30-E Electronic Flight Display",
+      "shortName": "AV-30-E (AI / DG)",
+      "subtitle": "3-1/8\" Multi-Mode Standby EFIS (AI / DG / HSI)",
+      "category": "Display",
+      "isMain": true,
+      "color": "#ea580c",
+      "description": "3-1/8\" round experimental electronic flight display (P/N UAV-1004035-001 w/o int. mag, UAV-1004035-002 w/ int. mag; Install Kit UAV-1004091-001) configurable as Attitude Indicator (AI) or Directional Gyro (DG). Features internal 1-hr backup battery, pitot/static air data, OAT, audio alerts, AV-Mag external magnetometer power/data, tailBeaconX transponder control, autopilot heading/altitude preselect (AeroCruze 100 / TruTrak / Trio), and AV-Link Wi-Fi expansion.",
+      "manualRef": "UAV-1004234-001 Rev G: Table 6-1 (p.15), Sec 9.2 (pp.22-27), Figs 7-8 (pp.32-33), Sec 10.8-10.9 Table 10-3 (pp.33-35), Sec 13.1.7 Fig 26 (pp.75-76)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (D15)",
+          "shortName": "DB-15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DA-15 Male (Mates w/ Female D-Sub + NorComp 977-015-020R121 Backshell in Kit UAV-1004091-001)",
+          "notes": "Main electrical connector on rear of AV-30-E. Bond backshell screw to aircraft ground via 3/16 in braided ground strap < 8 in long (<= 2.5 mOhm bond). Terminate cable shields to backshell (< 2.5 in drain). Note: AV-Link mounts inline on this connector.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Power (+12 to +28 VDC nominal, +10 to +32 VDC operating, 0.5A nom / 1.0A max @ 12V). Dedicated 2A circuit breaker required (Table 6-1 p.15, Table 10-2 p.29, Table 10-3 p.35, tailBeaconX-EXP Sec 7.7.3.1 p.25)."
+            },
+            {
+              "number": "2",
+              "label": "GPS RS232 In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "GPS Navigator Input (Serial 1, RS-232 In). Accepts Aviation (9600 bps), NMEA (4800/9600 bps), or BCNX GPS (Gray TXD wire from tailBeaconX when paralleled with a second AV-30 control head per Fig 7/8 & Fig 26 p.76)."
+            },
+            {
+              "number": "3",
+              "label": "Spare Ser Out",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Spare Serial Output — Reserved - Do Not Connect (Table 10-3 p.35)."
+            },
+            {
+              "number": "4",
+              "label": "Serial 2 In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Serial 2 Input — Transponder RXD (RS-232 In). Connects to tailBeaconX Gray TXD wire via 22/24 AWG shielded twisted pair (shield to AV-30 backshell, max 2.5 in drain). Cannot be paralleled across multiple AV-30s (Fig 7/8 Notes 6-8)."
+            },
+            {
+              "number": "5",
+              "label": "Serial 2 Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Serial 2 Output — Transponder OR Autopilot RS-232 TXD. Connects to tailBeaconX Orange RXD wire (SERIAL 2 = BEACON X) OR AeroCruze 100 / TruTrak Vizion / Trio Pro Pilot autopilot (9600 8N1; autopilot cannot be used simultaneously with tailBeaconX, Fig 7 Note 10)."
+            },
+            {
+              "number": "6",
+              "label": "AV-Mag Data In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "Spare Serial Input — AV-Mag External Magnetometer Data (Serial 4 = AVMAG). Connects to AV-Mag Brown TX Data wire (Table 10-3 p.35, Table 11-4 p.48). For dual AV-30 parallel AV-Mag, parallel pins 6, 10 & shield to second AV-30 (Fig 7 Note 12)."
+            },
+            {
+              "number": "7",
+              "label": "OAT Supply",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "OAT Supply Output — Connects to Davtron C307PS analog OAT probe White wire (Table 10-3 p.35, Fig 7/8). OAT probe cannot be paralleled."
+            },
+            {
+              "number": "8",
+              "label": "MFG Serial In",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "MFG Serial Input — Reserved for manufacturing use (Table 10-3 p.35)."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground (Power Ground). Also bond DB-15 backshell (NorComp P/N 977-015-020R121 or eq.) via 3/16 in braided ground strap (< 8 in length, <= 2.5 mOhm bond, Fig 9-11 pp.34-35)."
+            },
+            {
+              "number": "10",
+              "label": "Aux Power Ret",
+              "awg": "24",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aux Power Return — AV-Mag / Auxiliary Power Ground Return. Connects to AV-Mag Black wire (Table 10-3 p.35, Table 11-4 p.48)."
+            },
+            {
+              "number": "11",
+              "label": "Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Audio H Output — Unswitched Audio Alerts Hi to audio panel (low-voltage analog output; not supported in DG mode; ground shield at audio panel end only, Sec 9.2.4 p.24, Fig 7 p.32)."
+            },
+            {
+              "number": "12",
+              "label": "Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Audio L Output — Unswitched Audio Panel Lo return (Sec 9.2.4 p.24, Table 10-3 p.35)."
+            },
+            {
+              "number": "13",
+              "label": "Aux Power +7V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aux Power Out — +7 VDC typical auxiliary power output for AV-Mag (12 mA typ; backed up by AV-30 internal battery). Connects to AV-Mag Red wire. Do NOT connect pin 13 on second AV-30 in parallel AV-Mag installations (Fig 7 Note 12, Table 11-4 p.48)."
+            },
+            {
+              "number": "14",
+              "label": "OAT Return",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White / Blue",
+              "notes": "OAT Return Input — Connects to Davtron C307PS analog OAT probe White/Blue wire (Table 10-3 p.35, Fig 7/8)."
+            },
+            {
+              "number": "15",
+              "label": "MFG Serial Out",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "MFG Serial Output — Reserved for manufacturing use (Table 10-3 p.35)."
+            }
+          ]
+        },
+        {
+          "id": "pitot",
+          "label": "Pitot Port (P)",
+          "shortName": "Pitot (P)",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "1/4\" OD Quick-Connect Push-to-Release Fitting",
+          "notes": "Pitot pneumatic port (P). Required in both AI and DG configurations for airspeed, TAS, and attitude aiding (1/4 in OD nylon/polyethylene tubing).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pitot",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitot Pressure (P) — 1/4 in OD quick-connect fitting (Fig 7-8 pp.32-33)."
+            }
+          ]
+        },
+        {
+          "id": "static",
+          "label": "Static Port (S)",
+          "shortName": "Static (S)",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "1/4\" OD Quick-Connect Push-to-Release Fitting",
+          "notes": "Static pneumatic port (S). Required in both AI and DG configurations for altitude, VSI, and pressure altitude output to tailBeaconX (1/4 in OD nylon/polyethylene tubing).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Static",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Static Pressure (S) — 1/4 in OD quick-connect fitting (Fig 7-8 pp.32-33)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uavionix-av-20-e",
+      "systemId": "uavionix",
+      "name": "uAvionix AV-20-E / AV-20-S Multi-Function Display",
+      "shortName": "AV-20-E / AV-20-S",
+      "subtitle": "2-1/4\" Multi-Function Display & AoA / AI / Control Head",
+      "category": "Display",
+      "isMain": true,
+      "color": "#ea580c",
+      "description": "Compact 2-1/4\" multi-function display (AV-20-S P/N UAV-1003310-001, base AV-20 P/N UAV-1003591-001; AV-20-E experimental variant). Provides AoA, backup Attitude, G-meter, OAT/TAS/DALT, clock/timers, bus voltage, audio alerts, internal 30-min battery, and (on AV-20-E) tailBeaconX transponder control head interface.",
+      "manualRef": "UAV-1003613-001 Rev E: Sec 2 (pp.5-6), Table 3 (p.9), Sec 7.3 Fig 2-3 & Table 4 (pp.11-12); UAV-1003598-001 Rev A: Sec 7.7.2.1 (p.24)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (D9)",
+          "shortName": "DB-9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DE-9 Male on rear housing (Mates w/ DE-9 Female)",
+          "notes": "Single 9-pin D-sub connector for 10-32 VDC power (1A CB), Davtron C307PS OAT probe, audio alerts, UAT traffic in, and AV-20-E tailBeaconX serial control (pins 3/4).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "OAT Supply",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OAT Supply (Output) — OAT Sensor Supply Line for 2-wire analog 1 uA/K AD590KH probe (Davtron C307PS or eq., Table 4 p.12, Fig 2 p.11)."
+            },
+            {
+              "number": "2",
+              "label": "Serial In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Serial Input (UAT In) — GDL-90 RS-232 Display Output from optional UAT receiver (Provisional, Table 4 p.12, Fig 2 p.11)."
+            },
+            {
+              "number": "3",
+              "label": "XPORT / RXD",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "AV-XPORT Input (Reserved on AV-20/AV-20-S; Transponder Control RXD on AV-20-E — connects to tailBeaconX Gray TXD wire per UAV-1003598-001 Sec 7.7.2.1 p.24)."
+            },
+            {
+              "number": "4",
+              "label": "XPORT / TXD",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "AV-XPORT Output (Reserved on AV-20/AV-20-S; Transponder Control TXD on AV-20-E — connects to tailBeaconX Orange RXD wire per UAV-1003598-001 Sec 7.7.2.1 p.24)."
+            },
+            {
+              "number": "5",
+              "label": "Power",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Aircraft Power (+12 to +28 VDC nominal, +10 to +32 VDC operating, 0.25A nom / 0.50A max @ 12V). Dedicated 1A circuit breaker required (Table 3 p.9, Table 4 p.12, Fig 2 p.11, UAV-1003598-001 p.24)."
+            },
+            {
+              "number": "6",
+              "label": "OAT Sensor",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OAT Sensor Input — OAT Sensor return from 2-wire analog AD590KH / Davtron C307PS probe (Table 4 p.12, Fig 2 p.11)."
+            },
+            {
+              "number": "7",
+              "label": "Audio Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Audio H (Output) — Low-voltage analog audio output (Altitude / AoA / G-Limit / Timer alerts) to unswitched audio panel input (Table 4 p.12, Sec 2.3 p.6)."
+            },
+            {
+              "number": "8",
+              "label": "Audio Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Audio L (Output) — Audio ground / return to audio panel (use shielded twisted pair if noise present, Table 4 p.12, Fig 2 p.11)."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft Ground (Power Ground, Table 4 p.12, Fig 2 p.11)."
+            }
+          ]
+        },
+        {
+          "id": "pitot",
+          "label": "Pitot Port (P)",
+          "shortName": "Pitot (P)",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "1/4\" OD Quick-Connect Fitting",
+          "notes": "Pitot pneumatic port (P) — Required on AV-20-S and AV-20-E models; plugged on base AV-20 (Sec 2 p.6, Fig 2-3 p.11).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pitot",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitot Pressure (P) — 1/4 in OD quick-connect fitting (Fig 2-3 p.11)."
+            }
+          ]
+        },
+        {
+          "id": "static",
+          "label": "Static Port (S)",
+          "shortName": "Static (S)",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "1/4\" OD Quick-Connect Fitting",
+          "notes": "Static pneumatic port (S) — Required on AV-20-S and AV-20-E models; plugged on base AV-20 (Sec 2 p.6, Fig 2-3 p.11).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Static",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Static Pressure (S) — 1/4 in OD quick-connect fitting (Fig 2-3 p.11)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uavionix-av-mag",
+      "systemId": "uavionix",
+      "name": "uAvionix AV-Mag External Magnetometer",
+      "shortName": "AV-Mag",
+      "subtitle": "Remote 3-Axis Electronic Compass for AV-30",
+      "category": "AHRS / Air Data",
+      "isMain": true,
+      "color": "#0284c7",
+      "description": "Remote-mount 3-axis external magnetometer (P/N UAV-1006321-001) aiding AV-30 gyroscopic heading. Powered by AV-30 +7 VDC auxiliary power output (12 mA typical; runs on AV-30 backup battery) and transmits heading data over RS-232. Mount in magnetically clean tail or wing location using brass screws.",
+      "manualRef": "UAV-1004234-001 Rev G: Sec 9.2.1 (p.26), Figs 7-8 (pp.32-33), Sec 11.3 Table 11-3 & Table 11-4 (pp.46-49)",
+      "connectors": [
+        {
+          "id": "pigtail",
+          "label": "6-Wire Harness Lead",
+          "shortName": "Pigtail",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "P/N UAV-1006321-001 Integrated 6-Wire Pigtail",
+          "notes": "Connect Red -> AV-30 Pin 13 (+7V Aux Out), Black -> AV-30 Pin 10 (Aux Ret), Brown -> AV-30 Pin 6 (AV-Mag Data In). Leave Green, Blue, White unconnected (NC). Configure AV-30 SERIAL 4 = AVMAG.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "+7V Power",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Red wire — +7 VDC Power input from AV-30 Pin 13 (Aux Power Out, 12 mA typical, Table 11-3 & Table 11-4 pp.47-48)."
+            },
+            {
+              "number": "2",
+              "label": "Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black wire — Ground return to AV-30 Pin 10 (Aux Power Ret, Table 11-4 p.48)."
+            },
+            {
+              "number": "3",
+              "label": "TX Data",
+              "awg": "24",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "Brown wire — RS-232 TX Data (AV-Mag -> AV-30 Pin 6 Spare Serial In / AV-Mag Data, Table 11-4 p.48)."
+            },
+            {
+              "number": "4",
+              "label": "Reserved RX 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green wire — Reserved serial input (NC — Do Not Connect, Table 11-4 p.48)."
+            },
+            {
+              "number": "5",
+              "label": "Reserved TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue wire — Reserved serial output (NC — Do Not Connect, Table 11-4 p.48)."
+            },
+            {
+              "number": "6",
+              "label": "Reserved RX 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "White wire — Reserved serial input (NC — Do Not Connect, Table 11-4 p.48)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uavionix-av-link",
+      "systemId": "uavionix",
+      "name": "uAvionix AV-Link Wi-Fi Bridge",
+      "shortName": "AV-Link",
+      "subtitle": "Inline DB-15 Wi-Fi Traffic & Firmware Bridge for AV-30",
+      "category": "Interface / Adapter",
+      "isMain": false,
+      "color": "#0284c7",
+      "description": "Inline Wi-Fi bridge (P/N UAV-1004413-001, FCC ID 2AC7Z-ESPWROOM02U) that attaches in series between the rear DB-15 connector of an AV-30 and the aircraft DB-15 harness backshell. Streams ADS-B traffic from Wi-Fi receivers (e.g., echoUAT / Sentry / Stratus) to the AV-30 MFD page and supports browser-based firmware updates (9-30.3 VDC, 0.25A typ @ 14V). Tighten captive jack screws to 5 in-lbs max.",
+      "manualRef": "UAV-1004234-001 Rev G: Sec 9.2.3 (p.26), Sec 11.1 Table 11-1/11-2 & Figs 13-17 (pp.36-41)",
+      "connectors": [
+        {
+          "id": "j1-av30",
+          "label": "AV-30 Side (D15)",
+          "shortName": "To AV-30",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "DA-15 Female (Plugs directly onto AV-30 rear DA-15 Male; 5 in-lbs max jack screws)",
+          "notes": "Mates directly to the rear DB-15 connector of AV-30-E. Passes all 15 signals through while internally tapping Power, Ground, and Serial data.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Power (+12 to +28 VDC nominal, +10 to +32 VDC operating, 0.5A nom / 1.0A max @ 12V). Dedicated 2A circuit breaker required (Table 6-1 p.15, Table 10-2 p.29, Table 10-3 p.35, tailBeaconX-EXP Sec 7.7.3.1 p.25)."
+            },
+            {
+              "number": "2",
+              "label": "GPS RS232 In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — GPS Navigator Input (Serial 1, RS-232 In). Accepts Aviation (9600 bps), NMEA (4800/9600 bps), or BCNX GPS (Gray TXD wire from tailBeaconX when paralleled with a second AV-30 control head per Fig 7/8 & Fig 26 p.76)."
+            },
+            {
+              "number": "3",
+              "label": "Spare Ser Out",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Spare Serial Output — Reserved - Do Not Connect (Table 10-3 p.35)."
+            },
+            {
+              "number": "4",
+              "label": "Serial 2 In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Serial 2 Input — Transponder RXD (RS-232 In). Connects to tailBeaconX Gray TXD wire via 22/24 AWG shielded twisted pair (shield to AV-30 backshell, max 2.5 in drain). Cannot be paralleled across multiple AV-30s (Fig 7/8 Notes 6-8)."
+            },
+            {
+              "number": "5",
+              "label": "Serial 2 Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Serial 2 Output — Transponder OR Autopilot RS-232 TXD. Connects to tailBeaconX Orange RXD wire (SERIAL 2 = BEACON X) OR AeroCruze 100 / TruTrak Vizion / Trio Pro Pilot autopilot (9600 8N1; autopilot cannot be used simultaneously with tailBeaconX, Fig 7 Note 10)."
+            },
+            {
+              "number": "6",
+              "label": "AV-Mag Data In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Spare Serial Input — AV-Mag External Magnetometer Data (Serial 4 = AVMAG). Connects to AV-Mag Brown TX Data wire (Table 10-3 p.35, Table 11-4 p.48). For dual AV-30 parallel AV-Mag, parallel pins 6, 10 & shield to second AV-30 (Fig 7 Note 12)."
+            },
+            {
+              "number": "7",
+              "label": "OAT Supply",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — OAT Supply Output — Connects to Davtron C307PS analog OAT probe White wire (Table 10-3 p.35, Fig 7/8). OAT probe cannot be paralleled."
+            },
+            {
+              "number": "8",
+              "label": "MFG Serial In",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — MFG Serial Input — Reserved for manufacturing use (Table 10-3 p.35)."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Aircraft Ground (Power Ground). Also bond DB-15 backshell (NorComp P/N 977-015-020R121 or eq.) via 3/16 in braided ground strap (< 8 in length, <= 2.5 mOhm bond, Fig 9-11 pp.34-35)."
+            },
+            {
+              "number": "10",
+              "label": "Aux Power Ret",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Aux Power Return — AV-Mag / Auxiliary Power Ground Return. Connects to AV-Mag Black wire (Table 10-3 p.35, Table 11-4 p.48)."
+            },
+            {
+              "number": "11",
+              "label": "Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Audio H Output — Unswitched Audio Alerts Hi to audio panel (low-voltage analog output; not supported in DG mode; ground shield at audio panel end only, Sec 9.2.4 p.24, Fig 7 p.32)."
+            },
+            {
+              "number": "12",
+              "label": "Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Audio L Output — Unswitched Audio Panel Lo return (Sec 9.2.4 p.24, Table 10-3 p.35)."
+            },
+            {
+              "number": "13",
+              "label": "Aux Power +7V",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — Aux Power Out — +7 VDC typical auxiliary power output for AV-Mag (12 mA typ; backed up by AV-30 internal battery). Connects to AV-Mag Red wire. Do NOT connect pin 13 on second AV-30 in parallel AV-Mag installations (Fig 7 Note 12, Table 11-4 p.48)."
+            },
+            {
+              "number": "14",
+              "label": "OAT Return",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — OAT Return Input — Connects to Davtron C307PS analog OAT probe White/Blue wire (Table 10-3 p.35, Fig 7/8)."
+            },
+            {
+              "number": "15",
+              "label": "MFG Serial Out",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (AV-30 Side) — MFG Serial Output — Reserved for manufacturing use (Table 10-3 p.35)."
+            }
+          ]
+        },
+        {
+          "id": "p1-harness",
+          "label": "Harness Side (D15)",
+          "shortName": "To Harness",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DA-15 Male (Mates w/ Aircraft AV-30 DB-15 Female Backshell; 5 in-lbs max)",
+          "notes": "Mates to the existing aircraft AV-30 DB-15 female backshell harness.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Power (+12 to +28 VDC nominal, +10 to +32 VDC operating, 0.5A nom / 1.0A max @ 12V). Dedicated 2A circuit breaker required (Table 6-1 p.15, Table 10-2 p.29, Table 10-3 p.35, tailBeaconX-EXP Sec 7.7.3.1 p.25)."
+            },
+            {
+              "number": "2",
+              "label": "GPS RS232 In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — GPS Navigator Input (Serial 1, RS-232 In). Accepts Aviation (9600 bps), NMEA (4800/9600 bps), or BCNX GPS (Gray TXD wire from tailBeaconX when paralleled with a second AV-30 control head per Fig 7/8 & Fig 26 p.76)."
+            },
+            {
+              "number": "3",
+              "label": "Spare Ser Out",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Spare Serial Output — Reserved - Do Not Connect (Table 10-3 p.35)."
+            },
+            {
+              "number": "4",
+              "label": "Serial 2 In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Serial 2 Input — Transponder RXD (RS-232 In). Connects to tailBeaconX Gray TXD wire via 22/24 AWG shielded twisted pair (shield to AV-30 backshell, max 2.5 in drain). Cannot be paralleled across multiple AV-30s (Fig 7/8 Notes 6-8)."
+            },
+            {
+              "number": "5",
+              "label": "Serial 2 Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Serial 2 Output — Transponder OR Autopilot RS-232 TXD. Connects to tailBeaconX Orange RXD wire (SERIAL 2 = BEACON X) OR AeroCruze 100 / TruTrak Vizion / Trio Pro Pilot autopilot (9600 8N1; autopilot cannot be used simultaneously with tailBeaconX, Fig 7 Note 10)."
+            },
+            {
+              "number": "6",
+              "label": "AV-Mag Data In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Spare Serial Input — AV-Mag External Magnetometer Data (Serial 4 = AVMAG). Connects to AV-Mag Brown TX Data wire (Table 10-3 p.35, Table 11-4 p.48). For dual AV-30 parallel AV-Mag, parallel pins 6, 10 & shield to second AV-30 (Fig 7 Note 12)."
+            },
+            {
+              "number": "7",
+              "label": "OAT Supply",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — OAT Supply Output — Connects to Davtron C307PS analog OAT probe White wire (Table 10-3 p.35, Fig 7/8). OAT probe cannot be paralleled."
+            },
+            {
+              "number": "8",
+              "label": "MFG Serial In",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — MFG Serial Input — Reserved for manufacturing use (Table 10-3 p.35)."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Aircraft Ground (Power Ground). Also bond DB-15 backshell (NorComp P/N 977-015-020R121 or eq.) via 3/16 in braided ground strap (< 8 in length, <= 2.5 mOhm bond, Fig 9-11 pp.34-35)."
+            },
+            {
+              "number": "10",
+              "label": "Aux Power Ret",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Aux Power Return — AV-Mag / Auxiliary Power Ground Return. Connects to AV-Mag Black wire (Table 10-3 p.35, Table 11-4 p.48)."
+            },
+            {
+              "number": "11",
+              "label": "Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Audio H Output — Unswitched Audio Alerts Hi to audio panel (low-voltage analog output; not supported in DG mode; ground shield at audio panel end only, Sec 9.2.4 p.24, Fig 7 p.32)."
+            },
+            {
+              "number": "12",
+              "label": "Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Audio L Output — Unswitched Audio Panel Lo return (Sec 9.2.4 p.24, Table 10-3 p.35)."
+            },
+            {
+              "number": "13",
+              "label": "Aux Power +7V",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — Aux Power Out — +7 VDC typical auxiliary power output for AV-Mag (12 mA typ; backed up by AV-30 internal battery). Connects to AV-Mag Red wire. Do NOT connect pin 13 on second AV-30 in parallel AV-Mag installations (Fig 7 Note 12, Table 11-4 p.48)."
+            },
+            {
+              "number": "14",
+              "label": "OAT Return",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — OAT Return Input — Connects to Davtron C307PS analog OAT probe White/Blue wire (Table 10-3 p.35, Fig 7/8)."
+            },
+            {
+              "number": "15",
+              "label": "MFG Serial Out",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Inline DB-15 pass-through (Aircraft Harness Side) — MFG Serial Output — Reserved for manufacturing use (Table 10-3 p.35)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uavionix-echouat",
+      "systemId": "uavionix",
+      "name": "uAvionix echoUAT ADS-B Transceiver",
+      "shortName": "echoUAT",
+      "subtitle": "978 MHz UAT ADS-B In/Out + Dual-Band Receiver & Wi-Fi",
+      "category": "Transponder / ADS-B",
+      "isMain": true,
+      "color": "#ea580c",
+      "description": "Compact experimental 978 MHz UAT ADS-B Out transceiver and dual-band (978/1090 MHz) ADS-B In receiver with integrated Wi-Fi (P/N UAV-1000957-001; Harness UAV-1001010-001; SMA-BNC Adapter UAV-1001011-001). Pairs with SkyFYX or other WAAS GPS on COM2 RX, receives transponder Mode/Squawk/Altitude via COM1 (TMAP/RS-485 or RS-232), and outputs GDL-90 traffic/weather on COM2 TX and Wi-Fi.",
+      "manualRef": "UAV-1001006-001 Rev G: Sec 5.3-5.5 (p.10), Sec 7.5-7.7 (pp.15-16), Appendix A (pp.30-32); UAV-1001102-001 App A (p.18)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Host Interface (6-Pin)",
+          "shortName": "Molex 6",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "Molex Micro-Fit 3.0 6-Pin (Mates w/ Molex 0436450600, Pins 0462350001; Harness UAV-1001010-001)",
+          "notes": "Single 6-pin host connector for 11-33 VDC power (1A CB, or 3A gang CB w/ SkyFYX), COM1 (RS-232 / RS-485 TMAP to transponder/EFIS), and COM2 (GDL-90 TX + WAAS GPS RX). Factory harness UAV-1001010-001 uses M22759/11 22 AWG White wires.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Ground — Power & signal ground (20-24 AWG, < 0.5 ohm power impedance; factory harness UAV-1001010-001 uses M22759/11 22 AWG White wire; mates w/ Molex 0436450600, pins 0462350001, Sec 7.5 p.15)."
+            },
+            {
+              "number": "2",
+              "label": "Aircraft Power",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Aircraft Power (11-33 VDC). Use 1A circuit breaker (or 3A gang CB when combined with SkyFYX on same circuit). Power impedance < 0.5 ohm (Sec 7.5-7.7 pp.15-16)."
+            },
+            {
+              "number": "3",
+              "label": "COM1 TX / 485A",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "COM1 TX (RS-232 Out / RS-485 A(-), default 38400 bps 81O TMAP). Connects to EFIS RS-232 In / RS-485 A or Trig TC20/TT2x Pin 2 TMAP A (Sec 7.5 p.15, App A pp.30-31)."
+            },
+            {
+              "number": "4",
+              "label": "COM1 RX / 485B",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "COM1 RX (RS-232 In / RS-485 B(+), default 38400 bps 81O TMAP or 9600 81N GTX/SL70/STX165). Receives Mode/Altitude/Squawk/Ident from transponder or EFIS (Sec 7.5 p.15, App A pp.30-31)."
+            },
+            {
+              "number": "5",
+              "label": "COM2 TX (GDL90)",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "COM2 TX (RS-232 Out, default 115200 bps 81N GDL 90). Outputs ADS-B Traffic & FIS-B Uplink Weather to EFIS (MGL, GRT, AFS, AV-20, etc., Sec 5.3 p.10, Sec 7.5 p.15)."
+            },
+            {
+              "number": "6",
+              "label": "COM2 RX (GPS)",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "COM2 RX (RS-232 In, default 115200 bps 81N NMEA or 9600 bps Garmin ADS-B+). Receives WAAS GPS position from SkyFYX Pin 3 COM1 TX, Garmin GPS-20A Pin 5, GRT SafeFly Pin 3, or Dynon SV-GPS-2020 (Sec 7.5 p.15, App A p.32)."
+            }
+          ]
+        },
+        {
+          "id": "uat-sma",
+          "label": "UAT Antenna (SMA)",
+          "shortName": "UAT SMA",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "SMA Female 50-Ohm Coax (Supplied w/ SMA-BNC Adapter UAV-1001011-001)",
+          "notes": "978 MHz UAT antenna connection (connects to UAT monopole antenna UAV-1001009-001 or standard 978/1090 MHz transponder blade antenna).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "UAT RF",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "978 MHz UAT RF Antenna In/Out (50 ohm coax, Sec 5.3 p.10, Sec 7.8 p.17)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uavionix-skyfyx",
+      "systemId": "uavionix",
+      "name": "uAvionix SkyFYX WAAS GPS Receiver",
+      "shortName": "SkyFYX GPS",
+      "subtitle": "TSO-Compliant WAAS GNSS ADS-B Position Source",
+      "category": "Navigation",
+      "isMain": false,
+      "color": "#0284c7",
+      "description": "Remote WAAS GNSS position source with integrated RAIM processor (P/N UAV-1000969-001; Wiring Harness UAV-1001010-001; GPS Antenna UAV-1001106-001). Outputs 115200 bps 81N NMEA position data on COM1 TX directly to echoUAT COM2 RX (Pin 6).",
+      "manualRef": "UAV-1001102-001 Rev A: Sec 5.4-5.5 (p.10), Sec 7.4-7.7 (pp.13-14), Appendix A (p.18)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (6-Pin)",
+          "shortName": "Molex 6",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "Molex Micro-Fit 3.0 6-Pin (Mates w/ Molex 0436450600, Pins 0462350001; Harness UAV-1001010-001)",
+          "notes": "11-33 VDC power (1A CB, or 3A gang CB shared w/ echoUAT) and RS-232 COM1 TX (Pin 3) to echoUAT COM2 RX (Pin 6). Factory harness uses M22759/11 22 AWG White wire.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Ground — Power & RS-232 signal ground (factory harness UAV-1001010-001 M22759/11 22 AWG White; mates w/ Molex 0436450600, pins 0462350001, Sec 7.5 p.13, App A p.18)."
+            },
+            {
+              "number": "2",
+              "label": "Aircraft Power",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Aircraft Power (11-33 VDC). Share 3A gang circuit breaker with echoUAT or use dedicated 1A CB; power line impedance < 0.5 ohm (Sec 7.5-7.7 pp.13-14, echoUAT Sec 7.5 p.15)."
+            },
+            {
+              "number": "3",
+              "label": "COM1 TX (NMEA)",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "COM1 TX (RS-232 Out, default 115200 bps 81N NMEA WAAS GPS position). Connects directly to echoUAT Pin 6 (COM2 RX) via 300 mm interconnect harness (Sec 7.5 p.13, App A p.18)."
+            },
+            {
+              "number": "4",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connection (Sec 7.5 p.13)."
+            },
+            {
+              "number": "5",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connection (Sec 7.5 p.13)."
+            },
+            {
+              "number": "6",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connection (Sec 7.5 p.13)."
+            }
+          ]
+        },
+        {
+          "id": "gps-sma",
+          "label": "GPS Antenna (SMA)",
+          "shortName": "GPS SMA",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "SMA Female 50-Ohm Coax (Connects to GPS Antenna UAV-1001106-001)",
+          "notes": "WAAS GPS L1 antenna input (connects to supplied GPS antenna UAV-1001106-001).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "GPS RF In",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "WAAS GPS RF Antenna Input (Sec 5.5 p.10, Sec 7.4 p.13)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uavionix-tailbeaconx",
+      "systemId": "uavionix",
+      "name": "uAvionix tailBeaconX-EXP Mode S ES Transponder",
+      "shortName": "tailBeaconX-EXP",
+      "subtitle": "Tail-Mount 1090ES Mode S Transponder + WAAS GPS + LED Position Light",
+      "category": "Transponder / ADS-B",
+      "isMain": true,
+      "color": "#ea580c",
+      "description": "Tail-mounted 1090 MHz Mode S Extended Squitter (ES) ADS-B Out transponder (P/N UAV-1003500-001) integrating WAAS/SBAS GPS, 1090 MHz antenna, and rear white LED position light. Controlled via RS-232 (2400 bps 81N UCP / SL-70 / STX165R) by uAvionix AV-30-E, AV-20-E, or compatible EFIS (GRT / MGL).",
+      "manualRef": "UAV-1003598-001 Rev A: Sec 6.4.1 (p.14), Sec 7.5-7.7 (pp.20-25); AV-30-E UAV-1004234-001 Rev G Fig 7/8 & Fig 26 (p.76)",
+      "connectors": [
+        {
+          "id": "pigtail",
+          "label": "4-Wire Pigtail",
+          "shortName": "4-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "P/N UAV-1003500-001 Integrated 4-Wire Flying Lead (RD / BK / OR / GY)",
+          "notes": "Connect RD to switched position light power (9-33 VDC), BK to airframe/battery ground, and OR/GY via 24 AWG shielded twisted pair (shield grounded locally) to AV-30-E (pins 5/4), AV-20-E (pins 4/3), or EFIS RS-232 TX.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power (Pos Lt)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "RD (Red) — Switched Position Light Power (+9 to +33 VDC; 0.5A max @ 14V, 0.25A max @ 28V; < 0.5 ohm impedance). Connect to switched tail position light breaker/wire via environmental splice (Sec 6.4.1 p.14, Sec 7.5 pp.20-21, Fig 7.7.2.1/7.7.3.1 pp.24-25)."
+            },
+            {
+              "number": "2",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "BK (Black) — Aircraft / Battery Ground (Sec 7.5 p.21, Figs pp.24-25)."
+            },
+            {
+              "number": "3",
+              "label": "RXD (Control)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "OR (Orange) — Control Head / EFIS RS-232 RXD (2400 bps 81N UCP / SL-70 / STX165R). Connects via 24 AWG shielded twisted pair to AV-30-E Pin 5 (TXD), AV-20-E Pin 4 (TXD), or compatible EFIS RS-232 TX (Sec 7.5-7.7 pp.20-25)."
+            },
+            {
+              "number": "4",
+              "label": "TXD (Status)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "GY (Gray) — Control Head RS-232 TXD (status/GPS output). Connects via 24 AWG shielded twisted pair to AV-30-E Pin 4 (RXD) or AV-20-E Pin 3 (RXD); can also parallel to second AV-30-E Pin 2 (GPS Input, BCNX GPS) (Sec 7.7 pp.24-25, AV-30-E Fig 26 p.76)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uavionix-skybeacon",
+      "systemId": "uavionix",
+      "name": "uAvionix skyBeacon TSO ADS-B Out",
+      "shortName": "skyBeacon TSO",
+      "subtitle": "Left Wingtip LED Nav/Strobe + 978 UAT ADS-B Out + WAAS GPS",
+      "category": "Transponder / ADS-B",
+      "isMain": true,
+      "color": "#ea580c",
+      "description": "Left wingtip-mounted 978 MHz UAT ADS-B Out transmitter (P/N UAV-1001856-( )) with integrated WAAS GPS, pressure altitude encoder, power-line Mode C transcoder, and LED forward red position & anti-collision strobe light. Replaces standard Grimes-style left wingtip position light using existing lighting circuits.",
+      "manualRef": "UAV-1001421-001 Rev H: Sec 6.7.1 (p.17), Sec 7.1 & 7.3-7.4 (pp.23-24)",
+      "connectors": [
+        {
+          "id": "pigtail",
+          "label": "3-Wire Pigtail",
+          "shortName": "3-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "P/N UAV-1001856-( ) Integrated 3-Wire Flying Lead (Red / Yellow / Black; Splices UAV-1001487-001)",
+          "notes": "Red = switched position light power (9-33 VDC), Yellow = switched 14/28V strobe power (NEVER high-voltage strobe pack), Black = battery/airframe ground. Do NOT seal wire exit bundle (static pressure sensing port).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Nav Light PWR",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Red wire — Switched Left Position Light Power (+9 to +33 VDC; 0.5A max @ 14V, 0.25A max @ 28V; < 0.5 ohm impedance). Uses existing position light circuit breaker (Sec 6.7.1 p.17, Sec 7.3-7.4 pp.23-24)."
+            },
+            {
+              "number": "2",
+              "label": "Strobe Power",
+              "awg": "20",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Yellow wire — Switched Anti-Collision Strobe Power (+14/28 VDC direct). WARNING: Must be connected directly to 14/28V aircraft power, NEVER to a high-voltage strobe power supply (Sec 7.3 pp.23-24)."
+            },
+            {
+              "number": "3",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black wire — Battery / Airframe Ground (recommended to connect to battery ground even if grounded via mounting screws; do not seal wire exit bundle as it serves as static pressure sensing port, Sec 7.3 pp.23-24)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

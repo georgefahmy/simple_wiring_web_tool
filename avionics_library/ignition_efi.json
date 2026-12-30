@@ -1,0 +1,2445 @@
+{
+  "system": {
+    "id": "ignition-efi",
+    "name": "Electronic Ignition & EFI (P-Mag / SDS / SureFly / Plasma / Electroair)",
+    "shortName": "Ignition & EFI",
+    "manufacturer": "E-MAG / SDS / SureFly / Light Speed / Electroair",
+    "description": "Experimental electronic ignition and EFI systems including E-MAG P-Mag 114, SDS CPI-2 & EM-6/EM-5 EFI, SureFly SIM4P/SIM4N/SIM6C/SIM6L, Light Speed Plasma III CDI, and Electroair EIS-41000.",
+    "color": "#dc2626",
+    "category": "supplemental",
+    "manualTitle": "E-MAG Series P114 Installation & Operating Guide (LC 114.33); SDS CPI-2 Manual (Rev 32) & Pinouts (Nov 6/19), EM-6 Aircraft Manual (Ver 14.10), EM-5 Aero Manual (v31 Rev 4) & Pinouts (Feb 26/18); SureFly SIM4P (SF1001 Rev B), SIM4N (SF1002), SIM6C (SF1003), & ICA (SF1005 Rev IR); Light Speed Engineering Plasma II/II+/III Manual (20130317), PL2INPUT.DRW (Rev F), PL2PLUS.DRW (Rev C), & Dual Ignition Indicator Lights (Rev 1.4); Electroair IM EIS-41000 (Rev 11) & EIS Section III Installation Manual",
+    "manualRevision": "Official Manufacturer PDFs"
+  },
+  "components": [
+    {
+      "id": "ign-emag-p114",
+      "systemId": "ignition-efi",
+      "name": "E-MAG / P-MAG 114 Series (P114-L4 / P114-C4)",
+      "shortName": "P-MAG 114",
+      "subtitle": "Self-Powered Electronic Ignition (4-Cyl)",
+      "category": "Ignition / EFI",
+      "isMain": true,
+      "color": "#dc2626",
+      "description": "Experimental 4-cylinder electronic ignition module (P114-L4 Lycoming / P114-C4 Continental O-200; pin-compatible with Series 113 on 12V buses). Features an internal permanent-magnet alternator that self-powers above ~700-800 RPM, internal MAP sensor (1/8 in. barb w/ pulse dampener), wasted-spark dual-coil output (Cyl 1&2, 3&4), digital tach output, and RS-232 com port (EICAD / EICommander).",
+      "manualRef": "E-MAG Series P114 Installation & Operating Guide (Manual Version LC 114.33, Dec 2023) pp. 5-7, 17-18, 20, 25",
+      "connectors": [
+        {
+          "id": "ctrl-6p",
+          "label": "Control Plug 6P",
+          "shortName": "CTRL 6P",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "Removable 6-pin screw cage-clamp Control Plug with self-capturing anchor screws",
+          "notes": "Power (Pin 5) and Ground (Pin 1) must be 18 AWG; other wires 20 AWG (16 AWG direct to battery recommended for long rear-battery runs). NEVER fire without all HV spark plug loops connected. Shower-of-sparks / vibrator starting aids are NOT compatible and will damage the E-MAG. Blast tube cooling is mandatory (case temp < 200F). Power test via 3-5A switchable CB or momentary NC pushbutton.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ground (G)",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Terminal #1 (G): Connect to nearby engine case ground (18 AWG). Essential for bus power and tach signal circuits; do NOT rely on mechanical ignition mount for ground (LC 114.33 pp. 5, 17, 20)."
+            },
+            {
+              "number": "2",
+              "label": "Control (Rx)",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal #2 (Rx): RS-232 serial com port receive; jumper IN to Terminal #3 reduces variable advance range by 4.2 deg from factory default, or wire Terminals #2 & #3 to external RS-232 serial device (PC EICAD / EICommander) to adjust Advance Shift, Max Advance, Max RPM, or Tach PPR (LC 114.33 pp. 5, 11, 17, 25)."
+            },
+            {
+              "number": "3",
+              "label": "Control (Tx)",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal #3 (Tx): RS-232 serial com port transmit; jumper IN to Terminal #2 for -4.2 deg advance shift, or wire Terminals #2 & #3 to external RS-232 serial device (PC EICAD / EICommander). Com port connection preempts manual Jumper IN (LC 114.33 pp. 5, 11, 17, 25)."
+            },
+            {
+              "number": "4",
+              "label": "P-Lead (K)",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal #4 (K): Ignition kill switch (P-lead). Ground via rotary key switch or toggle switch to turn ignition OFF; un-ground (open) to turn ON. Shielding not required (if reusing shielded mag P-lead, trim shield clean). Remove key switch starting block jumpers for starting ignitions (LC 114.33 pp. 5-6, 17)."
+            },
+            {
+              "number": "5",
+              "label": "Power +14/28V",
+              "awg": "18",
+              "breaker": "3-5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Terminal #5 (B): 14 to 28 VDC aircraft bus (Series 114 rated 10-58V; early Series 113 <= V16 rated 12V only) via 3-5A switchable CB or 3-5A fuse + momentary NC power test switch. Draws <0.5A normal, <1.0A if internal alternator inop, ~40 mA awake idle. Pull breaker before connecting ground battery charger (LC 114.33 pp. 5-6, 17, 20)."
+            },
+            {
+              "number": "6",
+              "label": "Tach Out (T)",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal #6 (T): Courtesy digital tach output: 10-12V square wave (~2 ms pulse, built-in 2.2k ohm pull-up resistor), 2 pulses/rev default (1 PPR configurable). Optional included Zener shift diode reduces output to 5V if required. Active even when P-lead is OFF/grounded; remove magneto 30k ohm P-lead resistor on EMS inputs (LC 114.33 pp. 5-6, 17, 20)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-sds-cpi2",
+      "systemId": "ignition-efi",
+      "name": "SDS CPI-2 Electronic Ignition ECU",
+      "shortName": "SDS CPI-2",
+      "subtitle": "Crank-Triggered Electronic Ignition (4/6/8-Cyl)",
+      "category": "Ignition / EFI",
+      "isMain": true,
+      "color": "#dc2626",
+      "description": "Simple Digital Systems (SDS) CPI-2 crank-triggered electronic ignition controller for 4, 6, and 8-cylinder experimental aircraft engines (available as single-board or dual-board redundant ECU). Features internal MAP sensor vacuum port, automatic backup battery failover, Hall-effect crank trigger, 12-16V square wave tach output, aural warning intercom jack, RS-232 logging jack, and DB-9 programmer interface.",
+      "manualRef": "SDS CPI-2 Manual Rev 32 (pp. 4-7) & SDS CPI-2 Ignition Pin Outs (Nov. 6/19)",
+      "connectors": [
+        {
+          "id": "molex-2p-batt",
+          "label": "Backup Batt 2P",
+          "shortName": "BATT 2P",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "2-Pin Molex connector (leftmost on CPI-2 enclosure)",
+          "notes": "Connects to dedicated 12V AGM backup battery (or existing backup battery) via 15A ATC fuse mounted close to battery. Do NOT switch backup battery power (off-state draw is 1.6 uA single / 3.2 uA dual). If backup battery powers other devices, connect battery minus to airframe ground bus (Rev 32 p. 6).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Backup Batt -",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Backup battery negative (Black). Dual-board ECUs have two 2-pin backup battery harnesses (SDS CPI-2 Pinout; Rev 32 p. 4, 6)."
+            },
+            {
+              "number": "2",
+              "label": "Backup Batt +",
+              "awg": "18",
+              "breaker": "15A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Backup battery positive (Red) via 15A ATC fuse mounted close to battery; do not switch (SDS CPI-2 Pinout; Rev 32 p. 4, 6)."
+            }
+          ]
+        },
+        {
+          "id": "molex-12p-coil",
+          "label": "Coil Harness 12P",
+          "shortName": "COIL 12P",
+          "presetId": "custom",
+          "layout": "dual-grid",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "12-Position White Molex Coilpack Harness Plug",
+          "notes": "Pin 12 Red 18 AWG high-current +12V coil power MUST be switched via a double-pole switch paired with 14P Pin 14 Purple CPU power, through a 10-15A conventional fuse/breaker (VP-X electronic breaker NOT recommended due to millisecond coil current spikes of 4-8A; keep Red 18ga separated from audio/sensor wires). Single-board CPI-2 driving two coilpacks populates the upper row (Pins 7-11) identically (Rev 32 pp. 4-5, 7).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Coil Pack GND",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Coil pack ground output (Black) to ignition coilpack harness (SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            },
+            {
+              "number": "2",
+              "label": "Coil Pack +12V",
+              "awg": "18",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Coil pack +12V power output (Red) to ignition coilpack (internally fused on CPI-2 PCB; Rev 32 pp. 4-5, 7)."
+            },
+            {
+              "number": "3",
+              "label": "Coil Ch 1 Trig",
+              "awg": "20",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Coil channel 1 spark trigger (Orange) for 4, 6, and 8-cylinder coilpack (SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            },
+            {
+              "number": "4",
+              "label": "Coil Ch 2 Trig",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Coil channel 2 spark trigger (White) for 4, 6, and 8-cylinder coilpack (SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            },
+            {
+              "number": "5",
+              "label": "Coil Ch 3 Trig",
+              "awg": "20",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Coil channel 3 spark trigger (Blue) for 6 and 8-cylinder coilpack (SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            },
+            {
+              "number": "6",
+              "label": "Chassis Ground",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Main ECU chassis ground (Black). Connect to dedicated lug on airframe grounding bus; do NOT ground to engine block (Rev 32 pp. 4-5)."
+            },
+            {
+              "number": "7",
+              "label": "Coil 2 GND / NC",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Upper row Pin 7: Coil pack #2 ground (Black) on single-board dual-coilpack installations; unused on single-coilpack/dual-board (Rev 32 p. 7)."
+            },
+            {
+              "number": "8",
+              "label": "Coil 2 +12V / NC",
+              "awg": "18",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Upper row Pin 8: Coil pack #2 +12V power (Red) on single-board dual-coilpack installations; unused otherwise (Rev 32 p. 7)."
+            },
+            {
+              "number": "9",
+              "label": "Coil 2 Ch1 / NC",
+              "awg": "20",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Upper row Pin 9: Coil pack #2 Channel 1 (Orange) on single-board dual-coilpack installations; unused otherwise (Rev 32 p. 7)."
+            },
+            {
+              "number": "10",
+              "label": "Coil 2 Ch2 / NC",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Upper row Pin 10: Coil pack #2 Channel 2 (White) on single-board dual-coilpack installations; unused otherwise (Rev 32 p. 7)."
+            },
+            {
+              "number": "11",
+              "label": "Coil Ch 4 (8-Cyl)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Upper row Pin 11: Gray spark trigger for 8-cylinder Channel 4 only (or Coil pack #2 Ch 3 Blue on 6-cyl single-board dual-coil; Rev 32 p. 7)."
+            },
+            {
+              "number": "12",
+              "label": "Hi-Curr +12V In",
+              "awg": "18",
+              "breaker": "10-15A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "High-current +12V coilpack power input (Red 18 AWG) from Main Bus via 10-15A conventional breaker/fuse and double-pole switch (paired with 14P Pin 14 Purple). VP-X NOT recommended (SDS CPI-2 Pinout; Rev 32 pp. 4-5)."
+            }
+          ]
+        },
+        {
+          "id": "db9-prog",
+          "label": "Programmer DB9",
+          "shortName": "DB9 PROG",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "DE-9 Female on CPI-2 enclosure (generic straight-through DB-9 cable to SDS Programmer)",
+          "notes": "Connects to SDS Programmer via generic straight-through DB-9 cable. Dual-board CPI-2 has one DB-9 port with internal switching board to access both Primary (A) and Backup (B) boards via PROG key (Rev 32 p. 7).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Prog Data 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 1 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "2",
+              "label": "Prog Data 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 2 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "3",
+              "label": "Prog Data 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 3 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "4",
+              "label": "Prog Data 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 4 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "5",
+              "label": "Prog Data 5",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 5 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "6",
+              "label": "Prog Data 6",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 6 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "7",
+              "label": "Prog Data 7",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 7 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "8",
+              "label": "Prog Data 8",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 8 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            },
+            {
+              "number": "9",
+              "label": "Prog Data 9",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 9 to SDS Programmer cable (SDS CPI-2 Pinout; Rev 32 p. 7)."
+            }
+          ]
+        },
+        {
+          "id": "molex-14p-main",
+          "label": "Main Harness 14P",
+          "shortName": "MAIN 14P",
+          "presetId": "custom",
+          "layout": "dual-grid",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "14-Position White Molex Main Harness Plug",
+          "notes": "Houses CPU power (Pin 14 Purple 2-5A), redundant chassis ground (Pin 7 Black), 12-16V square wave tach output (Pin 3 Green), L/R mag-check kill inputs (Pins 1 Gray & 8 Yellow), and SW V2.8+ cranking starter input (Pin 10 Brown). Always switch BOTH Purple (14P-14) and Red (12P-12) together on a double-pole switch (Rev 32 pp. 4-6).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Key SW Term L",
+              "awg": "20",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Gray 20 AWG: Connects to Terminal L on aircraft key switch (or toggle kill switch to ground) for runup/mag check (SDS CPI-2 Pinout; Rev 32 pp. 4-5)."
+            },
+            {
+              "number": "2",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "3",
+              "label": "Tach Out 12V",
+              "awg": "20",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green 20 AWG: 12-16V square wave tach output (built-in pull-up; equals backup battery voltage on failover). Direct to Garmin G3X J243-8 (backup J243-6), AFS 5000 Pin 33, Dynon SkyView Pin 32/33 Standard RPM (MUST remove 30k ohm magneto resistor) (Rev 32 p. 6)."
+            },
+            {
+              "number": "4",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "5",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "6",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "7",
+              "label": "Chassis Ground 2",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black: Redundant 2nd ECU chassis ground. Connect to separate lug on airframe grounding bus; do NOT ground to engine block (SDS CPI-2 Pinout; Rev 32 pp. 4-5)."
+            },
+            {
+              "number": "8",
+              "label": "Key SW Term R",
+              "awg": "20",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Yellow 20 AWG: Connects to Terminal R on aircraft key switch (or toggle kill switch to ground) for dual-coilpack / dual-board runup/mag check; omit on single-board single-coilpack (SDS CPI-2 Pinout; Rev 32 pp. 4-5)."
+            },
+            {
+              "number": "9",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "10",
+              "label": "Starter +12V",
+              "awg": "20",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "Brown 20 AWG (SW V2.8+, optional/highly recommended): Connect to +12V when cranking (starter button or starter main solenoid wire). Ensure starter/master solenoids have flyback diodes (Rev 32 pp. 4, 6)."
+            },
+            {
+              "number": "11",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "12",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "13",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unpopulated cavity in 14-pin Main Harness Molex."
+            },
+            {
+              "number": "14",
+              "label": "CPU Power +12V",
+              "awg": "20",
+              "breaker": "2-5A",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Purple 20 AWG: Low-current (<200 mA) Main Bus +12V CPU power via 2-5A fuse/breaker and double-pole switch paired with 12P Pin 12 Red wire (SDS CPI-2 Pinout; Rev 32 pp. 4-5)."
+            }
+          ]
+        },
+        {
+          "id": "molex-4p-hall",
+          "label": "Hall Sensor 4P",
+          "shortName": "HALL 4P",
+          "presetId": "custom",
+          "layout": "dual-grid",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "4-Position White Molex Hall Sensor Plug",
+          "notes": "Keep Hall sensor cable >= 2 in. away from spark plug wires; do not add a firewall disconnect. On dual-board CPI-2: Green-marked Hall cable -> Primary (A) upper board; Red-marked Hall cable -> Backup (B) lower board (Rev 32 p. 7).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Hall Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Hall sensor ground (Lower Right Blue stripe wire in 4-cond Hall cable; SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            },
+            {
+              "number": "2",
+              "label": "Hall Trigger",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Hall sensor trigger signal (Lower Left All White wire in 4-cond Hall cable; SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            },
+            {
+              "number": "3",
+              "label": "Hall +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Hall sensor +5V supply (Upper Right Orange stripe wire in 4-cond Hall cable; SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            },
+            {
+              "number": "4",
+              "label": "Hall Synch",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Hall sensor synch signal (Upper Left Green stripe wire in 4-cond Hall cable; SDS CPI-2 Pinout; Rev 32 pp. 4, 7)."
+            }
+          ]
+        },
+        {
+          "id": "audio-35mm",
+          "label": "Audio Out 3.5mm",
+          "shortName": "AUDIO",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "3.5mm Audio Jack (with adjacent Audio Volume trim pot)",
+          "notes": "Aural warning output to aircraft intercom / audio panel unswitched alert input (SDS CPI-2 Pinout; Rev 32 p. 4).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Audio Alert Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "3.5mm Tip: Aural warning audio output to intercom / audio panel."
+            },
+            {
+              "number": "2",
+              "label": "Audio Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "3.5mm Sleeve: Audio ground return."
+            }
+          ]
+        },
+        {
+          "id": "rs232-35mm",
+          "label": "RS-232 Log 3.5mm",
+          "shortName": "RS232",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "3.5mm Serial Jack",
+          "notes": "RS-232 serial data output to PC or SDS Data Logger (SDS CPI-2 Pinout; Rev 32 p. 4).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RS-232 TX Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "3.5mm Serial Tip/Ring: RS-232 data logging output to PC / SDS Logger."
+            },
+            {
+              "number": "2",
+              "label": "RS-232 Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "3.5mm Sleeve: RS-232 serial ground."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-sds-em6-ecu",
+      "systemId": "ignition-efi",
+      "name": "SDS EM-6 / EM-5 Aviation EFI ECU",
+      "shortName": "SDS EM-6/EM-5",
+      "subtitle": "Electronic Fuel Injection & Ignition ECU (4/6/8-Cyl)",
+      "category": "Ignition / EFI",
+      "isMain": true,
+      "color": "#dc2626",
+      "description": "Simple Digital Systems (SDS) EM-6 and EM-5 Aviation Electronic Fuel Injection & Multi-Coil Ignition ECU for 4, 6, and 8-cylinder experimental engines (single or dual-board redundant). Shares identical DB-25 main harness and DB-9 Hall sensor pinouts across EM-5 and EM-6, plus 16-pin White Molex injector drive / options connector and DB-9 programmer port. Uses resistor spark plugs and radio suppression plug wires ONLY.",
+      "manualRef": "SDS EM-6 Aircraft Manual Ver 14.10 (pp. 30-31, 70-71, 77-78), SDS EM-5 Aero Manual v31 Rev 4 (pp. 13-14), & EM-5 Aviation ECU Pinouts (Feb 26/18)",
+      "connectors": [
+        {
+          "id": "db25-main",
+          "label": "Main Harness DB25",
+          "shortName": "DB25",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Main Harness Connector (sheathed cables: 2-cond Wht/Blu; 3-cond Org/Wht/Blu)",
+          "notes": "ECU current draw 0.08-0.13A (Switched +12V Pin 1). NEVER ground ECU to engine block (ground to airframe grounding bus; never put a switch in any ground circuit). VP-X electronic circuit breakers are NOT recommended for SDS coil packs or injectors due to millisecond current transients (EM-6 p. 78).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Switched +12V",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Switched 12V power ECU, Red 20 ga (0.08-0.13A nominal draw; EM-6 p. 70-71; EM-5 Pinout)."
+            },
+            {
+              "number": "2",
+              "label": "TPS +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Throttle Position Sensor (TPS) +5V supply (3-conductor sheathed cable: Orange +5V; EM-6 p. 71)."
+            },
+            {
+              "number": "3",
+              "label": "Mixture Knob +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Cockpit Mixture Knob +5V supply (3-conductor sheathed cable: Orange +5V; EM-6 p. 71)."
+            },
+            {
+              "number": "4",
+              "label": "MAP +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "MAP sensor +5V supply (3-conductor sheathed cable: Orange +5V; EM-6 p. 71)."
+            },
+            {
+              "number": "5",
+              "label": "Future Use",
+              "awg": "20",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "Future use, Brown (Not used on EM-5; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "6",
+              "label": "MAP Signal",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "MAP sensor signal input (3-conductor sheathed cable: White signal; EM-6 p. 71)."
+            },
+            {
+              "number": "7",
+              "label": "Air Temp +",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Intake Air Temp (IAT) sensor + (2-conductor sheathed cable: White +; EM-6 p. 71)."
+            },
+            {
+              "number": "8",
+              "label": "Coil Trig 8C ChA",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Coil trigger 8-cyl Channel A (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "9",
+              "label": "Coil Trig Ch A",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Coil trigger 4-cyl / 6-cyl Channel A, 8-cyl Channel C (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "10",
+              "label": "Coil Trig 6C ChB",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Coil trigger 6-cyl Channel B, 8-cyl Channel D (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "11",
+              "label": "Coil Trig Ch B/C",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Coil trigger 4-cyl Channel B, 6-cyl Channel C, 8-cyl Channel B (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "12",
+              "label": "Tach Out 5V",
+              "awg": "20",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "5V tach output, Green 20 ga (low-voltage RPM input for EFIS/EMS; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "13",
+              "label": "Starter / LOP In",
+              "awg": "20",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue 20 ga: On EM-6 SW V36.0+ connect to Starter solenoid (+12V when cranking; fit flyback diodes on solenoids). On EM-5 / older EM-6 (1st-gen 3-1/8 in. programmer): Ignition advance / LOP toggle switch enable input (EM-6 p. 71, 79; EM-5 Pinout)."
+            },
+            {
+              "number": "14",
+              "label": "Mixture Knob GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Mixture knob ground (3-conductor sheathed cable: Blue ground; EM-6 p. 71)."
+            },
+            {
+              "number": "15",
+              "label": "MAP Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "MAP sensor ground (3-conductor sheathed cable: Blue ground; EM-6 p. 71)."
+            },
+            {
+              "number": "16",
+              "label": "Air Temp GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Air temp (IAT) sensor ground (2-conductor sheathed cable: Blue ground; EM-6 p. 71)."
+            },
+            {
+              "number": "17",
+              "label": "Engine Temp GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Engine temp (CHT/coolant) sensor ground (2-conductor sheathed cable: Blue ground; EM-6 p. 71)."
+            },
+            {
+              "number": "18",
+              "label": "ECU Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "ECU ground, Black 20 ga. Connect permanently to airframe grounding bus (NEVER engine block; bad Pin 18 ground can flood engine with fuel; EM-6 p. 71, 76-77)."
+            },
+            {
+              "number": "19",
+              "label": "Mixture Knob Sig",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Mixture knob signal input (-49% to +49% trim; 3-conductor sheathed cable: White signal; EM-6 p. 71-72)."
+            },
+            {
+              "number": "20",
+              "label": "Engine Temp +",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Engine temp sensor + (2-conductor sheathed cable: White +; EM-6 p. 71)."
+            },
+            {
+              "number": "21",
+              "label": "TPS Signal",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Throttle Position Sensor (TPS) signal input (3-conductor sheathed cable: White signal; EM-6 p. 71)."
+            },
+            {
+              "number": "22",
+              "label": "Tach Out 12V",
+              "awg": "20",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "12V tach output, Yellow 20 ga (standard 12V RPM input for EFIS/EMS; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "23",
+              "label": "Future Use",
+              "awg": "20",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Future use, Purple (Not used on EM-5; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "24",
+              "label": "O2 Sensor In",
+              "awg": "20",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "O2 / wideband AFR sensor input (e.g. AEM 30-0310), Gray 20 ga (EM-6 p. 71, 79; EM-5 Pinout)."
+            },
+            {
+              "number": "25",
+              "label": "TPS Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "TPS ground (3-conductor sheathed cable: Blue ground; EM-6 p. 71)."
+            }
+          ]
+        },
+        {
+          "id": "molex-16p-inj",
+          "label": "Injector & Opt 16P",
+          "shortName": "INJ 16P",
+          "presetId": "custom",
+          "layout": "dual-grid",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "16-Position White Molex Injector Drive & Options Connector",
+          "notes": "Pins 8 & 16 black ground wires MUST connect to separate dedicated airframe ground bus lugs with no shared wires (even if used for ignition-only). Single-ECU injector supply side uses individual 5A fuses/breakers per injector (4x5A on 4-cyl, 6x5A on 6-cyl) to +12V Main Bus (EM-6 pp. 30-31; EM-5 pp. 13-14).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Wideband/FP Rly",
+              "awg": "20",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Optional Orange 20 ga ground-switched relay trigger: recommended for Wideband O2 30s delay heater relay (Setup Molex Pin1: 0/30/60/120s). Fuel pump relay function NOT recommended for aviation (EM-6 pp. 30-31)."
+            },
+            {
+              "number": "2",
+              "label": "Fuel Flow Out",
+              "awg": "20",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "Optional Brown 20 ga fuel flow ground-pulse output to EFIS/totalizer (GRT and MGL may require a pull-up resistor to +V; EM-6 p. 30; EM-5 pp. 13-14)."
+            },
+            {
+              "number": "3",
+              "label": "RPM Switch Out",
+              "awg": "20",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Optional Purple 20 ga ground-switched RPM switch output (drive transistor to relay coil; fit 6A100 flyback diode for solenoids; EM-6 p. 31)."
+            },
+            {
+              "number": "4",
+              "label": "Inj Cyl 4 (Trim)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "4-cyl w/ Cylinder Trim: White 20 ga injector drive to Cyl #4 (6-cyl: White to Cyl #5; EM-5 p. 14)."
+            },
+            {
+              "number": "5",
+              "label": "Inj Cyl 3 (Trim)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "4-cyl w/ Cylinder Trim: Green 20 ga injector drive to Cyl #3 (6-cyl: Red to Cyl #3; EM-5 p. 14)."
+            },
+            {
+              "number": "6",
+              "label": "Inj Cyl 2 (Trim)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "4-cyl w/ Cylinder Trim: Red 20 ga injector drive to Cyl #2 (4-cyl std: Green to Cyl #3; 6-cyl: Red/Black; EM-5 pp. 13-14)."
+            },
+            {
+              "number": "7",
+              "label": "Inj Cyl 1 Drive",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "4-cyl Single ECU: Black 20 ga injector drive to Cyl #1 (6-cyl: Black to Cyl #1; EM-6 p. 31; EM-5 pp. 13-14)."
+            },
+            {
+              "number": "8",
+              "label": "Inj Ground 1",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "ECU injector drive ground #1 (18 ga Black). Connect to dedicated airframe ground bus lug with no other wires shared; required even if ignition-only (EM-6 p. 30; EM-5 pp. 13-14)."
+            },
+            {
+              "number": "9",
+              "label": "Closed Loop SW",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Optional White 20 ga Closed Loop Enable switch input (ground via toggle switch to enable; highly recommended for quick O2 disable; Dual 4-cyl: Pri ECU only; Dual 6-cyl: both Pri & Bak; EM-6 p. 30)."
+            },
+            {
+              "number": "10",
+              "label": "Octane Retard SW",
+              "awg": "20",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Optional Yellow 20 ga Octane Ignition Retard switch input (ground via toggle switch to retard timing; Dual ECU: tie to both Pri & Bak ECUs; EM-6 p. 30)."
+            },
+            {
+              "number": "11",
+              "label": "Fault LED (-)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Panel-mount Check Engine / Fault LED negative (Black wire; connect LED Red wire to +12V via 2A breaker; built into mid-2025+ Aero programmers; EM-6 p. 30, 72)."
+            },
+            {
+              "number": "12",
+              "label": "Inj Cyl 6 (6-Cyl)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "6-cyl Single ECU: White 20 ga injector drive to Cyl #6 (EM-5 p. 14)."
+            },
+            {
+              "number": "13",
+              "label": "Inj Cyl 4 (6-Cyl)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "6-cyl Single ECU: Red 20 ga injector drive to Cyl #4 (EM-5 p. 14)."
+            },
+            {
+              "number": "14",
+              "label": "Inj Cyl 4 / 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "4-cyl Single ECU: White 20 ga injector drive to Cyl #4 (6-cyl Single ECU: Black to Cyl #2; EM-6 p. 31; EM-5 pp. 13-14)."
+            },
+            {
+              "number": "15",
+              "label": "Inj Cyl 2 Drive",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "4-cyl Single ECU: Red 20 ga injector drive to Cyl #2 (EM-6 p. 31; EM-5 p. 13)."
+            },
+            {
+              "number": "16",
+              "label": "Inj Ground 2",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "ECU injector drive ground #2 (18 ga Black). Connect to separate dedicated airframe ground bus lug from Pin 8; required even if ignition-only (EM-6 p. 30; EM-5 pp. 13-14)."
+            }
+          ]
+        },
+        {
+          "id": "db9-hall",
+          "label": "Hall Sensor DB9",
+          "shortName": "HALL DB9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "DE-9 Female Hall Effect Crank Sensor Input",
+          "notes": "4-conductor sheathed Hall sensor cable: Orange = +5V (Pin 5), White = Trigger (Pin 4), Blue = Ground (Pin 3), Green = Synch (Pin 8). On Lycoming Dual ECU: Hall Green cable -> top/Primary ECU, Hall Red cable -> bottom/Backup ECU (EM-6 p. 71, 74; EM-5 Pinout).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused DB-9 pin (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "2",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused DB-9 pin (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "3",
+              "label": "Hall Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "DB-9 Pin 3: Hall sensor ground (4-cond sheathed cable: Blue; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "4",
+              "label": "Hall Trigger",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "DB-9 Pin 4: Hall sensor trigger signal (4-cond sheathed cable: White; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "5",
+              "label": "Hall +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "DB-9 Pin 5: Hall sensor +5V power (4-cond sheathed cable: Orange; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "6",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused DB-9 pin (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "7",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused DB-9 pin (EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "8",
+              "label": "Hall Synch",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "DB-9 Pin 8: Hall sensor synch signal (4-cond sheathed cable: Green; EM-6 p. 71; EM-5 Pinout)."
+            },
+            {
+              "number": "9",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused DB-9 pin (EM-6 p. 71; EM-5 Pinout)."
+            }
+          ]
+        },
+        {
+          "id": "db9-prog",
+          "label": "Programmer DB9",
+          "shortName": "PROG DB9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "DE-9 Female Programmer Data Port",
+          "notes": "Connects via straight-through DB-9 cable to SDS Aero Programmer (do not route with ignition/high-current wires; plug in BEFORE powering ECU). On Dual ECU, Primary ECU supplies programmer power (EM-6 p. 76).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Prog Data 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 1 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "2",
+              "label": "Prog Data 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 2 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "3",
+              "label": "Prog Data 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 3 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "4",
+              "label": "Prog Data 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 4 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "5",
+              "label": "Prog Data 5",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 5 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "6",
+              "label": "Prog Data 6",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 6 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "7",
+              "label": "Prog Data 7",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 7 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "8",
+              "label": "Prog Data 8",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 8 to SDS Aero Programmer (EM-6 p. 76)."
+            },
+            {
+              "number": "9",
+              "label": "Prog Data 9",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 9 to SDS Aero Programmer (EM-6 p. 76)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-sds-programmer",
+      "systemId": "ignition-efi",
+      "name": "SDS Aero Programmer / Display",
+      "shortName": "SDS Programmer",
+      "subtitle": "Panel-Mount Tuning & Gauge Interface (CPI-2 / EM-6 / EM-5)",
+      "category": "Ignition / EFI",
+      "isMain": false,
+      "color": "#dc2626",
+      "description": "Cockpit panel-mount programmer and real-time gauge display for SDS CPI-2, EM-5, and EM-6 ECUs. Connects to the ECU via a standard straight-through DB-9 data cable; mid-2025+ Aero programmers include a built-in Check Engine / Fault LED and dual-board PROG bank switching.",
+      "manualRef": "SDS CPI-2 Manual Rev 32 (p. 7) & SDS EM-6 Aircraft Manual Ver 14.10 (pp. 30, 76, 79)",
+      "connectors": [
+        {
+          "id": "db9-ecu",
+          "label": "ECU Data DB9",
+          "shortName": "ECU DB9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DE-9 Male (mates with straight-through DB-9 cable to CPI-2 / EM-6 / EM-5 Programmer port)",
+          "notes": "Always plug programmer cable into ECU BEFORE powering ECU ON (prevents LCD corruption). Keep cable routed away from spark plug wires and high-current ignition leads (EM-6 p. 76).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Prog Data 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 1 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "2",
+              "label": "Prog Data 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 2 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "3",
+              "label": "Prog Data 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 3 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "4",
+              "label": "Prog Data 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 4 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "5",
+              "label": "Prog Data 5",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 5 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "6",
+              "label": "Prog Data 6",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 6 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "7",
+              "label": "Prog Data 7",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 7 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "8",
+              "label": "Prog Data 8",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 8 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            },
+            {
+              "number": "9",
+              "label": "Prog Data 9",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Straight-through DB-9 pin 9 from SDS CPI-2 / EM-6 / EM-5 ECU Programmer port."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-surefly-sim",
+      "systemId": "ignition-efi",
+      "name": "SureFly SIM (SIM4P / SIM4N / SIM6C / SIM6L)",
+      "shortName": "SureFly SIM",
+      "subtitle": "Magneto-Replacement Electronic Ignition (4/6-Cyl)",
+      "category": "Ignition / EFI",
+      "isMain": true,
+      "color": "#dc2626",
+      "description": "FAA-certified / experimental electronic magneto-replacement ignition module: SIM4P (4-cyl impulse), SIM4N (4-cyl non-impulse), SIM6C (6-cyl Continental), and SIM6L (6-cyl Lycoming). Uses existing Slick-style ignition harness and aviation spark plugs, DIP-switch configurable fixed or MAP+RPM variable advance (up to 38 deg), synced to #1 compression TDC (0 deg). Requires constant 8.5-30 VDC power.",
+      "manualRef": "SureFly SF1001 Rev B (SIM4P, pp. 6, 8-11), SF1002 (SIM4N), SF1003 (SIM6C), & SF1005 Rev IR ICA (pp. 3-5)",
+      "connectors": [
+        {
+          "id": "sim-terms",
+          "label": "SIM Terminals",
+          "shortName": "TERMS",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "SureFly SIM Rear Housing Screw Terminals & P-Lead Stud (SureFly Power Wire P/N 4&6C601)",
+          "notes": "SIM grounds primarily through its unpainted machined mounting flange to the engine block (ensure engine-to-airframe ground strap is intact). No dedicated built-in square-wave tach pin: RPM sensing uses magneto P-lead resistor/isolator or optional external SureFly TACH2 module. Torque Power screw 10 +/- 2 in-lbs; P-Lead nut and P-Lead Shield screw 15 +/- 2 in-lbs (SF1001 pp. 6, 9-11).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power +8.5-30V",
+              "awg": "14",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "POWER Terminal: Constant +8.5 to 30 VDC power input (min 14 AWG MIL-W-22759 / M22759 / SAE AS22759, as short as possible, 10A circuit protection; SureFly P/N 4&6C601). Torque screw 10 +/- 2 in-lbs (SF1001 pp. 6, 10)."
+            },
+            {
+              "number": "2",
+              "label": "Timing +V (Temp)",
+              "awg": "18",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TIMING Terminal: Connect TEMPORARY +8.5 to 30 VDC power ONLY during bench/engine TDC timing alignment (LED extinguishes within 1/2 deg window at #1 TDC 0 deg). MUST disconnect temporary power wire after timing! (SF1001 pp. 6, 9-10)."
+            },
+            {
+              "number": "3",
+              "label": "P-Lead (Kill)",
+              "awg": "18",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P-Lead Terminal (stud & nut, torque 15 +/- 2 in-lbs): Connect to ignition switch P-lead (ground to disable; open = RUN). If replacing a shower-of-sparks magneto, connect ONLY the 'Advance' wire and insulate/tie back the 'Retard' wire. Used for P-lead RPM sensing via EFIS P-lead resistor or optional SureFly TACH2 (SF1001 pp. 6, 11; SF1005 p. 5)."
+            },
+            {
+              "number": "4",
+              "label": "P-Lead Shield",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "P-Lead Shield (Ground) Terminal (screw, torque 15 +/- 2 in-lbs): Terminate shielded P-lead braid here (also usable as temporary ground point during bench timing; primary SIM ground is via machined flange to engine block; SF1001 pp. 6, 9, 11)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-lse-plasma3",
+      "systemId": "ignition-efi",
+      "name": "Light Speed Plasma III / II+ CDI",
+      "shortName": "Plasma III CDI",
+      "subtitle": "Capacitive Discharge Electronic Ignition (4/6-Cyl)",
+      "category": "Ignition / EFI",
+      "isMain": true,
+      "color": "#dc2626",
+      "description": "Light Speed Engineering (LSE) Plasma III / Plasma II Plus capacitive discharge ignition (CDI) module for 4 and 6-cylinder aircraft engines (12/24 VDC, 5.5V min operating / 6.5V min cranking, 32V max; over-voltage protection mandatory). Features DB-15 Input (Hall/Crank sensor, direct-to-battery shielded power, 10V digital tach), DB-15 Output (optional key switch P-lead, dual-ignition timing interconnect, analog mV displays, +5V LCD/LED dual indicator), and RG-400 BNC coil outputs.",
+      "manualRef": "LSE Plasma II/II+/III Manual (20130317 pp. 6-11), PL2INPUT.DRW Rev F (12/19/08), PL2PLUS.DRW Rev C (01/19/05), & Dual Ignition Indicator Lights Rev 1.4",
+      "connectors": [
+        {
+          "id": "d15-input",
+          "label": "Input DB15",
+          "shortName": "IN D15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "DA-15 Male on Plasma CDI box (mates with DA-15 Female sensor/power harness)",
+          "notes": "Power (Pins 7/8 center conductor & Pins 14/15 shield) MUST connect directly to Battery Plus and Battery Negative terminals via 18-20 AWG shielded wire (jumper shield around toggle switch & pullable breaker: 5A 4-cyl, 7.5A 6-cyl; delete toggle switch if using Output Key Switch P-Lead). Keep sensor wires >= 1/2 in. from RG-400 coil wires and spark plug leads (PL2INPUT.DRW Rev F; Manual pp. 8-11).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Hall Ch A (+)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Sensor Channel A twisted pair conductor 1 (20-22 AWG shielded twisted pair) -> Hall Effect / Direct Crank DB9 Pin 2 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "2",
+              "label": "Hall Ch B (+)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Sensor Channel B twisted pair conductor 1 (20-22 AWG shielded twisted pair) -> Hall Effect / Direct Crank DB9 Pin 6 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "3",
+              "label": "Hall Ch C (+) 6C",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Sensor Channel C twisted pair conductor 1 (6-cyl ONLY; 20-22 AWG shielded twisted pair) -> Hall Effect / Direct Crank DB9 Pin 9 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "4",
+              "label": "Ch A & C Shield",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield return for Sensor Channel A (to DB9 Pin 1) and Channel C (6-cyl, to DB9 Pin 5) (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "5",
+              "label": "Ch B Shield",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield return for Sensor Channel B -> Hall Effect / Direct Crank DB9 Pin 8 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "6",
+              "label": "Tach Signal Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Digital Tachometer Signal Out (20-22 AWG single-cond shielded): +10V pulse (1.5 ms Plasma III / 0.3 ms Plasma II+), 2 pulses/rev (4-cyl) or 3 pulses/rev (6-cyl). Plasma III v.A has open-collector option (5V/10V factory configurable) (PL2INPUT.DRW Rev F Note 6; Manual p. 9)."
+            },
+            {
+              "number": "7",
+              "label": "Power +14-28V A",
+              "awg": "18",
+              "breaker": "5A/7.5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Positive +14 to 28 VDC supply (internally/externally jumpered with Pin 8). 18-20 AWG shielded center conductor -> Ignition ON/OFF toggle switch (delete if Key Switch option used) -> Pullable Breaker (5A 4-cyl, 7.5A 6-cyl) -> DIRECTLY to Battery Plus terminal (PL2INPUT.DRW Rev F; Manual p. 8)."
+            },
+            {
+              "number": "8",
+              "label": "Power +14-28V B",
+              "awg": "18",
+              "breaker": "5A/7.5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Positive +14 to 28 VDC supply (jumpered with Pin 7) via 5A (4-cyl) / 7.5A (6-cyl) pullable breaker directly to Battery Plus terminal (PL2INPUT.DRW Rev F; Manual p. 8)."
+            },
+            {
+              "number": "9",
+              "label": "Hall Ch A (-)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Sensor Channel A twisted pair conductor 2 (20-22 AWG shielded twisted pair) -> Hall Effect / Direct Crank DB9 Pin 3 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "10",
+              "label": "Hall Ch B (-)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Sensor Channel B twisted pair conductor 2 (20-22 AWG shielded twisted pair) -> Hall Effect / Direct Crank DB9 Pin 7 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "11",
+              "label": "Hall Ch C (-) 6C",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Sensor Channel C twisted pair conductor 2 (6-cyl ONLY; 20-22 AWG shielded twisted pair) -> Hall Effect / Direct Crank DB9 Pin 4 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "12",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused Input DB-15 pin (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "13",
+              "label": "Tach Shield/GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Tachometer signal shield / ground return (TACH GND) for Pin 6 tach output (PL2INPUT.DRW Rev F; Manual p. 9)."
+            },
+            {
+              "number": "14",
+              "label": "Neg Supply A",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Negative supply return (jumpered with Pin 15). Connect power cable shield here, jumper shield around switch & breaker, and terminate DIRECTLY at Battery Negative terminal (PL2INPUT.DRW Rev F; Manual p. 8)."
+            },
+            {
+              "number": "15",
+              "label": "Neg Supply B",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Negative supply return (jumpered with Pin 14) -> power cable shield directly to Battery Negative terminal (PL2INPUT.DRW Rev F; Manual p. 8)."
+            }
+          ]
+        },
+        {
+          "id": "d15-output",
+          "label": "Output DB15",
+          "shortName": "OUT D15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DA-15 Female on Plasma CDI box (optional connections; leave unconnected if toggle-switch only)",
+          "notes": "Optional cockpit interface: Key Switch P-Lead (Pins 1/9), Simpson/mV displays (Pins 2-4 & 10-12), research variable timing pot (Pins 5/6/13, leave open normally), +5V 50 mA LCD & Dual Ignition LED indicator (Pin 14: two antiparallel 1.8V red LEDs P/N 5100H1LC between Ign 1 & Ign 2 Pin 14), and Dual System Interconnect (Pins 7/8 crossed, Pin 15 shield) (PL2PLUS.DRW Rev C; dualindicator-LSEr4.pdf).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Key Switch P-Lead",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Optional Key Switch P-Lead (20-22 AWG single-cond shielded): connect to Key Switch Terminal R (Ign 1) or Terminal L (Ign 2) without grounding jumper. Delete Input toggle switch if used; zero current draw when key OFF (PL2PLUS.DRW Rev C; Manual p. 9)."
+            },
+            {
+              "number": "2",
+              "label": "Analog Tach Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Analog Tachometer Display Out: 0.01 V / 100 RPM (0.3V = 3000 RPM) to Simpson LCD / mV meter (20-22 AWG shielded; PL2PLUS.DRW Rev C; Manual p. 10)."
+            },
+            {
+              "number": "3",
+              "label": "Timing Disp Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Digital Timing Advance Display Out: 0.01 V / deg BTDC to Simpson LCD / mV meter (20-22 AWG shielded; PL2PLUS.DRW Rev C; Manual p. 10)."
+            },
+            {
+              "number": "4",
+              "label": "MAP Disp Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manifold Pressure Display Out: 0.01 V / inHg MP to Simpson LCD / mV meter (20-22 AWG shielded; PL2PLUS.DRW Rev C; Manual p. 10)."
+            },
+            {
+              "number": "5",
+              "label": "Var Timing Pot A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Variable Timing Bias (research only; leave OPEN normally): 10k ohm linear pot end/wiper (+/- 5 deg mid-range bias; 20-22 AWG shielded twisted pair; PL2PLUS.DRW Rev C; Manual p. 10)."
+            },
+            {
+              "number": "6",
+              "label": "Var Timing Pot B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Variable Timing Bias (research only; leave OPEN normally): 10k ohm linear pot wiper/end (PL2PLUS.DRW Rev C; Manual p. 10)."
+            },
+            {
+              "number": "7",
+              "label": "Dual Interconn A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Optional Dual System Interconnect: wire Ign 1 Pin 7 <-> Ign 2 Pin 8 (advances remaining system timing if one ignition is OFF/failed; no effect when both ON; PL2PLUS.DRW Rev C; Manual p. 9)."
+            },
+            {
+              "number": "8",
+              "label": "Dual Interconn B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Optional Dual System Interconnect: wire Ign 1 Pin 8 <-> Ign 2 Pin 7 (crossed pair inside shield; PL2PLUS.DRW Rev C; Manual p. 9)."
+            },
+            {
+              "number": "9",
+              "label": "Key SW Shield",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield for Pin 1 Key Switch P-Lead -> connect to Key Switch Terminal GR (do NOT connect to aircraft ground; PL2PLUS.DRW Rev C Note 3)."
+            },
+            {
+              "number": "10",
+              "label": "Analog Tach Shld",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield return for Pin 2 Analog Tach Display output (PL2PLUS.DRW Rev C)."
+            },
+            {
+              "number": "11",
+              "label": "Timing Disp Shld",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield return for Pin 3 Digital Timing Display output (PL2PLUS.DRW Rev C)."
+            },
+            {
+              "number": "12",
+              "label": "MAP Disp Shield",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield return for Pin 4 Manifold Pressure Display output (PL2PLUS.DRW Rev C)."
+            },
+            {
+              "number": "13",
+              "label": "Var Timing Shld",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield for Pins 5 & 6 Variable Timing pot (connect to pot 3rd terminal; do NOT connect to aircraft ground; leave open normally; PL2PLUS.DRW Rev C Note 3)."
+            },
+            {
+              "number": "14",
+              "label": "LCD / LED +5V",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "LCD Display Power +5V (50 mA max). Also drives Dual Ignition Indicator Lights: wire two 1.8V low-current red LEDs (P/N 5100H1LC) in antiparallel (>= 24 AWG) between Ign 1 Pin 14 and Ign 2 Pin 14 (dualindicator-LSEr4.pdf; PL2PLUS.DRW Rev C)."
+            },
+            {
+              "number": "15",
+              "label": "Dual Interc Shld",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Shield for Optional Dual System Interconnect: wire Ign 1 Pin 15 <-> cable shield <-> Ign 2 Pin 15 (PL2PLUS.DRW Rev C; Manual p. 9)."
+            }
+          ]
+        },
+        {
+          "id": "bnc-coils",
+          "label": "Coil Outputs BNC",
+          "shortName": "COIL BNC",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "BNC Coaxial Primary Ignition Outputs (RG-400 coax to dual-output ignition coils)",
+          "notes": "Connect RG-400 coax center conductor to one coil blade and coax shield to the other blade (polarity does not matter; on Plasma III the coax shield is NOT ground!). Keep sensor wires >= 1/2 in. away from RG-400 primary cables (Manual pp. 6, 11).",
+          "pins": [
+            {
+              "number": "A",
+              "label": "Coil A (Cyl 1&2)",
+              "awg": "RG400",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel A BNC primary ignition coax (RG-400) to Coil A (fires opposing Cyl 1 & 2; shield is NOT ground on Plasma III; Manual p. 6)."
+            },
+            {
+              "number": "B",
+              "label": "Coil B (Cyl 3&4)",
+              "awg": "RG400",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel B BNC primary ignition coax (RG-400) to Coil B (fires opposing Cyl 3 & 4; shield is NOT ground on Plasma III; Manual p. 6)."
+            },
+            {
+              "number": "C",
+              "label": "Coil C (5&6 6C)",
+              "awg": "RG400",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel C BNC primary ignition coax (RG-400, 6-cyl systems ONLY) to Coil C (fires opposing Cyl 5 & 6; Manual pp. 6, 8)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-lse-hall-sensor",
+      "systemId": "ignition-efi",
+      "name": "Light Speed Hall / Direct Crank Sensor",
+      "shortName": "LSE Hall Sensor",
+      "subtitle": "Crank / Accessory-Drive Ignition Trigger Sensor",
+      "category": "Ignition / EFI",
+      "isMain": false,
+      "color": "#dc2626",
+      "description": "Light Speed Engineering Hall Effect Sensor Module (accessory-case magneto pad, 4-cyl Lycoming) or Direct Crank Sensor Circuit Board (4 & 6-cyl flywheel/crankcase, same DB-9 pinout). Connects to Plasma III / II+ Input DB-15 via shielded twisted pairs (Channels A, B, and 6-cyl Channel C).",
+      "manualRef": "LSE Plasma II/II+/III Manual (20130317 pp. 19-25) & PL2INPUT.DRW Rev F (12/19/08)",
+      "connectors": [
+        {
+          "id": "d9-sensor",
+          "label": "Sensor DB9",
+          "shortName": "SENS DB9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DE-9 Male on Hall Effect Sensor Module / Direct Crank Sensor Board",
+          "notes": "Pinout is identical on Hall Effect Sensor Module and Direct Crank Sensor Board (viewed from front / board sensor side; PL2INPUT.DRW Rev F).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ch A Shield",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel A cable shield -> Plasma Input DB15 Pin 4 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "2",
+              "label": "Ch A Trigger (+)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel A twisted pair conductor 1 -> Plasma Input DB15 Pin 1 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "3",
+              "label": "Ch A Trigger (-)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel A twisted pair conductor 2 -> Plasma Input DB15 Pin 9 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "4",
+              "label": "Ch C (-) 6-Cyl",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel C twisted pair conductor 2 (6-cyl ONLY) -> Plasma Input DB15 Pin 11 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "5",
+              "label": "Ch C Shield 6C",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel C cable shield (6-cyl ONLY) -> Plasma Input DB15 Pin 4 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "6",
+              "label": "Ch B Trigger (+)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel B twisted pair conductor 1 -> Plasma Input DB15 Pin 2 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "7",
+              "label": "Ch B Trigger (-)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel B twisted pair conductor 2 -> Plasma Input DB15 Pin 10 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "8",
+              "label": "Ch B Shield",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel B cable shield -> Plasma Input DB15 Pin 5 (PL2INPUT.DRW Rev F)."
+            },
+            {
+              "number": "9",
+              "label": "Ch C (+) 6-Cyl",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Channel C twisted pair conductor 1 (6-cyl ONLY) -> Plasma Input DB15 Pin 3 (PL2INPUT.DRW Rev F)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-electroair-eis41000",
+      "systemId": "ignition-efi",
+      "name": "Electroair EIS-41000 Controller (EA-1000)",
+      "shortName": "EIS-41000 Ctrl",
+      "subtitle": "Electronic Ignition Controller (4-Cyl, 12/24V)",
+      "category": "Ignition / EFI",
+      "isMain": true,
+      "color": "#dc2626",
+      "description": "Electroair EIS-41000 / EIS-41000IC Electronic Ignition System Controller (P/N EA-1000, STC SA02987CH & experimental) for 4-cylinder Lycoming and Continental engines (12V or 24V). Mounts on cockpit side of firewall (<150F) and connects via 23-pin harness C1 (P/N EA-6000) to EA-2000 Coil Pack (C2), EA-5000 MAP Sensor (C3), EA-3000 Mag Timing Housing (C4), Essential Bus (2A CB), ignition switch, and tachometer.",
+      "manualRef": "Electroair IM EIS-41000 Revision 11 (04/26/2018) pp. 26-30 (Fig. 16) & pp. 48-52 (Fig. 31)",
+      "connectors": [
+        {
+          "id": "c1-23p",
+          "label": "Controller C1 23P",
+          "shortName": "C1 23P",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "23-Pin Male Header C1 on EA-1000 Controller (mates with EA-6000 23-pin female harness plug)",
+          "notes": "Controller power (Pin 1 Red) connects via EIS SPST Toggle Switch + 2A breaker/fuse to Essential Bus (coil pack C2 Pin 4 uses separate 10A breaker/fuse to Essential Bus). For toggle switch operation, trim and discard Pin 2 Key Switch P-Lead; for rotary key switch, terminate Pin 2 White to mag P-lead terminal and ground its shield (IM EIS-41000 Rev 11 pp. 28-30, Fig. 16).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Switched +12/24V",
+              "awg": "18",
+              "breaker": "2A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "C1 Pin 1 (Red): Switched +12/24V from Essential Bus via 2A breaker/fuse and SPST EIS Ignition Switch (IM EIS-41000 Rev 11 pp. 28, 30 Fig. 16)."
+            },
+            {
+              "number": "2",
+              "label": "Key SW P-Lead",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C1 Pin 2 (Shielded White, 'ELECTROAIR KEY SWITCH P-LEAD'): Terminate to rotary ignition key switch P-lead terminal (MUST ground shield). If using SPST EIS Toggle Switch only, trim out and discard (IM EIS-41000 Rev 11 pp. 28-30)."
+            },
+            {
+              "number": "3",
+              "label": "MTH Timing +",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C1 Pin 3 (White) -> C4 Timing Pick-Up MTH Hole 1 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "4",
+              "label": "MTH Timing -",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White/Blue",
+              "notes": "C1 Pin 4 (White w/ Blue Stripe) -> C4 Timing Pick-Up MTH Hole 2 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "5",
+              "label": "Coil Pack Trig 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C1 Pin 5 (White) -> C2 EA-2000 Coil Pack Hole 1 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "6",
+              "label": "Coil Pack Trig 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White/Blue",
+              "notes": "C1 Pin 6 (White w/ Blue Stripe) -> C2 EA-2000 Coil Pack Hole 2 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "7",
+              "label": "Coil Pack Trig 3",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White/Orange",
+              "notes": "C1 Pin 7 (White w/ Orange Stripe) -> C2 EA-2000 Coil Pack Hole 3 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "8",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "9",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "10",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "11",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "12",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "13",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "14",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "15",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "16",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "17",
+              "label": "Diagnostic Lead",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C1 Pin 17 (White, 'ELECTROAIR DIAGNOSTIC'): Factory/technician troubleshooting lead; loop and tie in accessible location (IM EIS-41000 Rev 11 pp. 29-30 Fig. 16)."
+            },
+            {
+              "number": "18",
+              "label": "MAP Sensor P1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C1 Pin 18 (White) -> C3 EA-5000 MAP Sensor Hole 1 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "19",
+              "label": "MAP Sensor P3",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White/Blue",
+              "notes": "C1 Pin 19 (White w/ Blue Stripe) -> C3 EA-5000 MAP Sensor Hole 3 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "20",
+              "label": "MAP Sensor P2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White/Orange",
+              "notes": "C1 Pin 20 (White w/ Orange Stripe) -> C3 EA-5000 MAP Sensor Hole 2 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "21",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity in 23-pin C1 connector (IM EIS-41000 Rev 11 Fig. 16)."
+            },
+            {
+              "number": "22",
+              "label": "Tach Out 12/24V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "C1 Pin 22 (22 AWG Black, 'ELECTROAIR TACHOMETER'): 12V or 24V (aircraft system voltage) square wave, 2 pulses/rev. Verify tachometer/EMS accepts system-voltage square wave before connecting (IM EIS-41000 Rev 11 pp. 29-30 Fig. 16)."
+            },
+            {
+              "number": "23",
+              "label": "Airframe Ground",
+              "awg": "16",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "C1 Pin 23 (16 AWG Black, 'ELECTROAIR GROUND'): Terminate to competent aircraft airframe ground (IM EIS-41000 Rev 11 pp. 28, 30 Fig. 16)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-electroair-ea2000-coil",
+      "systemId": "ignition-efi",
+      "name": "Electroair EA-2000 Coil Pack (4-Cyl)",
+      "shortName": "EA-2000 Coil",
+      "subtitle": "4-Cylinder Wasted-Spark Ignition Coil Pack",
+      "category": "Ignition / EFI",
+      "isMain": false,
+      "color": "#dc2626",
+      "description": "Electroair P/N EA-2000 4-cylinder wasted-spark ignition coil pack (towers 1&2 fire together, 3&4 fire together). Connects via 4-pin circular plug C2 to EA-1000 Controller C1 (Pins 5, 6, 7) and directly to Essential Bus via 10A breaker/fuse. Harness includes an in-line noise suppressor capacitor under heat shrink below C2.",
+      "manualRef": "Electroair IM EIS-41000 Revision 11 (04/26/2018) pp. 25, 27-28, 30 (Fig. 15, Fig. 16)",
+      "connectors": [
+        {
+          "id": "c2-4p",
+          "label": "Coil Pack C2 4P",
+          "shortName": "C2 4P",
+          "presetId": "custom",
+          "layout": "circular",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "4-Pin Round Black Plug C2 (do NOT sharply bend heat-shrink capacitor section below C2)",
+          "notes": "Ensure coil pack base is securely grounded. Pin 4 Red power runs through 10A breaker/fuse to Essential Bus (IM EIS-41000 Rev 11 pp. 27-28, 30 Fig. 16).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Coil Trig 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C2 Hole 1 (White) <- EA-1000 Controller C1 Pin 5 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "2",
+              "label": "Coil Trig 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White/Blue",
+              "notes": "C2 Hole 2 (White w/ Blue Stripe) <- EA-1000 Controller C1 Pin 6 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "3",
+              "label": "Coil Trig 3",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White/Orange",
+              "notes": "C2 Hole 3 (White w/ Orange Stripe) <- EA-1000 Controller C1 Pin 7 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "4",
+              "label": "Power +12/24V",
+              "awg": "16",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "C2 Hole 4 (Red): +12/24V Coil Pack Power from Essential Bus via 10A circuit breaker or fuse (IM EIS-41000 Rev 11 pp. 28, 30 Fig. 16)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-electroair-ea5000-map",
+      "systemId": "ignition-efi",
+      "name": "Electroair EA-5000 MAP Sensor",
+      "shortName": "EA-5000 MAP",
+      "subtitle": "Manifold Absolute Pressure Sensor for EIS-41000",
+      "category": "Ignition / EFI",
+      "isMain": false,
+      "color": "#dc2626",
+      "description": "Electroair P/N EA-5000 Manifold Absolute Pressure (MAP) sensor providing dynamic altitude/load spark advance to the EA-1000 EIS Controller (optional; if omitted, EIS remains at constant base advance). Connects to engine manifold pressure via -3 (3/16 in. ID) MIL-H-5593 hose and to EA-1000 C1 via 3-pin White plug C3.",
+      "manualRef": "Electroair IM EIS-41000 Revision 11 (04/26/2018) pp. 26, 30 (Fig. 16), 42",
+      "connectors": [
+        {
+          "id": "c3-3p",
+          "label": "MAP C3 3P",
+          "shortName": "C3 3P",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "3-Pin White Connector C3 on EA-5000 MAP Sensor",
+          "notes": "Connect loose White w/ Black stripe harness shield wire to secondary ground tab on MAP Sensor case (IM EIS-41000 Rev 11 pp. 26, 30 Fig. 16).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "MAP Pin 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C3 Hole 1 (White) <- EA-1000 Controller C1 Pin 18 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "2",
+              "label": "MAP Pin 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White/Orange",
+              "notes": "C3 Hole 2 (White w/ Orange Stripe) <- EA-1000 Controller C1 Pin 20 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "3",
+              "label": "MAP Pin 3",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White/Blue",
+              "notes": "C3 Hole 3 (White w/ Blue Stripe) <- EA-1000 Controller C1 Pin 19 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "4",
+              "label": "Shield / Case GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#1e293b",
+              "colorName": "White/Black",
+              "notes": "Loose White w/ Black Stripe harness shield wire -> connect to ground / secondary ground point on MAP Sensor case (IM EIS-41000 Rev 11 pp. 26, 30 Fig. 16)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ign-electroair-ea3000-mth",
+      "systemId": "ignition-efi",
+      "name": "Electroair EA-3000 Mag Timing Housing (MTH)",
+      "shortName": "EA-3000 MTH",
+      "subtitle": "Accessory-Drive Timing Pick-Up for EIS-41000",
+      "category": "Ignition / EFI",
+      "isMain": false,
+      "color": "#dc2626",
+      "description": "Electroair P/N EA-3000 / EA-3000LH / EA-3000IC / EA-3000LHIC Mag Timing Housing (MTH) mounting on a 4-cylinder engine magneto pad to provide crankshaft timing reference to the EA-1000 EIS Controller via 3-pin square black connector C4.",
+      "manualRef": "Electroair IM EIS-41000 Revision 11 (04/26/2018) pp. 27, 30 (Fig. 14, Fig. 16)",
+      "connectors": [
+        {
+          "id": "c4-3p",
+          "label": "MTH C4 3P",
+          "shortName": "C4 3P",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "3-Pin Square Black Connector C4 on EA-3000 MTH",
+          "notes": "Ensure C4 mating connector snaps securely into place (IM EIS-41000 Rev 11 pp. 27, 30 Fig. 14, Fig. 16).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "MTH Timing +",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "C4 Hole 1 (White) <- EA-1000 Controller C1 Pin 3 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "2",
+              "label": "MTH Timing -",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White/Blue",
+              "notes": "C4 Hole 2 (White w/ Blue Stripe) <- EA-1000 Controller C1 Pin 4 (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            },
+            {
+              "number": "3",
+              "label": "Shield Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#1e293b",
+              "colorName": "White/Black",
+              "notes": "C4 Hole 3 (White w/ Black Stripe Shield Wire): Cable shield drain to ground (IM EIS-41000 Rev 11 p. 30 Fig. 16)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=58">
+    <link rel="stylesheet" href="/static/editor.css?v=72">
 </head>
-<body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}" data-initial-sheet="{{ initial_sheet_slug|default('') }}">
+<body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}" data-initial-sheet="{{ initial_sheet_slug|default('') }}" data-app-version="{{ app_version }}">
     <script>(function(){try{var u=new URLSearchParams(location.search).get("theme");if(u==="dark"||(u!=="light"&&localStorage.getItem("theme")==="dark"))document.body.classList.add("dark-mode");}catch(_){}})();</script>
     <div id="appShell" class="cad-shell">
         <!-- TOP TOOLBAR -->
@@ -21,6 +21,9 @@
                     <span>📁</span>
                     <span id="activeProjectName">{% if viewer_project_name %}{{ viewer_project_name }}{% elif initial_project_meta %}{{ initial_project_meta.name }}{% else %}Untitled Wiring Project{% endif %}</span>
                     <span class="cad-caret">▾</span>
+                </button>
+                <button type="button" id="projectSettingsBtn" class="cad-btn cad-settings-btn" title="Project Settings — Select Avionics Systems">
+                    <span aria-hidden="true">⚙️</span><span class="cad-settings-btn-label">Systems</span><span id="projectSettingsBadge" class="cad-settings-count-badge" hidden>0</span>
                 </button>
                 <span id="saveStatusPill" class="cad-pill {% if initial_user %}cad-pill-saving{% else %}cad-pill-ok{% endif %}">{% if initial_user %}Loading…{% else %}Saved{% endif %}</span>
                 <button type="button" id="topFeedbackBtn" class="cad-btn cad-feedback-btn" title="Send feedback, report a bug, or request a feature">
@@ -80,10 +83,6 @@
                 </div>
             </div>
 
-            <button type="button" id="lockPositionsBtn" class="cad-btn cad-lock-btn" aria-pressed="false" title="Lock component positions so dragging over boxes pans the canvas (L)">
-                <span id="lockPositionsIcon" aria-hidden="true">🔓</span><span id="lockPositionsText">Lock</span>
-            </button>
-
             <div class="cad-search-wrap">
                 <input id="searchInput" type="search" class="cad-search-input" placeholder="Search…" title="Search boxes, connectors, and pins on this sheet (press Enter)" aria-label="Search boxes, connectors, and pins">
             </div>
@@ -110,6 +109,7 @@
                         <div id="userMenuEmail" class="cad-ctx-header">{% if initial_user %}{{ initial_user.email }}{% endif %}</div>
                         <button type="button" id="userMenuProfileBtn" class="cad-ctx-item" role="menuitem">👤 Profile &amp; Account…</button>
                         <button type="button" id="userMenuProjectsBtn" class="cad-ctx-item" role="menuitem">📁 My Projects…</button>
+                        <button type="button" id="userMenuProjectSettingsBtn" class="cad-ctx-item" role="menuitem">⚙️ Project Settings…</button>
                         <button type="button" id="userMenuShareBtn" class="cad-ctx-item" role="menuitem">🔗 Share Active Project…</button>
                         <div class="cad-ctx-divider"></div>
                         <button type="button" id="exportSvgBtn" class="cad-ctx-item" role="menuitem" title="Download clean vector SVG">⬇ Download SVG</button>
@@ -120,6 +120,7 @@
                             <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
                         </label>
                         <div class="cad-ctx-divider"></div>
+                        <button type="button" id="userMenuWhatsNewBtn" class="cad-ctx-item" role="menuitem">✨ What&rsquo;s New in v{{ app_version }}</button>
                         <a href="/guide" id="userMenuGuideLink" class="cad-ctx-item" role="menuitem">📖 User Guide</a>
                         <button type="button" id="userMenuFeedbackBtn" class="cad-ctx-item" role="menuitem">💬 Send Feedback…</button>
                         <a href="/privacy" target="_blank" rel="noopener" class="cad-ctx-item" role="menuitem">🔒 Privacy Policy</a>
@@ -135,8 +136,39 @@
         <div class="cad-workspace">
             <!-- LEFT PALETTE -->
             <aside id="leftPalette" class="cad-sidebar cad-left">
+                <!-- AVIONICS PARTS LIBRARY -->
+                <div id="avionicsLibrarySection" class="cad-panel-section cad-avionics-section">
+                    <div class="cad-section-title">
+                        <span>✈️ Avionics Parts Library</span>
+                        <div class="cad-section-title-actions">
+                            <button type="button" id="popoutAvionicsLibraryBtn" class="cad-btn cad-btn-sm cad-icon-btn" title="Pop out Avionics Library into a larger browser modal" aria-label="Pop out Avionics Library">⤢</button>
+                            <button type="button" id="paletteSystemsSettingsBtn" class="cad-btn cad-btn-sm" title="Configure active avionics systems for this project">⚙️ Systems</button>
+                        </div>
+                    </div>
+                    <div id="activeSystemsBadges" class="cad-active-systems-row" hidden></div>
+                    <div class="cad-avionics-search-row">
+                        <input id="avionicsLibrarySearch" type="search" class="cad-input cad-input-sm" placeholder="Search all systems…" aria-label="Search all avionics systems, components, connectors, and pins">
+                        <button type="button" id="openAvionicsBrowserBtn" class="cad-btn cad-btn-sm" title="Browse &amp; inspect all avionics systems and pinouts">Browse</button>
+                    </div>
+                    <div id="paletteGroupBar" class="cad-palette-group-bar" hidden>
+                        <span class="cad-palette-group-label">Group by</span>
+                        <div id="paletteGroupByToggle" class="cad-seg-toggle cad-seg-toggle-xs" role="group" aria-label="Group sidebar components by">
+                            <button type="button" class="cad-seg-toggle-btn active" data-palette-group="brand" aria-pressed="true" title="Group sidebar parts by brand">Brand</button>
+                            <button type="button" class="cad-seg-toggle-btn" data-palette-group="category" aria-pressed="false" title="Group sidebar parts by category">Cat</button>
+                        </div>
+                    </div>
+                    <div id="avionicsLibraryList" class="cad-avionics-list"></div>
+                    <button type="button" id="paletteAutoWireBtn" class="cad-btn cad-btn-sm cad-palette-autowire-btn" title="Preview &amp; apply automatic interconnects between avionics boxes on this sheet">
+                        ⚡ Auto-Wire Sheet…
+                    </button>
+                    <p class="cad-legal-disclaimer cad-legal-disclaimer-palette">
+                        Listed companies &amp; components are not associated with simple-wiring.com. Verify pinouts against official manuals. <button type="button" class="cad-disclaimer-trigger" data-open-disclaimer>Full disclaimer</button>
+                    </p>
+                </div>
+
+                <!-- CUSTOM COMPONENTS & BOXES -->
                 <div class="cad-panel-section">
-                    <div class="cad-section-title">Components &amp; Boxes</div>
+                    <div class="cad-section-title">Custom Components &amp; Boxes</div>
                     <div class="cad-btn-stack">
                         <button type="button" id="addBlankBoxBtn" class="cad-palette-btn">
                             <span>📦</span><span>+ Avionics Box</span>
@@ -153,6 +185,7 @@
                     </div>
                 </div>
 
+                <!-- MY CONNECTOR LIBRARY -->
                 <div class="cad-panel-section">
                     <div class="cad-section-title">
                         <span>My Connector Library</span>
@@ -162,15 +195,16 @@
                     <div id="userConnectorList" class="cad-catalog-list"></div>
                 </div>
 
+                <!-- GENERIC CONNECTORS -->
                 <div class="cad-panel-section">
                     <div class="cad-section-title">
-                        <span>Unique Connectors</span>
+                        <span>Generic Connectors</span>
                         <span id="connectorTargetHint" class="cad-hint-tag">New Box</span>
                     </div>
                     <p class="cad-micro-note">Click to add standalone box, or attach directly when a box is selected.</p>
                     <div id="connectorCatalogList" class="cad-catalog-list"></div>
                     <div class="cad-custom-conn-row">
-                        <input id="customPinCountInput" type="number" min="1" max="80" value="12" class="cad-input cad-input-sm" title="Custom pin count">
+                        <input id="customPinCountInput" type="number" min="1" max="128" value="12" class="cad-input cad-input-sm" title="Custom pin count">
                         <button type="button" id="addCustomConnBtn" class="cad-btn cad-btn-sm">+ Custom Pins</button>
                     </div>
                 </div>
@@ -232,6 +266,13 @@
                     </g>
                 </svg>
 
+                <!-- Floating Mobile Drawer Controls (<= 900px only) -->
+                <div id="mobileDrawerControls" class="cad-mobile-drawer-bar">
+                    <button type="button" id="mobileLibraryToggleBtn" class="cad-btn cad-mobile-drawer-btn" aria-expanded="false" aria-controls="leftPalette" title="Open Avionics Parts Library &amp; Connectors">🧰 Library</button>
+                    <button type="button" id="mobileInspectorToggleBtn" class="cad-btn cad-mobile-drawer-btn" aria-expanded="false" aria-controls="rightInspector" title="Open Component &amp; Wire Inspector">ⓘ Inspector</button>
+                </div>
+                <div id="mobileDrawerBackdrop" class="cad-mobile-drawer-backdrop" hidden></div>
+
                 <!-- Floating Pin / Wire HUD -->
                 <div id="canvasLoadingOverlay" class="cad-canvas-loading" role="status" aria-live="polite"{% if not initial_user and not viewer_mode %} hidden{% endif %}>
                     <span class="cad-loading-spinner" aria-hidden="true"></span>
@@ -269,7 +310,7 @@
             <div id="pageTabsList" class="cad-page-tabs" aria-label="Schematic sheets"></div>
             <div class="cad-footer-right">
                 <div id="footerStats" class="cad-footer-stats"></div>
-                <span class="cad-version-badge cad-footer-version" title="Simple Wiring version {{ app_version }}">v{{ app_version }}</span>
+                <button type="button" id="footerVersionBadge" class="cad-version-badge cad-footer-version cad-version-btn" title="What's New in Simple Wiring v{{ app_version }}">v{{ app_version }}</button>
             </div>
         </footer>
     </div>
@@ -351,6 +392,10 @@
                     <input id="newProjectNameInput" type="text" class="cad-input cad-input-sm" placeholder="New project name..." maxlength="100">
                     <button type="button" id="createBlankProjectBtn" class="cad-btn cad-btn-sm cad-btn-primary">+ Blank</button>
                     <button type="button" id="createStarterProjectBtn" class="cad-btn cad-btn-sm">+ Sample</button>
+                </div>
+                <div id="newProjectSystemsWrap" class="cad-new-proj-systems" hidden>
+                    <div class="cad-label-sm" style="margin:0;">Optional: Initial Avionics System(s)</div>
+                    <div id="newProjectSystemsChips" class="cad-sys-chip-grid"></div>
                 </div>
                 <div id="projectsErrorMsg" class="cad-error-msg" hidden></div>
                 <div id="projectsList" class="cad-projects-list"></div>
@@ -552,7 +597,7 @@
                 <div class="cad-lib-pin-toolbar">
                     <span class="cad-section-title" style="margin:0;">Pin Definitions</span>
                     <div class="cad-row-inline">
-                        <input id="libConnPinCountInput" type="number" min="1" max="80" value="9" class="cad-input cad-input-sm" style="width:62px;" title="Pin count">
+                        <input id="libConnPinCountInput" type="number" min="1" max="128" value="9" class="cad-input cad-input-sm" style="width:62px;" title="Pin count">
                         <button type="button" id="libConnApplyPinCountBtn" class="cad-btn cad-btn-sm">Set Pins</button>
                         <button type="button" id="libConnAddPinBtn" class="cad-btn cad-btn-sm">+ Pin</button>
                         <button type="button" id="libConnRemovePinBtn" class="cad-btn cad-btn-sm">− Pin</button>
@@ -626,7 +671,7 @@ TX1	22	White/Blue"></textarea>
                 <div class="cad-bulk-options-row">
                     <label class="cad-row-inline" style="font-size:0.75rem; font-weight:600; color:var(--muted);">
                         <span>Start at Pin #</span>
-                        <input id="bulkPinStartIndex" type="number" min="1" max="80" value="1" class="cad-input cad-input-sm" style="width:60px;">
+                        <input id="bulkPinStartIndex" type="number" min="1" max="128" value="1" class="cad-input cad-input-sm" style="width:60px;">
                     </label>
                     <label class="cad-check-label">
                         <input id="bulkPinExpandCheck" type="checkbox" checked>
@@ -754,6 +799,203 @@ TX1	22	White/Blue"></textarea>
         </div>
     </div>
 
+    <!-- PROJECT SETTINGS MODAL (AVIONICS SYSTEM SELECTOR) -->
+    <div id="projectSettingsModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-settings" role="dialog" aria-modal="true" aria-labelledby="projectSettingsModalTitle">
+            <div class="cad-modal-header">
+                <div>
+                    <h2 id="projectSettingsModalTitle">⚙️ Project Settings — Avionics Systems</h2>
+                </div>
+                <button type="button" id="closeProjectSettingsModalBtn" class="cad-btn cad-btn-sm" aria-label="Close">✕</button>
+            </div>
+            <form id="projectSettingsForm" class="cad-modal-body cad-settings-form">
+                <div class="cad-settings-top-row">
+                    <p class="cad-micro-note" style="margin:0;">
+                        Choose the avionics system(s) for this project to load their pre-built boxes, connectors, pinouts, and factory wire colors into your left palette. Mix multiple systems freely, or leave all unchecked for custom-only.
+                    </p>
+                    <input id="projectSettingsSearchInput" type="search" class="cad-input cad-input-sm" placeholder="Filter avionics systems by name or manufacturer…" aria-label="Filter avionics systems">
+                </div>
+                <div id="projectSettingsSystemsHost" class="cad-settings-systems-host"></div>
+                <div id="projectSettingsSelectionSummary" class="cad-settings-summary"></div>
+                <p class="cad-legal-disclaimer">
+                    Listed manufacturers and products are trademarks of their respective owners and are not affiliated with, endorsed by, or associated with simple-wiring.com. Verify all pinouts against official installation manuals. <button type="button" class="cad-disclaimer-trigger" data-open-disclaimer>Full disclaimer</button>
+                </p>
+                <div class="cad-modal-actions cad-settings-actions-row">
+                    <button type="button" id="clearProjectSystemsBtn" class="cad-btn cad-btn-sm">Clear All (Custom-Only)</button>
+                    <div class="cad-row-inline">
+                        <button type="button" id="cancelProjectSettingsBtn" class="cad-btn">Cancel</button>
+                        <button type="submit" id="saveProjectSettingsBtn" class="cad-btn cad-btn-primary">Save Settings</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- AVIONICS PARTS LIBRARY BROWSER & PINOUT PREVIEW MODAL -->
+    <div id="avionicsBrowserModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-xl cad-modal-browser" role="dialog" aria-modal="true" aria-labelledby="avionicsBrowserModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="avionicsBrowserModalTitle">✈️ Avionics Parts Library — Browse &amp; Inspect</h2>
+                <div class="cad-row-inline">
+                    <button type="button" id="browserOpenSettingsBtn" class="cad-btn cad-btn-sm" title="Configure active project systems">⚙️ Project Systems</button>
+                    <button type="button" id="closeAvionicsBrowserModalBtn" class="cad-btn cad-btn-sm" aria-label="Close">✕</button>
+                </div>
+            </div>
+            <div class="cad-browser-toolbar">
+                <input id="browserSearchInput" type="search" class="cad-input cad-input-sm cad-browser-search" placeholder="Search components, connectors, pin functions, wire colors…" aria-label="Search avionics library">
+                <select id="browserSystemSelect" class="cad-select cad-select-sm cad-browser-sys-select" aria-label="Filter by brand">
+                    <option value="all">All Brands</option>
+                </select>
+                <select id="browserCategorySelect" class="cad-select cad-select-sm cad-browser-cat-select" aria-label="Filter by category">
+                    <option value="all">All Categories</option>
+                </select>
+                <div id="browserGroupByToggle" class="cad-seg-toggle" role="group" aria-label="Group components by">
+                    <button type="button" class="cad-seg-toggle-btn active" data-group-by="brand" aria-pressed="true" title="Group components by manufacturer brand">Brand</button>
+                    <button type="button" class="cad-seg-toggle-btn" data-group-by="category" aria-pressed="false" title="Group components by functional category (Radios, Displays, Lighting, etc.)">Category</button>
+                </div>
+                <label class="cad-check-label" style="white-space:nowrap;">
+                    <input type="checkbox" id="browserMainOnlyCheck">
+                    <span>Main only</span>
+                </label>
+            </div>
+            <div id="browserSystemTabs" class="cad-browser-sys-tabs" role="tablist" aria-label="Filter by brand or category"></div>
+            <div class="cad-browser-split">
+                <div id="browserComponentList" class="cad-browser-list" aria-label="Matching avionics components"></div>
+                <div id="browserDetailPane" class="cad-browser-detail" aria-label="Component connectors and pinouts"></div>
+            </div>
+            <div class="cad-legal-disclaimer cad-legal-disclaimer-bar">
+                Listed manufacturers and components are trademarks of their respective owners and are not associated with or endorsed by simple-wiring.com. Verify pinouts &amp; wire specs against official manuals. <button type="button" class="cad-disclaimer-trigger" data-open-disclaimer>Full disclaimer</button>
+            </div>
+            <div id="browserBatchFooter" class="cad-browser-footer">
+                <span id="browserBatchSummary" class="cad-browser-batch-summary">Tip: check multiple components to place a full panel at once</span>
+                <div class="cad-row-inline">
+                    <button type="button" id="browserClearBatchBtn" class="cad-btn cad-btn-sm" disabled>Clear</button>
+                    <button type="button" id="browserPlaceBatchBtn" class="cad-btn cad-btn-sm cad-btn-primary" disabled>+ Place Selected (0)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUTO-WIRE PREVIEW & APPLY MODAL -->
+    <div id="autoWireModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-autowire" role="dialog" aria-modal="true" aria-labelledby="autoWireModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="autoWireModalTitle">⚡ Auto-Wire Avionics Sheet</h2>
+                <button type="button" id="closeAutoWireModalBtn" class="cad-btn cad-btn-sm" aria-label="Close">✕</button>
+            </div>
+            <div class="cad-autowire-options-bar">
+                <div class="cad-autowire-options-left">
+                    <label class="cad-check-label">
+                        <input type="checkbox" id="autoWireSkipWiredCheck" checked>
+                        <span>Skip pins that already have wires</span>
+                    </label>
+                    <label class="cad-check-label">
+                        <input type="checkbox" id="autoWireDeconflictCheck" checked>
+                        <span>Auto-deconflict wires after wiring</span>
+                    </label>
+                </div>
+                <div class="cad-row-inline">
+                    <button type="button" id="autoWireSelectAllBtn" class="cad-btn cad-btn-sm">Select All</button>
+                    <button type="button" id="autoWireSelectNoneBtn" class="cad-btn cad-btn-sm">Select None</button>
+                </div>
+            </div>
+            <div id="autoWireBody" class="cad-autowire-body"></div>
+            <div class="cad-legal-disclaimer cad-legal-disclaimer-bar">
+                Auto-Wire is an independent planning aid not associated with or endorsed by any listed manufacturer. Verify every wire, gauge, breaker, and termination against official installation manuals. <button type="button" class="cad-disclaimer-trigger" data-open-disclaimer>Full disclaimer</button>
+            </div>
+            <div class="cad-autowire-footer">
+                <span id="autoWireFooterHint" class="cad-micro-note" style="margin:0;">Single Undo (Cmd/Ctrl+Z) reverts all applied wires.</span>
+                <div class="cad-row-inline">
+                    <button type="button" id="cancelAutoWireBtn" class="cad-btn">Cancel</button>
+                    <button type="button" id="applyAutoWireBtn" class="cad-btn cad-btn-primary" disabled>⚡ Apply Auto-Wire (0 wires)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WHAT'S NEW IN v3.0.0 RELEASE SPLASH MODAL -->
+    <div id="whatsNewModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-whatsnew" role="dialog" aria-modal="true" aria-labelledby="whatsNewModalTitle">
+            <div class="cad-whatsnew-hero">
+                <div class="cad-whatsnew-hero-top">
+                    <span class="cad-whatsnew-pill">✨ What&rsquo;s New in v{{ app_version }}</span>
+                    <button type="button" id="closeWhatsNewModalBtn" class="cad-btn cad-btn-sm" aria-label="Close">✕</button>
+                </div>
+                <h2 id="whatsNewModalTitle" class="cad-whatsnew-title">Simple Wiring v{{ app_version }} is Here</h2>
+                <p class="cad-whatsnew-subtitle">
+                    Build complete experimental aircraft wiring schematics faster with pre-built avionics pinouts, one-click Auto-Wire, automatic wire harness colors, and multi-touch tablet navigation.
+                </p>
+                <div class="cad-whatsnew-stats" aria-label="Library catalog summary">
+                    <span class="cad-whatsnew-stat"><strong>18</strong> Systems</span>
+                    <span class="cad-whatsnew-stat"><strong>422</strong> Components</span>
+                    <span class="cad-whatsnew-stat"><strong>937</strong> Connectors</span>
+                    <span class="cad-whatsnew-stat"><strong>12,029</strong> Pins</span>
+                </div>
+            </div>
+            <div class="cad-modal-body cad-whatsnew-body">
+                <div class="cad-whatsnew-grid">
+                    <div class="cad-whatsnew-card">
+                        <div class="cad-whatsnew-card-icon" aria-hidden="true">✈️</div>
+                        <div class="cad-whatsnew-card-copy">
+                            <h3>18 Experimental Avionics &amp; Airframe Systems</h3>
+                            <p>Pre-built boxes, connectors, and pinouts for Dynon HDX, Garmin G3X / AXIS / G5, GRT, AFS EFIS/ACM, MGL iEFIS, Kanardia, Vertical Power VP-X/PPS, uAvionix, Trig, PS Engineering, IFR Navigators, Engine Sensor Packs, Aveo ZipTips, Ignition/EFI, EarthX / Plane-Power / B&amp;C / Ray Allen, and 406 MHz ELTs.</p>
+                        </div>
+                    </div>
+                    <div class="cad-whatsnew-card">
+                        <div class="cad-whatsnew-card-icon" aria-hidden="true">⚡</div>
+                        <div class="cad-whatsnew-card-copy">
+                            <h3>One-Click Auto-Wire</h3>
+                            <p>Wire complete panels automatically with Garmin CAN linear daisy-chain &amp; 120Ω end-only termination, Dynon SV-NET hub/chain routing, Engine Sensor Packs, interactive preview, and single-step Undo.</p>
+                        </div>
+                    </div>
+                    <div class="cad-whatsnew-card">
+                        <div class="cad-whatsnew-card-icon" aria-hidden="true">🎨</div>
+                        <div class="cad-whatsnew-card-copy">
+                            <h3>Harness Colors &amp; Pop-Out Library Browser</h3>
+                            <p>Automatic wire color, stripe, and AWG inheritance directly from pin definitions, plus a spacious Brand &amp; Category library browser with pinout inspection and multi-select batch placement.</p>
+                        </div>
+                    </div>
+                    <div class="cad-whatsnew-card">
+                        <div class="cad-whatsnew-card-icon" aria-hidden="true">📱</div>
+                        <div class="cad-whatsnew-card-copy">
+                            <h3>Mobile &amp; Tablet Multi-Touch</h3>
+                            <p>Natural pinch-to-zoom, simultaneous 2-finger pan, double-tap fit/zoom, long-press context menus, touch-friendly pin hit targets, and responsive slide-over drawers.</p>
+                        </div>
+                    </div>
+                </div>
+                <p class="cad-legal-disclaimer" style="margin:0;">
+                    Listed manufacturers and products are trademarks of their respective owners and are not affiliated with or endorsed by simple-wiring.com. Always verify every pinout, wire gauge, and breaker against official installation manuals. <button type="button" class="cad-disclaimer-trigger" data-open-disclaimer>Full disclaimer</button>
+                </p>
+            </div>
+            <div class="cad-whatsnew-footer">
+                <div class="cad-row-inline cad-whatsnew-secondary-actions">
+                    <button type="button" id="whatsNewOpenSettingsBtn" class="cad-btn">⚙️ Choose Project Systems</button>
+                    <a href="/guide/avionics-library" target="_blank" rel="noopener" id="whatsNewGuideLink" class="cad-btn">📖 Read v3.0 Guide</a>
+                </div>
+                <button type="button" id="whatsNewStartBtn" class="cad-btn cad-btn-primary">Start Wiring</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- THIRD-PARTY TRADEMARKS & AVIONICS LIBRARY DISCLAIMER MODAL -->
+    <div id="disclaimerModal" class="cad-modal-backdrop cad-modal-top" hidden>
+        <div class="cad-modal cad-modal-wide cad-modal-disclaimer" role="dialog" aria-modal="true" aria-labelledby="disclaimerModalTitle">
+            <div class="cad-modal-header">
+                <h2 id="disclaimerModalTitle">Third-Party Trademarks, Avionics Library &amp; Auto-Wire Disclaimer</h2>
+                <button type="button" id="closeDisclaimerModalBtn" class="cad-btn cad-btn-sm" aria-label="Close">✕</button>
+            </div>
+            <div class="cad-modal-body cad-disclaimer-body">
+                <p><strong>No Affiliation or Endorsement:</strong> <code>simple-wiring.com</code> (Simple Wiring) is an independent wiring schematic tool and is <strong>not affiliated with, endorsed by, sponsored by, authorized by, or otherwise associated with</strong> any avionics, power distribution, instrumentation, navigation, communication, ignition, trim, emergency locator, or lighting manufacturer referenced in the Avionics Parts Library or Auto-Wire engine — including, without limitation, Dynon Avionics, Garmin, Grand Rapids Technologies (GRT Avionics), Advanced Flight Systems, MGL Avionics, Kanardia, Vertical Power (Astronics), uAvionix, Trig Avionics, PS Engineering, Avidyne, Mid-Continent Instruments and Avionics, TCW Technologies, BendixKing / TruTrak, Electronics International, Icom, B&amp;C Specialty Products, AeroLEDs, Aveo Engineering, E-MAG Air (Hartzell Aviation), Simple Digital Systems (SDS), SureFly Partners, Light Speed Engineering, Electroair, EarthX, Plane-Power (Hartzell Engine Technologies), Ray Allen Company, ACK Technologies, ACR Electronics / Artex, Kannad / Orolia, or any other listed company.</p>
+                <p><strong>Trademarks:</strong> All company names, brand names, product names, model numbers, connector designations, and trademarks displayed in Simple Wiring are the property of their respective owners and are used strictly for descriptive reference and compatibility identification.</p>
+                <p><strong>Verification Required:</strong> Pre-built component definitions, connector pinouts, wire harness color descriptors, and Auto-Wire suggestions are provided for schematic planning convenience only and may differ across hardware revisions, software versions, STC configurations, or airframe installations. You must independently verify every pin assignment, wire color, wire gauge, circuit breaker or fuse rating, shield termination, and bus interconnect against the current official manufacturer installation manual before building, modifying, testing, or operating any aircraft or electrical system.</p>
+                <div class="cad-disclaimer-footer">
+                    <a href="/terms#third-party-disclaimer" target="_blank" rel="noopener" class="cad-disclaimer-terms-link">View full Terms of Service ↗</a>
+                    <button type="button" id="closeDisclaimerFooterBtn" class="cad-btn cad-btn-primary">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- USER GUIDE MODAL -->
     <div id="guideModal" class="cad-modal-backdrop" hidden>
         <div class="cad-modal cad-modal-guide" role="dialog" aria-modal="true" aria-label="Simple Wiring User Guide">
@@ -765,6 +1007,6 @@ TX1	22	White/Blue"></textarea>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
     {% if initial_bootstrap_json %}<script id="initialBootstrap" type="application/json">{{ initial_bootstrap_json|safe }}</script>{% endif %}
-    <script src="/static/editor.js?v=79"></script>
+    <script src="/static/editor.js?v=94"></script>
 </body>
 </html>

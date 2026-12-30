@@ -1,0 +1,3916 @@
+{
+  "system": {
+    "id": "experimental-accessories",
+    "name": "Experimental Panel & Power Accessories",
+    "shortName": "Panel & Power",
+    "manufacturer": "TCW / BendixKing / EI / Icom / B&C / AeroLEDs / Aveo",
+    "description": "Popular standalone experimental accessories: TCW IBBS & Safety-Trim, AeroCruze 100 / TruTrak autopilot, EI engine monitors, Icom IC-A220 COM, B&C regulators, AeroLEDs lighting, and Aveo ZipTips wingtips.",
+    "color": "#b45309",
+    "category": "supplemental",
+    "manualTitle": "TCW IBBS (725.0022/725.0023), Safety-Trim (ST-1/ST-2) & IPS; TruTrak Vizion 380/385 / BendixKing xCruze 100 / AeroCruze 100 (8300-086 Rev A); EI CGR-30P (II 02151301 Rev E) & MVP-50P (II 0425051 Rev J); Icom IC-A220 TSO (A-7186D-2EX-6 Rev 6); B&C LR3C/LR3D, SD-8 & OVM-14 (Dwg 504-500 Rev I); AeroLEDs Pulsar N-Series (0008-0006 Rev G) & SunSpot 36-4000 (0019-0004 Rev H); Aveo ZipTips Premiere (ConformaZipTips-wiring), ZipTips III (Rev C & AFS 57890-RV10-ZIPTIP Rev 4), & ZipTips Vegas (AFS 57890-744)",
+    "manualRevision": "Official Manufacturer PDFs"
+  },
+  "components": [
+    {
+      "id": "acc-tcw-ibbs",
+      "systemId": "experimental-accessories",
+      "name": "TCW IBBS-12V (3Ah / 6Ah)",
+      "shortName": "TCW IBBS-12V",
+      "subtitle": "Integrated Back-up Battery System (LiFePO4)",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Integrated Back-up Battery System (Models IBBS-12v-3ah, IBBS-12v-6ah, and TSO-C179b IBBS-12v-6ah-CRT-V) combining a sealed LiFePO4 battery pack, internal fast charger, active 34V surge clamp, and automatic 10.5-11.5V bus transition switching in one enclosure. Supplies 5A cont / 10A peak (3Ah) or 8A cont / 12A peak (6Ah) backup power to EFIS, GPS, autopilots, or a single electronic ignition module.",
+      "manualRef": "TCW IBBS-12v-3ah (725.0022 Rev 1.8) & IBBS-12v-6ah (725.0023 Rev 1.9) pp.3-5, 12-20; IBBS-12v-6ah-CRT-V (725.0001 Rev 3.1) p.13",
+      "connectors": [
+        {
+          "id": "d15-main",
+          "label": "Main (D15)",
+          "shortName": "D15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "Standard-density DA-15 Male on IBBS unit (mates with DA-15 Female aircraft harness connector)",
+          "notes": "Complete harness before connecting to IBBS (internal battery is live). Output pins 12-15 share an external 10A MINI fuse on the enclosure side (3.5A max per pin; 5A cont on 3Ah / 8A cont on 6Ah combined). Use redundant grounds (pins 9-11) and optional pass-thru inputs (pins 6-8) fed from the same bus as pin 5.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Backup Master SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Enable - Back-up Master Switch (In). Ground via Back-up Power Master toggle switch to enable internal backup battery output when main bus drops below 10.5-11.5V. AFS AF-5000/ACM ties pin 1 to ground directly (off-state draw <50 uA)."
+            },
+            {
+              "number": "2",
+              "label": "Batt-Info Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Batt-info (Out). Internal LiFePO4 battery voltage monitor (13.0-14.7V when charged and enabled via pin 1). Connect to EFIS Volts2 (e.g. GEA 24 J244-28 or AFS Expansion pin 13) or voltmeter with >100k ohm input impedance."
+            },
+            {
+              "number": "3",
+              "label": "Low Volt Warn",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Low Volt Warn (Out). Drives low when main bus on pin 5 falls below ~11V. Sources/sinks 25 mA max to drive panel LED or EFIS discrete input (EFIS input must have internal pull-up resistor). Do not use LED when backing up electronic ignition."
+            },
+            {
+              "number": "4",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "N/C. Unused pin; leave unconnected."
+            },
+            {
+              "number": "5",
+              "label": "PWR In Charge",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "PWR + in, charge, sensing (In). Connect to Main Aircraft Bus via 5A CB (13-15 VDC charging; 2.5A max on 3Ah / 4.0A max on 6Ah; 13.7-15V on CRT-V). Senses bus voltage for 10.5-11.5V automatic transfer."
+            },
+            {
+              "number": "6",
+              "label": "PWR Pass-Thru 1",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Pwr +, pass-thru input (In). Optional pass-thru power from same bus as pin 5 via 10A CB (pins 6, 7, 8 internally paralleled; tie all 3 together at breaker for redundancy)."
+            },
+            {
+              "number": "7",
+              "label": "PWR Pass-Thru 2",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Pwr +, pass-thru input (In). Internally paralleled with pins 6 & 8; feed from same bus as pin 5 via 10A CB (ACM BACKUP BAT Pin 3 on AFS P/N 57260)."
+            },
+            {
+              "number": "8",
+              "label": "PWR Pass-Thru 3",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Pwr +, pass-thru input (In). Internally paralleled with pins 6 & 7; feed from same bus as pin 5 via 10A CB (ACM BACKUP BAT Pin 4 on AFS P/N 57260)."
+            },
+            {
+              "number": "9",
+              "label": "Ground 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground (20 AWG). Use redundant ground pins 9, 10, and 11 tied to airframe ground (ACM BACKUP BAT Pin 6 on AFS P/N 57260)."
+            },
+            {
+              "number": "10",
+              "label": "Ground 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground (20 AWG). Redundant ground tied with pins 9 & 11 (ACM BACKUP BAT Pin 7 on AFS P/N 57260)."
+            },
+            {
+              "number": "11",
+              "label": "Ground 3",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground (20 AWG). Redundant ground tied with pins 9 & 10 (ACM BACKUP BAT Pin 9 on AFS P/N 57260)."
+            },
+            {
+              "number": "12",
+              "label": "Backup Out 1",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Output (Back-up power output 1, 20 AWG). Protected by internal 10A MINI fuse; 3.5A max per pin, 5A/8A cont combined. Connects to EFIS/GPS backup power input (ACM BACKUP BAT Pin 1 PFD Backup Pwr or AFS Expansion Pin 6)."
+            },
+            {
+              "number": "13",
+              "label": "Backup Out 2",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Output (Back-up power output 2, 20 AWG). May be paralleled with pins 12, 14, 15 or routed to additional backup loads (ACM BACKUP BAT Pin 5 MFD Backup Pwr, G3X GDU/GSU/GEA/GAD Power 2)."
+            },
+            {
+              "number": "14",
+              "label": "Backup Out 3",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Output (Back-up power output 3, 20 AWG). Protected by 10A MINI fuse; connect to additional backup avionics power input (e.g. G3X GSU 25 / GEA 24 / GAD 29 Power 2)."
+            },
+            {
+              "number": "15",
+              "label": "Backup Out 4",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Output (Back-up power output 4, 20 AWG). Protected by 10A MINI fuse; connect to additional backup avionics power input (e.g. G3X GDU 460/370 Pin 31 Power 2)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-tcw-safety-trim",
+      "systemId": "experimental-accessories",
+      "name": "TCW Safety-Trim (ST-1 / ST-2)",
+      "shortName": "TCW Safety-Trim",
+      "subtitle": "Single/Dual-Axis Trim Servo Speed Controller",
+      "category": "Switch / Control",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Electronic trim servo speed controller (Models ST-1-12v / ST-1-12v-2sp single-axis and ST-2-12v / ST-2-12v-2sp dual-axis) for 12V DC trim motors up to 1A (e.g. Ray Allen T2/T3). Provides adjustable PWM speed control (5-12V), optional 2-speed airspeed/flap switching, 3-second runaway-trim timeout, momentary Reverse recovery power switch, and +14V 100 mA trim indicator output.",
+      "manualRef": "TCW Safety-Trim ST-1-12v / ST-1-12v-2sp & ST-2-12v / ST-2-12v-2sp Installation Instructions pp.1-7",
+      "connectors": [
+        {
+          "id": "d15-main",
+          "label": "Main (D15)",
+          "shortName": "D15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "",
+          "side": "right",
+          "partNumber": "15-pin D-sub connector (Compatible factory harnesses: ST-1-harn / ST-2-harn)",
+          "notes": "All trim switches are momentary SPST/SPDT closures to Pin 7 (or chassis ground) and wire directly in parallel without relay decks or diodes (Ray Allen RS-2 requires App Note #2/#3 diode wiring). Power switch is ON-OFF-(Mom)Reverse fed via 2A fuse. Pins 11-14 apply to ST-2 dual-axis models only (cap off on ST-1).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Rev Power +",
+              "awg": "20",
+              "breaker": "2A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Rev. Power + (20 AWG Red). Connects to momentary Reverse terminal of ON-OFF-(Mom)Reverse power switch (center terminal fed from +12V Aircraft Power via 2A fuse)."
+            },
+            {
+              "number": "2",
+              "label": "Ind Power +",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Indicator power + (output, 22 AWG White). Provides up to 100 mA unregulated +14V power for Ray Allen LED bargraph trim position indicator (14V operation only)."
+            },
+            {
+              "number": "3",
+              "label": "Elev Motor A+",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Elev. Trim motor A+ (22 AWG Yellow). Connects to Elevator trim servo motor (Ray Allen T2/T3). Test direction first; swap pins 3 & 4 if reversed."
+            },
+            {
+              "number": "4",
+              "label": "Elev Motor A-",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Elev. Trim motor A- (22 AWG Yellow). Connects to Elevator trim servo motor. Do not let servo wires touch each other or ground."
+            },
+            {
+              "number": "5",
+              "label": "Elev Up SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "UP trim switch terminal (22 AWG Green). Momentary closure to ground (Pin 7) commands Elevator Trim UP (3-sec runaway timeout). Wire pilot/copilot switches in parallel."
+            },
+            {
+              "number": "6",
+              "label": "Elev Down SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Down trim switch terminal (22 AWG Green). Momentary closure to ground (Pin 7) commands Elevator Trim DOWN (3-sec runaway timeout)."
+            },
+            {
+              "number": "7",
+              "label": "Switch GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Switch center terminal (grd, 22 AWG Black). Common ground return for all trim switches and 2-speed switch (separate chassis ground may be used in retrofits)."
+            },
+            {
+              "number": "8",
+              "label": "2-Speed SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#1e293b",
+              "colorName": "White / Black",
+              "notes": "2 speed switch (22 AWG White w/black). Open = Speed 1 pot, Closed to Pin 7/GND = Speed 2 pot (airspeed switch ASW-1, flap microswitch, or manual switch; ST-x-12v-2sp models)."
+            },
+            {
+              "number": "9",
+              "label": "Fwd Power +",
+              "awg": "20",
+              "breaker": "2A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Forward Power + (20 AWG White). Connects to ON terminal of ON-OFF-(Mom)Reverse power switch (center terminal fed from +12V Aircraft Power via 2A fuse)."
+            },
+            {
+              "number": "10",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin (blank in ST-1 / ST-2 wiring harness chart). Cap off any unused wires."
+            },
+            {
+              "number": "11",
+              "label": "Ail Motor B+",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Aileron Trim motor B+ (22 AWG Orange, ST-2 dual-axis only; N/C on ST-1). Connects to Aileron/Axis 2 trim servo motor; swap pins 11 & 12 if direction is reversed."
+            },
+            {
+              "number": "12",
+              "label": "Ail Motor B-",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Aileron Trim motor B- (22 AWG Orange, ST-2 dual-axis only; N/C on ST-1). Connects to Aileron/Axis 2 trim servo motor."
+            },
+            {
+              "number": "13",
+              "label": "Ail Left SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Left trim switch terminal (22 AWG Blue or Purple, ST-2 dual-axis only; N/C on ST-1). Momentary closure to Pin 7/GND commands Aileron Trim LEFT."
+            },
+            {
+              "number": "14",
+              "label": "Ail Right SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Right trim switch terminal (22 AWG Blue or Purple, ST-2 dual-axis only; N/C on ST-1). Momentary closure to Pin 7/GND commands Aileron Trim RIGHT."
+            },
+            {
+              "number": "15",
+              "label": "Ground -",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground - (20 AWG Black). Main controller ground to Aircraft Ground."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-tcw-ips",
+      "systemId": "experimental-accessories",
+      "name": "TCW IPS-12V (4A / 8A)",
+      "shortName": "TCW IPS-12V",
+      "subtitle": "Intelligent Power Stabilizer (5-15V In, >11.25V Out)",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "Intelligent Power Stabilizer (Models IPS-12v-4a and IPS-12v-8a) providing true DC-DC boost/buck voltage sag and surge protection (5-15 VDC input, >11.25 VDC regulated output, 16V 1500W surge clamp) so EFIS, GPS, and engine monitors remain online during engine cranking. IPS-12v-4a includes a 12.0V low-voltage panel warning LED output.",
+      "manualRef": "TCW Intelligent Power Stabilizer Models IPS-12v-4a / IPS-12v-8a Installation Instructions pp.1-10",
+      "connectors": [
+        {
+          "id": "pwr-leads",
+          "label": "Power & Warn",
+          "shortName": "PWR",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "IPS-12v-4a: 4 ft Mil-spec wire leads; IPS-12v-8a: Insulated barrier strip (#6 screws, V+in / V+Out / Grd)",
+          "notes": "Mount inside cabin (NOT firewall forward). IPS-12v-4a fuses: 12A input / 5A output (4A cont). IPS-12v-8a fuses: 25A input / 10A output (8A cont). For equipment with dual power inputs, feed Back-up Power Input via IPS from Master Bus; for Garmin 430/530 supply GPS/NAV power only (not COM).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "V+ Input",
+              "awg": "",
+              "breaker": "12A/25A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Input Power (V+in, Red on IPS-12v-4a; V+in barrier terminal on IPS-12v-8a). 5-15 VDC from Master Bus via 12A fuse (IPS-12v-4a) or 25A fuse (IPS-12v-8a)."
+            },
+            {
+              "number": "2",
+              "label": "V+ Reg Output",
+              "awg": "",
+              "breaker": "5A/10A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Output Power (V+Out, White on IPS-12v-4a; V+Out barrier terminal on IPS-12v-8a). >11.25 VDC regulated output via 5A fuse (4A model) or 10A fuse (8A model) to critical avionics."
+            },
+            {
+              "number": "3",
+              "label": "Ground",
+              "awg": "",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground (Grd, Black on IPS-12v-4a; Grd barrier terminal on IPS-12v-8a). Connect to Aircraft Ground sized for input current."
+            },
+            {
+              "number": "4",
+              "label": "LV Warn LED +",
+              "awg": "",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#ef4444",
+              "colorName": "White / Red",
+              "notes": "Low Voltage Warning Light + (White/Red stripe, IPS-12v-4a only; not present on IPS-12v-8a). Polarized LED anode (+); triggers when bus falls below 12.0V."
+            },
+            {
+              "number": "5",
+              "label": "LV Warn LED -",
+              "awg": "",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#1e293b",
+              "colorName": "White / Black",
+              "notes": "Low Voltage Warning Light - (White/Black stripe, IPS-12v-4a only; not present on IPS-12v-8a). Polarized LED cathode (-)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aerocruze-100",
+      "systemId": "experimental-accessories",
+      "name": "AeroCruze 100 / TruTrak Vizion AP",
+      "shortName": "AeroCruze 100 AP",
+      "subtitle": "2-Axis Digital Autopilot Controller (Vizion 380/385 / xCruze 100)",
+      "category": "Autopilot",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Standalone 2-axis digital autopilot controller (TruTrak Vizion 380/385, BendixKing xCruze 100, and AeroCruze 100 — identical P101 25-pin architecture). Features integrated pitot/static air data, dedicated Pitch and Roll stepper servo drive, CWS and Emergency AP Level discrete switches, RS-232 NMEA/Aviation/EFIS interface, and ARINC 429 GPSS/GPSV steering (Vizion 385 / AeroCruze 100).",
+      "manualRef": "TruTrak Vizion 380/385 / BendixKing xCruze 100 Installation Manual (8300-086 Rev A) pp.2, 4-5, 11-14",
+      "connectors": [
+        {
+          "id": "p101",
+          "label": "P101 Main (D25)",
+          "shortName": "P101",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male on controller (P101 / J1); mates with DB-25 Female harness connector",
+          "notes": "Use 20 AWG wire for Power (Pin 19, 5A CB + AP Master Switch) and single-point Ground (Pin 13); 20-24 AWG for all other signals. Controller draws <0.5A; servos draw up to 2A each on shared 5A AP Master CB. Requires Primary Serial Input (Pin 17) from GPS/EFIS. ARINC 429 (Pins 14/15) and RS-232 Out (Pin 7) apply to Vizion 385 / AeroCruze 100.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "AP Level SW 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Emergency AP Level button connection 1. Momentary SPST AP Level switch bridges Pin 1 and Pin 2."
+            },
+            {
+              "number": "2",
+              "label": "AP Level SW 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Emergency AP Level button connection 2. Momentary SPST AP Level switch bridges Pin 1 and Pin 2."
+            },
+            {
+              "number": "3",
+              "label": "CWS Switch",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Control Wheel Switch (In). Connect to remote SPST momentary switch to ground for engage/disengage. Route away from COM coax; if shielded, connect shield to Pin 13."
+            },
+            {
+              "number": "4",
+              "label": "Pitch Torque",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo Torque Control (Out). Connects to Pitch Servo 9-pin connector Pin 6."
+            },
+            {
+              "number": "5",
+              "label": "Pitch Trim Sens",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo Trim Sensor (In). Connects to Pitch Servo 9-pin connector Pin 7 (out-of-trim direction indication)."
+            },
+            {
+              "number": "6",
+              "label": "Unused",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin; leave unconnected."
+            },
+            {
+              "number": "7",
+              "label": "RS232 TX Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS-232 Output (Vizion 385 / AeroCruze 100). Output to G3X (GDU 37x P3701-47 / GDU 46x RS-232 RX) or AFS-5000 / ACM (ap-servos Pin 11) for integrated control mode (9600 baud)."
+            },
+            {
+              "number": "8",
+              "label": "Pitch Ctrl 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo control line 1 (Out). Small-signal stepper drive; connects to Pitch Servo 9-pin connector Pin 5."
+            },
+            {
+              "number": "9",
+              "label": "Pitch Ctrl 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo control line 2 (Out). Small-signal stepper drive; connects to Pitch Servo 9-pin connector Pin 4."
+            },
+            {
+              "number": "10",
+              "label": "Pitch Ctrl 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo control line 3 (Out). Small-signal stepper drive; connects to Pitch Servo 9-pin connector Pin 3."
+            },
+            {
+              "number": "11",
+              "label": "Pitch Ctrl 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo control line 4 (Out). Small-signal stepper drive; connects to Pitch Servo 9-pin connector Pin 2."
+            },
+            {
+              "number": "12",
+              "label": "Yaw Damper Eng",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Yaw Damper option (Yaw Damper Engage output)."
+            },
+            {
+              "number": "13",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Ground Connection (20 AWG). Connect to common single-point aircraft ground along with Pitch & Roll Servo Pin 9 grounds."
+            },
+            {
+              "number": "14",
+              "label": "ARINC 429 A",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ARINC-A (In, Vizion 385 / AeroCruze 100). Digital differential GPSS/GPSV input from GTN 650 (P1001-10), GNS 430/530 (P4001-46), GAD 29 (P292-18), or ACM (ap-servos Pin 10)."
+            },
+            {
+              "number": "15",
+              "label": "ARINC 429 B",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ARINC-B (In, Vizion 385 / AeroCruze 100). Digital differential GPSS/GPSV input from GTN 650 (P1001-29), GNS 430/530 (P4001-47), GAD 29 (P292-6), or ACM (ap-servos Pin 23)."
+            },
+            {
+              "number": "16",
+              "label": "Roll Torque",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll Servo Torque Control (Out). Connects to Roll Servo J201 9-pin connector Pin 6."
+            },
+            {
+              "number": "17",
+              "label": "RS232 Pri RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Primary Serial Input (In, required). 1200/2400/4800/9600 baud auto-decoding NMEA-0183, Garmin Aviation, Apollo/UPSAT, or GPSS (GTN 650 P1001-8, GNS 430 P4001-56, G3X P3701-48, ACM ap-servos Pin 24)."
+            },
+            {
+              "number": "18",
+              "label": "Aux RS232 RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary RS-232 Input. Presently unused."
+            },
+            {
+              "number": "19",
+              "label": "AP Master PWR",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Autopilot Master (+12 to +28 VDC, 20 AWG). Fed via 5A CB and Autopilot Master switch (shared with Pitch & Roll Servo Pin 1). Controller draws <0.5A."
+            },
+            {
+              "number": "20",
+              "label": "Roll Ctrl 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll (aileron) Servo control line 1 (Out). Standard: connects to Roll Servo J201 Pin 4 (CCW = RIGHT); swap Pins 20/21 (or J201 Pins 4/5) to reverse direction."
+            },
+            {
+              "number": "21",
+              "label": "Roll Ctrl 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll (aileron) Servo control line 2 (Out). Standard: connects to Roll Servo J201 Pin 5 (CCW = RIGHT); swap Pins 20/21 (or J201 Pins 4/5) to reverse direction."
+            },
+            {
+              "number": "22",
+              "label": "Roll Ctrl 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll (aileron) Servo control line 3 (Out). Connects to Roll Servo J201 Pin 3."
+            },
+            {
+              "number": "23",
+              "label": "Roll Ctrl 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll (aileron) Servo control line 4 (Out). Connects to Roll Servo J201 Pin 2."
+            },
+            {
+              "number": "24",
+              "label": "TCB-A (CAN A)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TCB-A / CAN A. Reserved for future expansion (Note 4)."
+            },
+            {
+              "number": "25",
+              "label": "TCB-B (CAN B)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TCB-B / CAN B. Reserved for future expansion (Note 4)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aerocruze-pitch-servo",
+      "systemId": "experimental-accessories",
+      "name": "AeroCruze / TruTrak Pitch Servo",
+      "shortName": "AeroCruze Pitch Srv",
+      "subtitle": "Autopilot Pitch Axis Stepper Servo (with Trim Sense)",
+      "category": "Autopilot",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "TruTrak / BendixKing AeroCruze 100 / xCruze 100 / Vizion Pitch Axis autopilot servo. Uses 4 small-signal stepper control lines, analog torque control, and pitch out-of-trim sensing connected to controller P101, plus 20 AWG +12-28 VDC power (up to 2A) from the Autopilot Master switch.",
+      "manualRef": "TruTrak Vizion 380/385 / BendixKing xCruze 100 Installation Manual (8300-086 Rev A) pp.4-5",
+      "connectors": [
+        {
+          "id": "j301",
+          "label": "Pitch Servo (D9)",
+          "shortName": "D9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "DE-9 Male on servo (mates with 9-pin Female D-Subminiature harness connector)",
+          "notes": "Use 20 AWG for Pin 1 (+12-28V from 5A AP Master CB/Switch) and Pin 9 (Single-Point Aircraft Ground); 20-24 AWG for control lines (no shielding required; avoid parallel runs with strobe or COM coax).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "AP Master PWR",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Servo Power (+12 to +28 VDC, 20 AWG, up to 2A). Wire to Autopilot Master Switch / 5A CB (shared with controller P101 Pin 19 and Roll Servo Pin 1)."
+            },
+            {
+              "number": "2",
+              "label": "Pitch Ctrl 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo stepper control line 4 (In). Connects to AeroCruze / Vizion P101 Pin 11."
+            },
+            {
+              "number": "3",
+              "label": "Pitch Ctrl 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo stepper control line 3 (In). Connects to AeroCruze / Vizion P101 Pin 10."
+            },
+            {
+              "number": "4",
+              "label": "Pitch Ctrl 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo stepper control line 2 (In). Connects to AeroCruze / Vizion P101 Pin 9."
+            },
+            {
+              "number": "5",
+              "label": "Pitch Ctrl 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo stepper control line 1 (In). Connects to AeroCruze / Vizion P101 Pin 8."
+            },
+            {
+              "number": "6",
+              "label": "Pitch Torque",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo Torque Control (In). Connects to AeroCruze / Vizion P101 Pin 4."
+            },
+            {
+              "number": "7",
+              "label": "Pitch Trim Sens",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pitch Servo Trim Sensor (Out). Connects to AeroCruze / Vizion P101 Pin 5 (out-of-trim direction)."
+            },
+            {
+              "number": "8",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin; leave unconnected."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Servo Ground (20 AWG). Connect to common single-point Aircraft Ground with controller P101 Pin 13."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aerocruze-roll-servo",
+      "systemId": "experimental-accessories",
+      "name": "AeroCruze / TruTrak Roll Servo",
+      "shortName": "AeroCruze Roll Srv",
+      "subtitle": "Autopilot Roll (Aileron) Axis Stepper Servo",
+      "category": "Autopilot",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "TruTrak / BendixKing AeroCruze 100 / xCruze 100 / Vizion Roll (aileron) axis autopilot servo (J201). Uses 4 small-signal stepper control lines and analog torque control connected to controller P101, plus 20 AWG +12-28 VDC power (up to 2A) from the Autopilot Master switch.",
+      "manualRef": "TruTrak Vizion 380/385 / BendixKing xCruze 100 Installation Manual (8300-086 Rev A) pp.4-5",
+      "connectors": [
+        {
+          "id": "j201",
+          "label": "J201 Roll (D9)",
+          "shortName": "J201",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "DE-9 Male on servo (J201; mates with 9-pin Female D-Subminiature harness connector)",
+          "notes": "Use 20 AWG for Pin 1 (+12-28V from 5A AP Master CB/Switch) and Pin 9 (Single-Point Aircraft Ground); 20-24 AWG for control lines. Note 2: Swap Roll Servo Pins 4 and 5 (or P101 Pins 20 & 21) to reverse servo rotation.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "AP Master PWR",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Servo Power (+12 to +28 VDC, 20 AWG, up to 2A). Wire to Autopilot Master Switch / 5A CB (shared with controller P101 Pin 19 and Pitch Servo Pin 1)."
+            },
+            {
+              "number": "2",
+              "label": "Roll Ctrl 4",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll Servo stepper control line 4 (In). Connects to AeroCruze / Vizion P101 Pin 23."
+            },
+            {
+              "number": "3",
+              "label": "Roll Ctrl 3",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll Servo stepper control line 3 (In). Connects to AeroCruze / Vizion P101 Pin 22."
+            },
+            {
+              "number": "4",
+              "label": "Roll Ctrl 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll Servo stepper control line 1 (In). Standard: connects to P101 Pin 20 (CCW = RIGHT); swap Pins 4 & 5 to reverse roll servo direction (Note 2)."
+            },
+            {
+              "number": "5",
+              "label": "Roll Ctrl 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll Servo stepper control line 2 (In). Standard: connects to P101 Pin 21 (CCW = RIGHT); swap Pins 4 & 5 to reverse roll servo direction (Note 2)."
+            },
+            {
+              "number": "6",
+              "label": "Roll Torque",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Roll Servo Torque Control (In). Connects to AeroCruze / Vizion P101 Pin 16."
+            },
+            {
+              "number": "7",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin; leave unconnected."
+            },
+            {
+              "number": "8",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused pin; leave unconnected."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Servo Ground (20 AWG). Connect to common single-point Aircraft Ground with controller P101 Pin 13."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-ei-cgr30p",
+      "systemId": "experimental-accessories",
+      "name": "EI CGR-30P Engine Monitor",
+      "shortName": "EI CGR-30P",
+      "subtitle": "3-1/8\" Primary Glass Panel Engine Monitor",
+      "category": "Engine Monitor",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Electronics International CGR-30P round 3-1/8\" primary replacement glass panel engine monitor. Communicates with remote firewall-mounted EDC-33P Engine Data Converter over 5V-Serial, supports GPS fuel/moving-map RS-232 I/O, optional CO-Guardian RS-232 detector, external Master Warning/Caution annunciators (AL-1R/AL-1Y), CP-1A dimmer pot, and USB-6A data port.",
+      "manualRef": "EI CGR-30P-( ) Installation Instructions (II 02151301 Rev E, 5/18/15) Sec 3.14, 4.1-4.7, 6.4 (pp.44, 47-48, 57)",
+      "connectors": [
+        {
+          "id": "j1-d25",
+          "label": "Main (D25)",
+          "shortName": "D25",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DB-25 Female on CGR-30P (mates with harness DB-25 Male 421-0331-00, Pins 421-0301-00)",
+          "notes": "WARNING: Power (Red) MUST connect ONLY to Pin 1 via 5A CGR/EDC CB; applying power to any other pin will damage the CGR-30P. Receives engine data from EDC-33P Top Connector Pin 18 on CGR Pin 6 (5V-Serial).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power In",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Power In (Red). Connect to Main Bus via shared 5A CGR/EDC Circuit Breaker. WARNING: applying power to any other pin damages CGR."
+            },
+            {
+              "number": "2",
+              "label": "Backlight In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Back Light Control In. Connects to CP-1A external dimming potentiometer."
+            },
+            {
+              "number": "3",
+              "label": "Port 3 RS232 RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Port 3, Rx, RS232 (Green wire in 4-wire GPS cable). Moving Map Data In from GPS RS-232 TX port for fuel-to-waypoint calculations (Sec 4.4)."
+            },
+            {
+              "number": "4",
+              "label": "Port 4 RS232 RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Port 4, Rx, RS232. Optional CO-Guardian 353-201 / 452-201-011 CO Detector RS-232 output (Sec 4.7)."
+            },
+            {
+              "number": "5",
+              "label": "Signal GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Gnd. RS-232 signal ground reference."
+            },
+            {
+              "number": "6",
+              "label": "Port 1 5V-Ser RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Port 1, Rx, 5V-Serial (White). Connects to EDC-33P Top Connector Pin 18 ((Tx) - 5V-Serial) per Sec 3.14 & 4.2."
+            },
+            {
+              "number": "7",
+              "label": "Port 2 5V-Ser RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Port 2, Rx, 5V-Serial. Optional second EDC-33P 5V-Serial input."
+            },
+            {
+              "number": "8",
+              "label": "USB GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "USB Gnd. Connects to optional USB-6A panel USB port."
+            },
+            {
+              "number": "9",
+              "label": "USB D-",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "USB -. Data- line to optional USB-6A panel USB port."
+            },
+            {
+              "number": "10",
+              "label": "Master Warn Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Master Warning Out (White). Connects to AL-1R Red Master Warning Light White wire (Sec 4.3)."
+            },
+            {
+              "number": "11",
+              "label": "Reserved 11",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unassigned / aircraft-specific worksheet pin 11."
+            },
+            {
+              "number": "12",
+              "label": "Reserved 12",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unassigned / aircraft-specific worksheet pin 12."
+            },
+            {
+              "number": "13",
+              "label": "Reserved 13",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unassigned / aircraft-specific worksheet pin 13."
+            },
+            {
+              "number": "14",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Gnd (Black). Main power ground to Aircraft Ground (Sec 4.6)."
+            },
+            {
+              "number": "15",
+              "label": "Port 3 RS232 TX",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Port 3, Tx, RS232 (White wire in 4-wire GPS cable). Fuel Data Out to GPS RS-232 RX port (Sec 4.5)."
+            },
+            {
+              "number": "16",
+              "label": "Port 4 RS232 TX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Port 4, Tx, RS232. Auxiliary RS-232 transmit output."
+            },
+            {
+              "number": "17",
+              "label": "Signal GND 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Gnd. RS-232 signal ground reference."
+            },
+            {
+              "number": "18",
+              "label": "Port 1 RS232 TX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Port 1, Tx, RS232. Port 1 RS-232 transmit output."
+            },
+            {
+              "number": "19",
+              "label": "Port 2 RS232 TX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Port 2, Tx, RS232. Port 2 RS-232 transmit output."
+            },
+            {
+              "number": "20",
+              "label": "Annunc GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Gnd. Annunciator / auxiliary ground."
+            },
+            {
+              "number": "21",
+              "label": "USB +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "USB +5V. Power feed to optional USB-6A panel USB port."
+            },
+            {
+              "number": "22",
+              "label": "USB D+",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "USB +. Data+ line to optional USB-6A panel USB port."
+            },
+            {
+              "number": "23",
+              "label": "Master Caut Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Master Caution Out (White). Connects to AL-1Y Yellow Master Caution Light White wire (Sec 4.3)."
+            },
+            {
+              "number": "24",
+              "label": "Reserved 24",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unassigned / aircraft-specific worksheet pin 24."
+            },
+            {
+              "number": "25",
+              "label": "Reserved 25",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unassigned / aircraft-specific worksheet pin 25."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-ei-mvp50p",
+      "systemId": "experimental-accessories",
+      "name": "EI MVP-50P Engine Monitor",
+      "shortName": "EI MVP-50P",
+      "subtitle": "Primary Glass Panel Engine & Systems Monitor",
+      "category": "Engine Monitor",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Electronics International MVP-50P multi-function primary glass panel engine & aircraft systems monitor. Connects to remote EDC-33P Engine Data Converter via differential RS-422 (Pins 12/13), provides GPS RS-232 Fuel/Moving-Map I/O, optional 2nd EDC / FADEC / CO-Guardian RS-232 port, voice alarm audio output to Audio Panel, AV-17CP voice control inputs, Master Warning/Caution outputs, and CP-1 dimmer.",
+      "manualRef": "EI MVP-50P Installation Instructions (II 0425051 Rev J, 5/11/15) Sec 3.15, 4.1-4.11, p.66",
+      "connectors": [
+        {
+          "id": "j1-d25",
+          "label": "Main (D25)",
+          "shortName": "D25",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DB-25 Female on MVP-50P (mates with DB-25 Male harness connector)",
+          "notes": "WARNING: Power (Red) MUST connect ONLY to Pins 1 & 2 via 5A MVP/EDC CB; power on any other pin damages MVP. Communicates with EDC-33P Top Connector via RS-422 (MVP Pin 12 White <-> EDC Pin 36; MVP Pin 13 White/Green <-> EDC Pin 18).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power In 1",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Power In (Red). Tied with Pin 2 to Main Bus via shared 5A MVP/EDC Circuit Breaker (Sec 4.10)."
+            },
+            {
+              "number": "2",
+              "label": "Power In 2",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Power In (Red). Tied with Pin 1 to Main Bus via shared 5A MVP/EDC Circuit Breaker (Sec 4.10)."
+            },
+            {
+              "number": "3",
+              "label": "TX Lockout In",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Transmit Lockout Input (Optional, 20 AWG). Pulling to ground via COM PTT freezes display during RF transmit (Sec 4.9)."
+            },
+            {
+              "number": "4",
+              "label": "Aux Digital 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aux Digital In 2 (Optional: External Screens Button)."
+            },
+            {
+              "number": "5",
+              "label": "Aux Digital 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aux Digital In 1 (Optional: External Exit Button)."
+            },
+            {
+              "number": "6",
+              "label": "GPS Cable GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND (Black wire in 4-wire GPS cable; left open on GPS end per p.66)."
+            },
+            {
+              "number": "7",
+              "label": "Port 2 RS232 TX",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Port 2 (RS232, Out) (White wire in 4-wire cable). Fuel Data Out to GPS RS-232 RX port (Sec 4.8)."
+            },
+            {
+              "number": "8",
+              "label": "Port 2 RS232 RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Port 2 (RS232, In) (Green wire in 4-wire cable). Moving Map Data In from GPS RS-232 TX port (Sec 4.7)."
+            },
+            {
+              "number": "9",
+              "label": "GPS Cable Spare",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "GND / Spare (Red wire in 4-wire GPS cable; left open per p.66)."
+            },
+            {
+              "number": "10",
+              "label": "Port 3 RS232 TX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Port 3 (RS232, Out). Options: Chelton ADC, OPT, RTDO."
+            },
+            {
+              "number": "11",
+              "label": "Port 3 RS232 RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Port 3 (RS232, In). Options: 2nd EDC (Top Pin 18), FADEC, or CO-Guardian CO Detector (Sec 4.11; shares port with 2nd EDC)."
+            },
+            {
+              "number": "12",
+              "label": "EDC RS422 + In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "EDC RS422 + In (White). Connects to EDC-33P Top Connector Pin 36 (RS422 + Out) per Sec 3.15 & 4.2."
+            },
+            {
+              "number": "13",
+              "label": "EDC RS422 - In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#16a34a",
+              "colorName": "White / Green",
+              "notes": "EDC RS422 - In (White/Green). Connects to EDC-33P Top Connector Pin 18 (RS422 - Out) per Sec 3.15 & 4.2."
+            },
+            {
+              "number": "14",
+              "label": "Ground 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND In (Black). Tied with Pin 15 to Aircraft Ground (Sec 4.10)."
+            },
+            {
+              "number": "15",
+              "label": "Ground 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND In (Black). Tied with Pin 14 to Aircraft Ground (Sec 4.10)."
+            },
+            {
+              "number": "16",
+              "label": "Master Warn Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#eab308",
+              "colorName": "White / Yellow",
+              "notes": "Master Warning Out (White/Yellow). Connects to AL-1R Red Master Warning Light (Sec 4.3)."
+            },
+            {
+              "number": "17",
+              "label": "Master Caut Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#eab308",
+              "colorName": "White / Yellow",
+              "notes": "Master Caution Out (White/Yellow). Connects to AL-1Y Yellow Master Caution Light (Sec 4.3)."
+            },
+            {
+              "number": "18",
+              "label": "Reserved 18",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused / reserved pin 18."
+            },
+            {
+              "number": "19",
+              "label": "Reserved 19",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused / reserved pin 19."
+            },
+            {
+              "number": "20",
+              "label": "Voice Ctrl +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#92400e",
+              "colorName": "White / Brown",
+              "notes": "MVP Voice Control Input +5V (White/Brown). Connects to optional AV-17CP Voice Alarm Control Panel (Sec 4.4)."
+            },
+            {
+              "number": "21",
+              "label": "Voice Ctrl ACK",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#ef4444",
+              "colorName": "White / Red",
+              "notes": "MVP Voice Control Input ACK (White/Red). Connects to optional AV-17CP Voice Alarm Control Panel (Sec 4.4)."
+            },
+            {
+              "number": "22",
+              "label": "Voice Ctrl OFF",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White / Orange",
+              "notes": "MVP Voice Control Input OFF (White/Orange). Connects to optional AV-17CP Voice Alarm Control Panel (Sec 4.4)."
+            },
+            {
+              "number": "23",
+              "label": "Voice Audio +",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White / Blue",
+              "notes": "+Voice Warning Out (White/Blue). Connects to Audio Panel Aux Audio In (or pilot headset jack via 49.9 ohm 1/4W series resistor) per Sec 4.5."
+            },
+            {
+              "number": "24",
+              "label": "Voice Audio -",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#64748b",
+              "colorName": "White / Gray",
+              "notes": "-Voice Warning Out (White/Gray). Connects to Audio Panel Aux Audio GND per Sec 4.5."
+            },
+            {
+              "number": "25",
+              "label": "Backlight In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White / Orange",
+              "notes": "Back Light Control In (White/Orange / Orange). Connects to optional CP-1 External Intensity Control Pot (Sec 4.6)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-ei-edc33p",
+      "systemId": "experimental-accessories",
+      "name": "EI EDC-33P Engine Data Converter",
+      "shortName": "EI EDC-33P",
+      "subtitle": "Remote Engine Data Converter for CGR-30P & MVP-50P",
+      "category": "Engine Monitor",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "Remote firewall-mounted Engine Data Converter (EDC-33P-4/6) shared by Electronics International CGR-30P and MVP-50P engine monitors. Interfaces 6 pressure transducers, 17 Type K temperature/EGT/CHT probes, 4 capacitive/resistive fuel level channels, dual RPM inputs, fuel flow, amps shunt, and bus voltage.",
+      "manualRef": "EI CGR-30P Installation Instructions (II 02151301 Rev E) pp.58-60; EI MVP-50P Installation Instructions (II 0425051 Rev J) pp.67-69",
+      "connectors": [
+        {
+          "id": "top-d37",
+          "label": "Top (D37)",
+          "shortName": "TOP",
+          "presetId": "dsub-37",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "DB-37 Female on EDC-33P (mates with DB-37 Male 421-0337-00, Pins 421-0301-00)",
+          "notes": "Power (Pin 37, 5A CB), GND (Pin 19), RS-422/5V-Serial data to MVP-50P/CGR-30P (Pins 36/18), Volts, Amps Shunt, Fuel Flow, and 6 Pressure Channels. UNUSED PRESSURE INPUTS MUST BE GROUNDED.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Extra GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd (Top Connector Pin 1)."
+            },
+            {
+              "number": "2",
+              "label": "Press Ch1 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Press Ch 1 -In (White). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "3",
+              "label": "Press Ch1 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Press Ch 1 +In (Green). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "4",
+              "label": "Press Ch2 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Press Ch 2 -In (White). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "5",
+              "label": "Press Ch2 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Press Ch 2 +In (Green). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "6",
+              "label": "Press Ch3 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Press Ch 3 -In (White). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "7",
+              "label": "Press Ch3 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Press Ch 3 +In (Green). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "8",
+              "label": "Press Ch4 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Press Ch 4 -In (White). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "9",
+              "label": "Press Ch4 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Press Ch 4 +In (Green). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "10",
+              "label": "Press Ch5 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Press Ch 5 -In (White). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "11",
+              "label": "Press Ch5 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Press Ch 5 +In (Green). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "12",
+              "label": "Press Ch6 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Press Ch 6 -In (White). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "13",
+              "label": "Press Ch6 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Press Ch 6 +In (Green). UNUSED PRESSURE INPUTS MUST BE GROUNDED."
+            },
+            {
+              "number": "14",
+              "label": "Fuel Flow In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Fuel Flow Input (White). Signal input from EI FT-60 / FT-90 / FT-180 Fuel Flow Transducer."
+            },
+            {
+              "number": "15",
+              "label": "Fuel Flow +10V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Fuel Flow +10V (Red). +10V excitation to Fuel Flow Transducer."
+            },
+            {
+              "number": "16",
+              "label": "Fuel Flow GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Fuel Flow GND (Black). Ground return to Fuel Flow Transducer."
+            },
+            {
+              "number": "17",
+              "label": "Do Not Use",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Do Not Use (CGR p.58) / Unassigned (MVP p.67)."
+            },
+            {
+              "number": "18",
+              "label": "RS422- / 5V-Ser",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#16a34a",
+              "colorName": "White / Green",
+              "notes": "RS422 - Out (White/Green, to MVP-50P Pin 13) / (Tx) 5V-Serial Out (White, to CGR-30P Pin 6)."
+            },
+            {
+              "number": "19",
+              "label": "Power GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND Input (Black). Main EDC-33P power ground to Aircraft Ground."
+            },
+            {
+              "number": "20",
+              "label": "Press Ch1 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Press Ch 1 +5V (Red). Pressure transducer +5V excitation."
+            },
+            {
+              "number": "21",
+              "label": "Press Ch1 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Press Ch 1 GND (Black). Pressure transducer ground."
+            },
+            {
+              "number": "22",
+              "label": "Press Ch2 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Press Ch 2 +5V (Red). Pressure transducer +5V excitation."
+            },
+            {
+              "number": "23",
+              "label": "Press Ch2 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Press Ch 2 GND (Black). Pressure transducer ground."
+            },
+            {
+              "number": "24",
+              "label": "Press Ch3 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Press Ch 3 +5V (Red). Pressure transducer +5V excitation."
+            },
+            {
+              "number": "25",
+              "label": "Press Ch3 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Press Ch 3 GND (Black). Pressure transducer ground."
+            },
+            {
+              "number": "26",
+              "label": "Press Ch4 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Press Ch 4 +5V (Red). Pressure transducer +5V excitation."
+            },
+            {
+              "number": "27",
+              "label": "Press Ch4 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Press Ch 4 GND (Black). Pressure transducer ground."
+            },
+            {
+              "number": "28",
+              "label": "Press Ch5 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Press Ch 5 +5V (Red). Pressure transducer +5V excitation."
+            },
+            {
+              "number": "29",
+              "label": "Press Ch5 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Press Ch 5 GND (Black). Pressure transducer ground."
+            },
+            {
+              "number": "30",
+              "label": "Press Ch6 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Press Ch 6 +5V (Red). Pressure transducer +5V excitation."
+            },
+            {
+              "number": "31",
+              "label": "Press Ch6 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Press Ch 6 GND (Black). Pressure transducer ground."
+            },
+            {
+              "number": "32",
+              "label": "Amps + In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "+AMP (Orange on MVP p.67; Green in CGR p.39 text). Connect to '+' small lug on EI Shunt (S-50 / S-100)."
+            },
+            {
+              "number": "33",
+              "label": "Amps - In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "-AMP (Brown on MVP p.67; White in CGR p.39 text). Connect to '-' small lug on EI Shunt (S-50 / S-100)."
+            },
+            {
+              "number": "34",
+              "label": "Do Not Use 34",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Do Not Use (CGR p.58 & MVP p.67). Leave unconnected."
+            },
+            {
+              "number": "35",
+              "label": "Bus Volts In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#ef4444",
+              "colorName": "White / Red",
+              "notes": "Volts (White/Red). Bus voltage measurement input; connect to aircraft bus being monitored."
+            },
+            {
+              "number": "36",
+              "label": "RS422 + Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "RS422 + Out (White, MVP-50P Pin 12) / RS422 -B Out (CGR p.58)."
+            },
+            {
+              "number": "37",
+              "label": "Power In",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Power (Red). Connect to shared 5A CGR/MVP/EDC Circuit Breaker. WARNING: applying power to any other pin damages EDC."
+            }
+          ]
+        },
+        {
+          "id": "mid-d37",
+          "label": "Middle (D37)",
+          "shortName": "MID",
+          "presetId": "dsub-37",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "DB-37 Female on EDC-33P (mates with DB-37 Male 421-0337-00)",
+          "notes": "Temperature Channels 1-15 (Type K Yellow+/Red-) plus cold-junction Reference Diode across Pins 10 & 28 (Do Not Use/Remove).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Extra GND 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd (may be used for cable shields)."
+            },
+            {
+              "number": "2",
+              "label": "Temp Ch1 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 1 +In (Yellow, Type K thermocouple +). Temp inputs may also measure digital/analog signals."
+            },
+            {
+              "number": "3",
+              "label": "Temp Ch2 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 2 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "4",
+              "label": "Temp Ch3 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 3 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "5",
+              "label": "Temp Ch4 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 4 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "6",
+              "label": "Temp Ch5 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 5 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "7",
+              "label": "Temp Ch6 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 6 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "8",
+              "label": "Temp Ch7 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 7 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "9",
+              "label": "Temp Ch8 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 8 +In (Yellow, Type K thermocouple +; Best for OAT per manual)."
+            },
+            {
+              "number": "10",
+              "label": "Temp Comp +In",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Temp Comp +In (Do Not Use — factory Reference Diode installed across pins 10 & 28 for cold-junction compensation)."
+            },
+            {
+              "number": "11",
+              "label": "Extra GND 11",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd (may be used for shields)."
+            },
+            {
+              "number": "12",
+              "label": "Extra GND 12",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd (may be used for shields)."
+            },
+            {
+              "number": "13",
+              "label": "Temp Ch9 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 9 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "14",
+              "label": "Temp Ch10 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 10 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "15",
+              "label": "Temp Ch11 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 11 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "16",
+              "label": "Temp Ch12 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 12 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "17",
+              "label": "Temp Ch13 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 13 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "18",
+              "label": "Temp Ch14 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 14 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "19",
+              "label": "Temp Ch15 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 15 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "20",
+              "label": "Temp Ch1 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 1 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "21",
+              "label": "Temp Ch2 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 2 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "22",
+              "label": "Temp Ch3 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 3 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "23",
+              "label": "Temp Ch4 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 4 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "24",
+              "label": "Temp Ch5 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 5 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "25",
+              "label": "Temp Ch6 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 6 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "26",
+              "label": "Temp Ch7 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 7 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "27",
+              "label": "Temp Ch8 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 8 -In (Red, Type K thermocouple -; Best for OAT per manual)."
+            },
+            {
+              "number": "28",
+              "label": "Temp Comp GND",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "GND (Factory Reference Diode installed across pins 10 & 28 for thermocouple cold-junction compensation)."
+            },
+            {
+              "number": "29",
+              "label": "Extra GND 29",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd (may be used for shields)."
+            },
+            {
+              "number": "30",
+              "label": "Extra GND 30",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd (may be used for shields)."
+            },
+            {
+              "number": "31",
+              "label": "Temp Ch9 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 9 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "32",
+              "label": "Temp Ch10 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 10 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "33",
+              "label": "Temp Ch11 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 11 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "34",
+              "label": "Temp Ch12 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 12 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "35",
+              "label": "Temp Ch13 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 13 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "36",
+              "label": "Temp Ch14 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 14 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "37",
+              "label": "Temp Ch15 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 15 -In (Red, Type K thermocouple -)."
+            }
+          ]
+        },
+        {
+          "id": "bot-d37",
+          "label": "Bottom (D37)",
+          "shortName": "BOT",
+          "presetId": "dsub-37",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DB-37 Female on EDC-33P (mates with DB-37 Male 421-0337-00)",
+          "notes": "Fuel Level Channels 1-4 (Capacitive & Resistive), Dual RPM Channels (requires Ring Terminal Isolator on magnetos!), 4/6-Cyl Strap (Pins 27-28), and Temp Channels 16-17.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "FL Ch2 Cap In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "FL Ch 2 Cin (White). Capacitive Fuel Level Channel 2 signal input (P-300C)."
+            },
+            {
+              "number": "2",
+              "label": "FL Ch2 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "FL Ch 2 +5V (Red). Fuel Level Channel 2 +5V excitation."
+            },
+            {
+              "number": "3",
+              "label": "FL Ch2 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "FL Ch 2 GND (Black). Fuel Level Channel 2 ground."
+            },
+            {
+              "number": "4",
+              "label": "FL Ch2 Res In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "FL Ch 2 Rin (Orange). Resistive Fuel Level Channel 2 input (requires RFLM-4 module; may also measure digital signals)."
+            },
+            {
+              "number": "5",
+              "label": "Extra GND 5",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "6",
+              "label": "Extra +5V 6",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Extra +5V excitation."
+            },
+            {
+              "number": "7",
+              "label": "Extra GND 7",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "8",
+              "label": "Extra +5V 8",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Extra +5V excitation."
+            },
+            {
+              "number": "9",
+              "label": "Extra GND 9",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "10",
+              "label": "Extra +5V 10",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Extra +5V excitation."
+            },
+            {
+              "number": "11",
+              "label": "Extra GND 11",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "12",
+              "label": "Temp Ch16 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 16 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "13",
+              "label": "Temp Ch17 +In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Temp Ch 17 +In (Yellow, Type K thermocouple +)."
+            },
+            {
+              "number": "14",
+              "label": "FL Ch4 Cap In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "FL Ch 4 Cin (White). Capacitive Fuel Level Channel 4 signal input."
+            },
+            {
+              "number": "15",
+              "label": "FL Ch4 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "FL Ch 4 +5V (Red). Fuel Level Channel 4 +5V excitation."
+            },
+            {
+              "number": "16",
+              "label": "FL Ch4 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "FL Ch 4 GND (Black). Fuel Level Channel 4 ground."
+            },
+            {
+              "number": "17",
+              "label": "FL Ch4 Res In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "FL Ch 4 Rin (Green). Resistive Fuel Level Channel 4 input (requires RFLM-4 module; may also measure digital signals)."
+            },
+            {
+              "number": "18",
+              "label": "Extra GND 18",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "19",
+              "label": "Extra GND 19",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "20",
+              "label": "FL Ch1 Cap In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "FL Ch 1 Cin (White). Capacitive Fuel Level Channel 1 signal input."
+            },
+            {
+              "number": "21",
+              "label": "FL Ch1 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "FL Ch 1 +5V (Red). Fuel Level Channel 1 +5V excitation."
+            },
+            {
+              "number": "22",
+              "label": "FL Ch1 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "FL Ch 1 GND (Black). Fuel Level Channel 1 ground."
+            },
+            {
+              "number": "23",
+              "label": "FL Ch1 Res In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "FL Ch 1 Rin (Brown). Resistive Fuel Level Channel 1 input (requires RFLM-4 module; may also measure digital signals)."
+            },
+            {
+              "number": "24",
+              "label": "Extra GND 24",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "25",
+              "label": "RPM Ch2 In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#f97316",
+              "colorName": "White / Orange",
+              "notes": "RPM Ch 2 In (White/Orange). Right magneto via Ring Terminal Isolator, or direct to electronic ignition tach out (3V trigger)."
+            },
+            {
+              "number": "26",
+              "label": "RPM Ch1 In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#92400e",
+              "colorName": "White / Brown",
+              "notes": "RPM Ch 1 In (White/Brown). Left magneto via Ring Terminal Isolator, or direct to electronic ignition tach out (3V trigger)."
+            },
+            {
+              "number": "27",
+              "label": "RPM 6-Cyl GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RPM 6-Cyl GND. Leave open for 4-cyl engines; jumper Pin 27 to Pin 28 for 6-cyl engines."
+            },
+            {
+              "number": "28",
+              "label": "RPM 6-Cyl Sel",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RPM 6-Cyl Sel. Leave open for 4-cyl engines; jumper Pin 28 to Pin 27 for 6-cyl engines."
+            },
+            {
+              "number": "29",
+              "label": "Extra GND 29",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "30",
+              "label": "Temp Ch16 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 16 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "31",
+              "label": "Temp Ch17 -In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Temp Ch 17 -In (Red, Type K thermocouple -)."
+            },
+            {
+              "number": "32",
+              "label": "FL Ch3 Cap In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "FL Ch 3 Cin (White). Capacitive Fuel Level Channel 3 signal input."
+            },
+            {
+              "number": "33",
+              "label": "FL Ch3 +5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "FL Ch 3 +5V (Red). Fuel Level Channel 3 +5V excitation."
+            },
+            {
+              "number": "34",
+              "label": "FL Ch3 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "FL Ch 3 GND (Black). Fuel Level Channel 3 ground."
+            },
+            {
+              "number": "35",
+              "label": "FL Ch3 Res In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "FL Ch 3 Rin (Yellow). Resistive Fuel Level Channel 3 input (requires RFLM-4 module; may also measure digital signals)."
+            },
+            {
+              "number": "36",
+              "label": "Extra GND 36",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            },
+            {
+              "number": "37",
+              "label": "Extra GND 37",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND / Extra Gnd."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-icom-a220",
+      "systemId": "experimental-accessories",
+      "name": "Icom IC-A220 VHF COM Transceiver",
+      "shortName": "Icom IC-A220",
+      "subtitle": "8W VHF Air Band Transceiver (TSO & Experimental)",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Panel-mount 13.8/27.5 VDC VHF Air Band COM transceiver (IC-A220 / IC-A220 TSO, 8.33/25 kHz spacing, 8W carrier power). Features OLED display, built-in 2-place intercom (disable when using external audio panel), 3 auxiliary audio inputs, RS-232C frequency-tuning serial port, TX/RX interlock, and BNC antenna port.",
+      "manualRef": "Icom IC-A220 TSO Installation Manual (A-7186D-2EX-6 Rev 6, Feb 2018) Sec 7-8 (p.1); IC-A220/A220E Installation Guide Sec 6-7 (p.1)",
+      "connectors": [
+        {
+          "id": "d25-main",
+          "label": "Main (D25)",
+          "shortName": "D25",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male on transceiver (mates with supplied DB-25 Female rack connector, M39029/63-368 contacts)",
+          "notes": "Use two pairs of 20 AWG wire for DC Power (Pins 4 & 5, 10A CB REQUIRED) and Aircraft Ground (Pins 14 & 15). Use 20-24 AWG for audio lines. If an external intercom/audio panel is used, leave Pin 17 disconnected and disable internal intercom (INCOM MODE = OFF). Active-low switch inputs marked * activate when grounded.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Mem Ch SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Memory Channel Switch* (In, ground to activate). Yoke-mounted momentary switch to recall memory channels."
+            },
+            {
+              "number": "2",
+              "label": "TX/RX Interlock",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Transmit/receive Interlock (In). Connect to second transceiver's PTT line (Pin 16) in dual-COM installations without a dual audio panel."
+            },
+            {
+              "number": "3",
+              "label": "Freq Swap SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Frequency Exchange Switch* (In, ground to activate). Yoke-mounted momentary switch to flip active/standby frequencies."
+            },
+            {
+              "number": "4",
+              "label": "DC Power + 1",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "DC power + (13.8/27.5 V) (In, 20 AWG pair with Pin 5). MUST install 10A circuit breaker in DC power line."
+            },
+            {
+              "number": "5",
+              "label": "DC Power + 2",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "DC power + (13.8/27.5 V) (In, 20 AWG pair with Pin 4). MUST install 10A circuit breaker in DC power line."
+            },
+            {
+              "number": "6",
+              "label": "RS232 GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS-232C Serial data (GND). Serial signal ground to GPS/EFIS."
+            },
+            {
+              "number": "7",
+              "label": "RS232 TXD",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS-232C Serial data (TXD) (Out). Connects to GPS/EFIS RS-232 RX input."
+            },
+            {
+              "number": "8",
+              "label": "RS232 RXD",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS-232C Serial data (RXD) (In). Connects to GPS/EFIS RS-232 TX output (SL40/IC-A220 remote frequency tuning)."
+            },
+            {
+              "number": "9",
+              "label": "Mic GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Microphone (GND). Shielded return for Microphone 1/2 and Audio Panel COM Mic Lo."
+            },
+            {
+              "number": "10",
+              "label": "Mic 1 (600Ω)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Microphone 1 (600 ohm) (In). Connects to Pilot Mic Jack or Audio Panel COM Mic Audio Hi."
+            },
+            {
+              "number": "11",
+              "label": "Mic 2 (600Ω)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Microphone 2 (600 ohm) (In). Connects to Copilot Mic Jack when using internal 2-place intercom."
+            },
+            {
+              "number": "12",
+              "label": "Aux Audio 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary audio 1 (In). Unswitched audio input (e.g. EFIS alerts / audio control panel)."
+            },
+            {
+              "number": "13",
+              "label": "Aux Audio 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary audio 2 (In). Unswitched audio input."
+            },
+            {
+              "number": "14",
+              "label": "Aircraft GND 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft ground (20 AWG pair with Pin 15). Connect directly to aircraft ground."
+            },
+            {
+              "number": "15",
+              "label": "Aircraft GND 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Aircraft ground (20 AWG pair with Pin 14). Connect directly to aircraft ground."
+            },
+            {
+              "number": "16",
+              "label": "PTT Key",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PTT* (In, ground to activate). Connects to Pilot PTT switch or Audio Panel COM Mic Key."
+            },
+            {
+              "number": "17",
+              "label": "Intercom SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Intercom switch* (In, ground to activate). Leave DISCONNECTED when using an external intercom or audio panel."
+            },
+            {
+              "number": "18",
+              "label": "Ext Spkr +",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External speaker (4 ohm / 5 W) (Out). Cockpit speaker positive output."
+            },
+            {
+              "number": "19",
+              "label": "Ext Spkr GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External speaker (GND). Cockpit speaker ground return."
+            },
+            {
+              "number": "20",
+              "label": "Phones Audio",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphones audio (500 ohm / 60 mW) (Out). Connects to Audio Panel COM Audio Hi or headset jacks."
+            },
+            {
+              "number": "21",
+              "label": "Ext Dimmer In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Dimmer control (In). Aircraft instrument panel dimmer bus."
+            },
+            {
+              "number": "22",
+              "label": "Phones GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphones audio (GND). Connects to Audio Panel COM Audio Lo / headset ground."
+            },
+            {
+              "number": "23",
+              "label": "Aux Audio 3",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary audio 3 (In). Unswitched audio input."
+            },
+            {
+              "number": "24",
+              "label": "Reserved 24",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "(reserved). Leave unconnected."
+            },
+            {
+              "number": "25",
+              "label": "Reserved 25",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "(reserved). Leave unconnected."
+            }
+          ]
+        },
+        {
+          "id": "ant-bnc",
+          "label": "VHF Antenna (BNC)",
+          "shortName": "ANT",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "BNC-LP 50-ohm Coaxial Receptacle on mounting bracket",
+          "notes": "50-ohm vertically polarized VHF air band antenna; VSWR < 2.5:1; minimum 50 cm (1.6 ft) spacing from occupants.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "VHF RF Ant",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "50-ohm VHF COM Antenna coax (RG-400 / RG-142). Connect via BNC-LP connector mounted in rack."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-bc-lr3c",
+      "systemId": "experimental-accessories",
+      "name": "B&C LR3C / LR3D Voltage Regulator",
+      "shortName": "B&C LR3C / LR3D",
+      "subtitle": "External Linear Alternator Controller w/ OV & LV",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "B&C Specialty Products LR3C-14/28 and LR3D-14/28 external linear voltage regulators for B-type wound-field alternators (L-40, LX60, BC410-H, BC460-H, BC462-H; <4A field). Electrically quiet linear design with field-adjustable voltage (preset 14.4V/28.8V), integrated solid-state crowbar OV protection (16.0V LR3C / 16.25V LR3D), and flashing low-voltage warning output.",
+      "manualRef": "B&C LR3C Technical Manual Rev C (9/16/16) pp.3-6, 10; B&C LR3D Technical Manual Rev IR (5/13/20) Sec A & E (pp.A-1-A-4, E-1)",
+      "connectors": [
+        {
+          "id": "tb-7",
+          "label": "Terminals 1-7",
+          "shortName": "TB1-7",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "7-position screw barrier strip (use supplied S814R6 18-22 AWG PIDG ring terminals)",
+          "notes": "Separate Bus Sense (Pin 3, 2A CB) and Field Supply (Pin 6, 5A mechanical CB + Alt Field Toggle Switch) — NEVER jumper Pin 3 to Pin 6 and NEVER use a PTC/solid-state breaker on Pin 6 (crowbar shorts Pin 6 to GND on OV). Pin 5 drives incandescent lamp only on LR3C; LR3D drives incandescent or LED <=250 mA.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Batt Temp In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Terminal 1: Battery Temp input (optional, Yellow outer conductor of B&C battery temp sensor). Automatically adjusts charge voltage vs battery temperature."
+            },
+            {
+              "number": "2",
+              "label": "OV Test In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 2: Over-Voltage Test input (optional). Momentarily jumpering bus voltage (Pin 6) to Pin 2 triggers crowbar OV circuit to test 5A field CB trip; fixed wiring not recommended."
+            },
+            {
+              "number": "3",
+              "label": "Bus Volt Sense",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Terminal 3: Bus Voltage Sense input (22 AWG M22759/16 White via 2A CB to Main Bus). Required for voltage regulation and LV warning; do NOT jumper to Pin 6."
+            },
+            {
+              "number": "4",
+              "label": "Alt Field Out",
+              "awg": "18",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Terminal 4: Field output (18-20 AWG White). Connects to B-type alternator Field ('F') terminal (L-40, LX60, BC410-H, BC460-H, BC462-H; <4A field)."
+            },
+            {
+              "number": "5",
+              "label": "Low Volt Lamp",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Terminal 5: Low-Voltage Warning output (22 AWG White). Pulses to ground below ~12.7V (14V) / 25V (28V). Connects to ground side of warning lamp (other side to 1-5A CB). LR3C: incandescent S888-1-4 ONLY; LR3D: incandescent or LED <=250 mA."
+            },
+            {
+              "number": "6",
+              "label": "Field Supply In",
+              "awg": "18",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Terminal 6: Bus - Field Supply input (18 AWG White). Connects to Main Bus via 5A mechanical CB (Klixon/MP) and Alternator Field toggle switch. Crowbar shorts Pin 6 to GND on OV (>16.0V/16.25V) to pop 5A CB."
+            },
+            {
+              "number": "7",
+              "label": "Ground",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Terminal 7: Ground input (18 AWG). Independent path <0.5 ohm to battery negative (-); do NOT jumper to Case Ground Stud."
+            }
+          ]
+        },
+        {
+          "id": "gnd-stud",
+          "label": "Case Ground Stud",
+          "shortName": "CASE",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "bottom",
+          "partNumber": "Threaded Case Ground Stud below terminal strip",
+          "notes": "Mandatory redundant independent ground connection (<0.5 ohm to battery negative). Never jumper directly to Terminal #7.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Case Ground",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Redundant Case Ground Stud (18 AWG or larger). Must be routed independently from Terminal #7 (crucial for composite airframes)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-bc-sd8",
+      "systemId": "experimental-accessories",
+      "name": "B&C SD-8 Standby Alternator & Reg",
+      "shortName": "B&C SD-8",
+      "subtitle": "8A Vacuum-Pad Permanent Magnet Standby Alternator",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "B&C Specialty Products SD-8 vacuum-pad-mounted permanent magnet (PM) standby alternator (8A @ 14V) paired with its dedicated single-phase PM Voltage Regulator and 10,000 uF 40VDC smoothing capacitor (B&C Drawing 504-500 Rev I). Provides independent standby electrical power above ~1800 engine RPM.",
+      "manualRef": "B&C SD-8 Installation Instructions Rev B (8/4/11) p.1; B&C Power Distribution Diagram Dwg 504-500 Rev I (04/09/2017)",
+      "connectors": [
+        {
+          "id": "sd8-ac",
+          "label": "SD-8 AC Output",
+          "shortName": "ALT AC",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "2-pin PM Alternator AC Output Connector",
+          "notes": "14 AWG typ. Route one AC lead through 15A CB/fuse to PM Voltage Regulator Blue leads per Dwg 504-500.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "AC Phase 1",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SD-8 PM Alternator AC Output 1 (14 AWG). Connects via 15A fuse/breaker to PM Voltage Regulator Blue lead 1."
+            },
+            {
+              "number": "2",
+              "label": "AC Phase 2",
+              "awg": "14",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SD-8 PM Alternator AC Output 2 (14 AWG). Connects directly to PM Voltage Regulator Blue lead 2."
+            }
+          ]
+        },
+        {
+          "id": "pm-reg",
+          "label": "PM Regulator",
+          "shortName": "REG",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "4-lead B&C PM Voltage Regulator (butt splice or solder & shrink tube per Dwg 504-500 Note 6)",
+          "notes": "Mount regulator and 10,000 uF 40VDC capacitor on flat surface with airflow. Twist regulator power leads ~4 turns/ft between regulator and ground (Note 2). Route RED output via S8005-1 relay NO/COM and 10A CB (SD-8) to aircraft bus.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Reg Ground",
+              "awg": "14",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "BLK Regulator Ground (14 AWG Black). Connects to 10,000 uF 40VDC Capacitor (-) and aircraft ground (twist with RED lead ~4 turns/ft)."
+            },
+            {
+              "number": "2",
+              "label": "Reg +DC Out",
+              "awg": "14",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "RED Regulator +DC Output (14 AWG Red). Connects to 10,000 uF 40VDC Capacitor (+) and S8005-1 relay NO contact -> COM -> 10A CB (SD-8) to Power Dist Bus."
+            },
+            {
+              "number": "3",
+              "label": "AC Input 1",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "BLU Regulator AC Input 1 (14 AWG Blue). Connects via 15A CB to SD-8 Alternator AC Phase 1."
+            },
+            {
+              "number": "4",
+              "label": "AC Input 2",
+              "awg": "14",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "BLU Regulator AC Input 2 (14 AWG Blue). Connects to SD-8 Alternator AC Phase 2."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-bc-ovm14",
+      "systemId": "experimental-accessories",
+      "name": "B&C OVM-14 / OVM-28 Crowbar OV",
+      "shortName": "B&C OVM-14",
+      "subtitle": "Solid-State Crowbar Over-Voltage Protection Module",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "B&C Specialty Products OVM-14 (14V) / OVM-28 (28V) standalone solid-state crowbar over-voltage protection module for permanent magnet standby alternators (SD-8, 200G, SK10). Trips the 2A alternator control circuit breaker at approximately 16 VDC (OVM-14), de-energizing the S8005 relay and illuminating the alternator warning lamp.",
+      "manualRef": "B&C Power Distribution Diagram Dwg 504-500 Rev I (04/09/2017) & Dwg 505-500 Rev J (2/5/08)",
+      "connectors": [
+        {
+          "id": "leads-2",
+          "label": "OVM Leads",
+          "shortName": "LEADS",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "2-wire potted OVM-14 / OVM-28 Crowbar Module",
+          "notes": "Install 1N4005 flyback diode across relay coil (cathode to ORG/YEL switched bus side, anode to ground) per Dwg 504-500 & 505-500. Crowbar module trips 2A alternator control breaker at ~16V.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "OV Trip Sense",
+              "awg": "20",
+              "breaker": "2A",
+              "color": "#f97316",
+              "stripeColor": "#eab308",
+              "colorName": "Orange / Yellow",
+              "notes": "ORG/YEL (Orange or Yellow colored lead, 20 AWG). Connects to switched side of Alternator switch (2A CB), relay coil (+), and 1N4005 cathode; shorts to ground at ~16V to trip 2A CB."
+            },
+            {
+              "number": "2",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "BLK (Black lead, 20 AWG). Connects directly to Aircraft Ground."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aeroleds-pulsar",
+      "systemId": "experimental-accessories",
+      "name": "AeroLEDs Pulsar NSP Wingtip Light",
+      "shortName": "Pulsar NSP",
+      "subtitle": "Wingtip LED Nav / Position / Anti-Collision Strobe",
+      "category": "Lighting",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "AeroLEDs Pulsar N-Series (Pulsar NSP: 11-1280-C-12-L/R 12V or 11-1280-C-24-L/R 24V; TSO-C30c & TSO-C96a) combined LED Navigation, Rear Position, and Anti-Collision Strobe wingtip light assembly. Includes built-in LED strobe driver and single-wire Green strobe synchronization bus between left, right, and tail lights.",
+      "manualRef": "AeroLEDs 0008-0006 Certified Pulsar N-Series Installation Instructions Rev G (July 13, 2023) Sec 2, 4, 5.3 (pp.4-7)",
+      "connectors": [
+        {
+          "id": "pigtail-5",
+          "label": "Light Harness",
+          "shortName": "WIRES",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "AeroLEDs Pulsar N-Series Pigtail (11-1280-C-12-L/R or 11-1280-C-24-L/R)",
+          "notes": "WARNING: Do NOT connect Yellow strobe wire (ACS) to a high-voltage Xenon strobe power pack — permanent damage! Connect all light Black grounds to single-point central ground bus (Note 1). Shielded cable recommended (optional, Note 2). Pair draw @ 12V: Nav 1.6A, Strobe 1.3A avg / 9.8A peak.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "NAV / Position",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "NAV/POS (RED). Navigation & Rear Position LED +12/24V power via NAV Switch (SW1) and CB1 (1.6A/pair @ 12V; 0.8A/pair @ 24V)."
+            },
+            {
+              "number": "2",
+              "label": "Strobe (ACS)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "ACS (YEL). Anti-Collision Strobe +12/24V power via Strobe Switch (SW2) and CB2 (1.3A avg / 9.8A peak per pair @ 12V). WARNING: NEVER connect to Xenon strobe pack!"
+            },
+            {
+              "number": "3",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GND (BLK). Single-point connection to aircraft central ground bus (Note 1; prevents ground loops/bounce)."
+            },
+            {
+              "number": "4",
+              "label": "Strobe Sync",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "SYNC (GRN). Tie Green sync wires of Left, Right, and Tail AeroLEDs lights together to synchronize anti-collision strobe flashes."
+            },
+            {
+              "number": "5",
+              "label": "Chassis GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "CHASSIS (*Optional). Optional chassis ground / optional cable shield ground per Image 3 (Note 2)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aeroleds-sunspot",
+      "systemId": "experimental-accessories",
+      "name": "AeroLEDs SunSpot 36-4000 (Pulse)",
+      "shortName": "SunSpot 36-4000",
+      "subtitle": "PAR36 LED Landing / Taxi Light w/ Integrated WigWag",
+      "category": "Lighting",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "AeroLEDs SunSpot 36-4000 Series PAR36 drop-in LED Landing/Taxi light (75W: 01-1030-4509/4519-H 5.4A @ 14V; 100W: 01-1030-4313/4314-H 6.8A @ 14V; plus 28V models). Non-polarized main screw terminals plus integrated Pulse/WigWag harness (-H versions) with Yellow Pulse power and Green Master / Blue Slave WigWag sync leads.",
+      "manualRef": "AeroLEDs 0019-0004 SunSpot 36-4000 Series Installation Instructions Rev H (10 Feb 2023) Sec 2, 5.1-5.4 (pp.4-5, 9-11)",
+      "connectors": [
+        {
+          "id": "terms-5",
+          "label": "Power & Pulse",
+          "shortName": "PWR/PLS",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "2x PAR36 Screw Terminals (non-polarized) + 3-wire Pulse/WigWag Pigtail (-H models)",
+          "notes": "Note 1: Screw terminals (Pins 1 & 5) are NOT polarity sensitive. Pulse mode overrides steady Landing/Taxi mode when SW2 is closed (Table 3). For Dual WigWag (Fig 3): connect Left Light SLAVE (Blue) to Right Light MASTER (Green); cap & stow unused Left Master (Green) and Right Slave (Blue). Lights within 2 ft require sync circuit 00-8120.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power Terminal",
+              "awg": "16",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "TERMINAL (Screw Terminal 1, non-polarized). Steady Landing/Taxi power from PWR BUS via SW1 & CB1 (5.4A 75W / 6.8A 100W @ 14V; 2.7A/3.6A @ 28V)."
+            },
+            {
+              "number": "2",
+              "label": "Pulse Power",
+              "awg": "16",
+              "breaker": "10A",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "PULSE (YEL, -H models only). Pulsed recognition power from PWR BUS via SW2 & CB2 (5.4A 75W / 6.8A 100W @ 14V). Overrides steady mode when closed."
+            },
+            {
+              "number": "3",
+              "label": "WigWag Master",
+              "awg": "22",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "MASTER (GRN, -H models only, <=10 mA). For dual WigWag: connect one light's Green MASTER to opposite light's Blue SLAVE; cap & stow on other light (or single-light installs)."
+            },
+            {
+              "number": "4",
+              "label": "WigWag Slave",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SLAVE (BLU, -H models only, <=10 mA). For dual WigWag: connect to opposite light's Green MASTER; cap & stow on Master light (or single-light installs)."
+            },
+            {
+              "number": "5",
+              "label": "GND Terminal",
+              "awg": "16",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "TERMINAL (Screw Terminal 2, non-polarized). Return to aircraft Ground Bus (-)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aveo-ziptips-premiere",
+      "systemId": "experimental-accessories",
+      "name": "Aveo ZipTips Premiere (Gen 2)",
+      "shortName": "ZipTips Premiere",
+      "subtitle": "Conforma Wingtip LED Nav / Strobe / Landing / Taxi (12-18V)",
+      "category": "Lighting",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Aveo Engineering Conforma ZipTips Premiere (Gen 2, 12-18V DC) integrated conformal wingtip LED lighting assembly combining Navigation/Position, Anti-Collision Strobe, Landing, Taxi, and built-in synchronized Wig-Wag in a 16-pin TE CPC wingtip connector (9 populated pins, identical Left & Right pinout). Place two instances (Left & Right) to connect tip-to-tip Strobe Synchro (Pin 16) and Wig-Wag Synchro (Pin 6).",
+      "manualRef": "Aveo Engineering Conforma ZipTips Premiere Base Interconnection Schematic (ConformaZipTips-wiring.pdf)",
+      "connectors": [
+        {
+          "id": "cpc-16",
+          "label": "Wingtip CPC 16-Pin",
+          "shortName": "CPC16",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "16-pin TE CPC wingtip connector (9 populated pins: 1, 2, 3, 6, 11, 12, 14, 15, 16; identical Left & Right pinout)",
+          "notes": "12-18V DC operation. Combined pair max loads @ 14V: Position 1A, Strobe 9A peak, Taxi 3A, Landing 9A. Tie Left & Right Pin 16 (Strobe Synchro, 18 AWG Light Blue) and Pin 6 (Wig-Wag Synchro, 18 AWG Purple) directly tip-to-tip; tie Pin 14 (Wig-Wag Control, 18 AWG Green) together via cockpit Wig-Wag switch to GND. Use Aveo internal Wig-Wag control rather than external VP-X/flasher power-cycling.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Landing Power",
+              "awg": "16",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "1 - Landing Power (16 AWG Red). 4.5A(Max)/14V per tip (9A Max/14V pair via Landing On/Off switch, 12-18V DC)."
+            },
+            {
+              "number": "2",
+              "label": "Return B (GND)",
+              "awg": "16",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "2 - Return_B (16 AWG Black). Ground return for Landing & Taxi lights; 6A(Max)/14V per tip to aircraft GND."
+            },
+            {
+              "number": "3",
+              "label": "Taxi Power",
+              "awg": "18",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "3 - Taxi Power (18 AWG Yellow). 1.5A(Max)/14V per tip (3A Max/14V pair via Taxi On/Off switch, 12-18V DC)."
+            },
+            {
+              "number": "4",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin CPC (Gen 2 Premiere); leave unconnected."
+            },
+            {
+              "number": "5",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin CPC (Gen 2 Premiere); leave unconnected."
+            },
+            {
+              "number": "6",
+              "label": "Wig-Wag Synchro",
+              "awg": "18",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "6 - Wig Wag synchro (18 AWG Purple). Connect Left Pin 6 directly to Right Pin 6 (tip-to-tip interconnect) to synchronize alternating Wig-Wag flashing."
+            },
+            {
+              "number": "7",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin CPC (Gen 2 Premiere); leave unconnected."
+            },
+            {
+              "number": "8",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin CPC (Gen 2 Premiere); leave unconnected."
+            },
+            {
+              "number": "9",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin CPC (Gen 2 Premiere); leave unconnected."
+            },
+            {
+              "number": "10",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin CPC (Gen 2 Premiere); leave unconnected."
+            },
+            {
+              "number": "11",
+              "label": "Position Power",
+              "awg": "18",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "11 - Position Power (18 AWG Brown). Nav/Position module power; 0.5A(Max)/14V per tip (1A Max/14V pair via Position On/Off switch, 12-18V DC)."
+            },
+            {
+              "number": "12",
+              "label": "Return A (GND)",
+              "awg": "16",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "12 - Return_A (16 AWG Black). Ground return for Position & Strobe module; 5A(Max)/14V per tip to aircraft GND."
+            },
+            {
+              "number": "13",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin CPC (Gen 2 Premiere); leave unconnected."
+            },
+            {
+              "number": "14",
+              "label": "Wig-Wag Control",
+              "awg": "18",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "14 - Wig Wag control (18 AWG Green). Tie Left & Right Pin 14 together through cockpit Wig-Wag switch to GND (18 AWG Black) to enable internal Wig-Wag."
+            },
+            {
+              "number": "15",
+              "label": "Strobe Power",
+              "awg": "16",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "15 - Strobe Power (16 AWG Orange). 4.5A peak(Max)/14V per tip (9A peak Max/14V pair via Strobe On/Off switch, 12-18V DC)."
+            },
+            {
+              "number": "16",
+              "label": "Strobe Synchro",
+              "awg": "18",
+              "breaker": "",
+              "color": "#0284c7",
+              "stripeColor": "",
+              "colorName": "Light Blue",
+              "notes": "16 - Strobe Synchro (18 AWG Light Blue). Connect Left Pin 16 directly to Right Pin 16 (tip-to-tip interconnect) to synchronize anti-collision strobe flashes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aveo-ziptips-gen3",
+      "systemId": "experimental-accessories",
+      "name": "Aveo ZipTips III (Gen 3)",
+      "shortName": "ZipTips III (Gen 3)",
+      "subtitle": "9-36V Wingtip LED w/ Rear Pos-Strobe & Master/Slave Select",
+      "category": "Lighting",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Aveo Engineering ZipTips III (Gen 3, 9-36V DC) conformal wingtip LED system with dedicated wingtip Nav-Strobe (ZTIII_NS), trailing-edge Rear Light Pos-Strobe (ZTIII_PS), and Taxi-Landing (ZTIII_TL) sections wired through a 16-pin TE CPC connector (182642-1). Includes Left vs. Right Master-Slave selection on Pin 7 (Left Pin 7 connected to GND via 20 AWG White; Right Pin 7 Not Connected!).",
+      "manualRef": "Aveo Engineering ZipTip III Wiring Diagram Rev C (10.12.2019, ZipTip-III_wiring_RevC.SchDoc); cross-verified w/ AFS 57890-RV10-ZIPTIP Rev 4 (12/1/23)",
+      "connectors": [
+        {
+          "id": "cpc-16",
+          "label": "Wingtip CPC 16-Pin",
+          "shortName": "CPC16",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "TE Connectivity CPC 16-Pos Plug 182642-1 + Cable Clamp 182655-1 + 14x Contacts 163088-2 or 163084-2",
+          "notes": "9-36V DC operation. CRITICAL LEFT vs RIGHT DIFFERENCE: Left Connector PIN 7 (M/S, 20 AWG White) MUST be connected to GND; Right Connector PIN 7 MUST be left Not Connected! On each wingtip, jumper Rear & Main modules together: Pin 4+11 (Nav/Pos, 1A pair CB), Pin 5+15 (Strobe, 10A pair CB), Pin 9+12 (Return N+S/P+S), and Pin 13+16 (Strobe Synchro, tied tip-to-tip Left<->Right). Tie Pin 6 (Wig-Wag Synchro, 20 AWG Violet) tip-to-tip and Pin 14 (Wig-Wag Control, 20 AWG Green) via 1A Wig-Wag switch to GND. Use Aveo internal Wig-Wag rather than VP-X pulsing.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Landing Power",
+              "awg": "16",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "1 - Landing Power (16 AWG Red, ZTIII_TL). Landing Power input; 5.0A(Max) per tip, 10A pair breaker via Landing On/Off switch (9-36V DC)."
+            },
+            {
+              "number": "2",
+              "label": "Return T+L (GND)",
+              "awg": "16",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "2 - Return T+L (16 AWG Black, ZTIII_TL). Common power return for Taxi-Landing section; 6.5A(Max) per tip to aircraft GND."
+            },
+            {
+              "number": "3",
+              "label": "Taxi Power",
+              "awg": "16",
+              "breaker": "3A",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "3 - Taxi Power (16 AWG Yellow, ZTIII_TL). Taxi Power input; 1.5A(Max) per tip, 3A pair breaker via Taxi On/Off switch (9-36V DC)."
+            },
+            {
+              "number": "4",
+              "label": "Rear Pos Power",
+              "awg": "20",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "4 - Position Power (20 AWG Grey, Rear Light Pos-Strobe ZTIII_PS). Pos Power input; tie with Pin 11 Nav Power (0.5A Max per tip combined, 1A pair breaker via Navigate & Position On/Off switch)."
+            },
+            {
+              "number": "5",
+              "label": "Rear Strobe Pwr",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "5 - Strobe Power (20 AWG Orange, Rear Light Pos-Strobe ZTIII_PS). Strobe Power input; tie with Pin 15 Strobe Power (5.0A Max peak per tip combined, 10A pair breaker via Strobe On/Off switch)."
+            },
+            {
+              "number": "6",
+              "label": "Wig-Wag Synchro",
+              "awg": "20",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "6 - Wig Wag synchro (20 AWG Violet, ZTIII_TL). Wig-Wag Synchronisation; tie Left Pin 6 directly to Right Pin 6 (tip-to-tip interconnect)."
+            },
+            {
+              "number": "7",
+              "label": "M/S Sel (L=GND)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "7 - M/S (20 AWG White, ZTIII_TL). Master-Slave select: Left Connector PIN 7 MUST be Connected to GND (20 AWG); Right Connector PIN 7 MUST be left Not Connected!"
+            },
+            {
+              "number": "8",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin TE CPC 182642-1 (ZipTips III); leave unconnected."
+            },
+            {
+              "number": "9",
+              "label": "Return P+S (GND)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "9 - Return P+S (20 AWG Brown, Rear Light Pos-Strobe ZTIII_PS). Common power return Pos-Strobe; tie with Pin 12 Return N+S to GND (5.5A Max per tip combined)."
+            },
+            {
+              "number": "10",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on 16-pin TE CPC 182642-1 (ZipTips III); leave unconnected."
+            },
+            {
+              "number": "11",
+              "label": "Nav Power",
+              "awg": "20",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "11 - Navigation Power (20 AWG Grey, Wingtip Nav-Strobe ZTIII_NS). Nav Power input; tie with Pin 4 Rear Pos Power (0.5A Max per tip combined, 1A pair breaker)."
+            },
+            {
+              "number": "12",
+              "label": "Return N+S (GND)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "12 - Return N+S (20 AWG Brown, Wingtip Nav-Strobe ZTIII_NS). Common power return Nav-Strobe; tie with Pin 9 Return P+S to GND (5.5A Max per tip combined)."
+            },
+            {
+              "number": "13",
+              "label": "Rear Strobe Sync",
+              "awg": "20",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "13 - Strobe Synchro (20 AWG Blue, Rear Light Pos-Strobe ZTIII_PS). Synchronisation for strobe; jumper to Pin 16 on same tip and tie tip-to-tip to opposite wingtip Pins 13 & 16."
+            },
+            {
+              "number": "14",
+              "label": "Wig-Wag Control",
+              "awg": "20",
+              "breaker": "1A",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "14 - Wig Wag control (20 AWG Green, ZTIII_TL). Tie Left & Right Pin 14 together through cockpit Wig-Wag switch (1A) to GND (20 AWG Black)."
+            },
+            {
+              "number": "15",
+              "label": "Strobe Power",
+              "awg": "20",
+              "breaker": "10A",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "15 - Strobe Power (20 AWG Orange, Wingtip Nav-Strobe ZTIII_NS). Strobe Power input; tie with Pin 5 Rear Strobe Power (5.0A Max peak per tip combined, 10A pair breaker)."
+            },
+            {
+              "number": "16",
+              "label": "Strobe Synchro",
+              "awg": "20",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "16 - Strobe Synchro (20 AWG Blue, Wingtip Nav-Strobe ZTIII_NS). Synchronisation for strobe; jumper to Pin 13 on same tip and tie tip-to-tip to opposite wingtip Pins 16 & 13."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "acc-aveo-ziptips-vegas",
+      "systemId": "experimental-accessories",
+      "name": "Aveo ZipTips Vegas (Gen 4)",
+      "shortName": "ZipTips Vegas",
+      "subtitle": "Conforma Wingtip LED w/ Long-Range, Dimming & Ground Illum",
+      "category": "Lighting",
+      "isMain": true,
+      "color": "#b45309",
+      "description": "Aveo Engineering ZipTips Vegas (Gen 4 / current generation) conformal wingtip LED system integrating Landing, Wide Taxi, Long-Range Recognition, Navigation/Rear Position, Strobe, Downward Ground/Tail Logo Illumination, Preflight Dimming, and unified Strobe/Wig-Wag Sync on a single 12-circuit sealed Molex MX120G connector (P/N 36792-1201, identical Left & Right pinout).",
+      "manualRef": "Advanced Flight Systems OEM Drawing 57890-744 (57890-RV10-ZIPTIP VEGAS, 5/1/26)",
+      "connectors": [
+        {
+          "id": "molex-12",
+          "label": "Wingtip Molex 12-Pin",
+          "shortName": "MX12",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "Molex MX120G 12-Circuit Sealed Female Receptacle P/N 36792-1201 (mates with Molex 36783-1201 header; identical Left & Right pinout)",
+          "notes": "Pinout, AWG, wire colors, and ACM-ECB breaker settings verbatim from AFS OEM Drawing 57890-744 (5/1/26). Use 3-conductor shielded cable for Strobe (Pin 4), Nav (Pin 5), and Sync (Pin 10) with shield on Bond (Pin 11). Tie Left & Right Pin 10 (Sync) directly tip-to-tip (plus optional tail strobe sync), Pin 9 (Wig-Wag) to shared WigWag-Taxi switch, and Pin 8 (Dimming) to optional Dimming switch to GND. AFS ACM-ECB breakers: Taxi+Wig-Wag 5A, Left Landing/Long Range 10A, Right Landing/Recog 5A, Strobe 5A, Nav 5A, Tail Logo/Gnd Illum 5A fuse. Use internal Wig-Wag control (Pin 9) rather than external VP-X power-cycling.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unused cavity on Molex MX120G 12-pin connector P/N 36792-1201 (ZipTips Vegas); leave unconnected."
+            },
+            {
+              "number": "2",
+              "label": "Landing Light",
+              "awg": "18",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Pin 2: LAND LT (AFS harness 18 AWG Red; 16 AWG recommended for long wing runs). Landing light power; AFS ACM-ECB breaker: 10A (Left Landing / Long Range Landing) / 5A (Right Landing)."
+            },
+            {
+              "number": "3",
+              "label": "Taxi Light",
+              "awg": "18",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Pin 3: TAXI LT (AFS harness 18 AWG Red). Wide-beam taxi light power; AFS ACM-ECB breaker setting: 5A (Taxi + Wig-Wag)."
+            },
+            {
+              "number": "4",
+              "label": "Strobe Light",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pin 4: STROBE (AFS harness 20 AWG White inside 3-cond shielded Nav/Strobe/Sync cable). Wingtip & rear anti-collision strobe power; AFS ACM-ECB breaker: 5A."
+            },
+            {
+              "number": "5",
+              "label": "Nav / Position",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#f97316",
+              "stripeColor": "#94a3b8",
+              "colorName": "Orange / White",
+              "notes": "Pin 5: NAV LT (AFS harness 20 AWG Orange/White inside 3-cond shielded Nav/Strobe/Sync cable). Wingtip Nav & Rear Position light power; AFS ACM-ECB breaker: 5A."
+            },
+            {
+              "number": "6",
+              "label": "Ground Illum",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#92400e",
+              "stripeColor": "",
+              "colorName": "Brown",
+              "notes": "Pin 6: GND ILLUM (AFS harness 22 AWG Brown). Downward ground illumination & tail fin logo light power; AFS drawing feeds via 5A Tail Logo fuse & 2TL1-3 switch."
+            },
+            {
+              "number": "7",
+              "label": "Long Range Recog",
+              "awg": "18",
+              "breaker": "5A",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Purple",
+              "notes": "Pin 7: LONG RANGE (AFS harness 18 AWG Purple). Long-Range Landing / Recognition light power; AFS drawing feeds via 3-pos Long Range-Landing switch (2TL1-10A); ACM-ECB 5A."
+            },
+            {
+              "number": "8",
+              "label": "Dimming Control",
+              "awg": "18",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pin 8: DIMMING (AFS harness 18 AWG White). Connect Left & Right Pin 8 together through optional cockpit Dimming switch to GND for low-intensity preflight/night ramp mode."
+            },
+            {
+              "number": "9",
+              "label": "Wig-Wag Control",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Pin 9: WIG-WAG (AFS harness 22 AWG Green). Connect Left & Right Pin 9 together to WigWag-Taxi 3-pos switch (2TL1-10A, 5A Taxi + Wig-Wag circuit) to enable synchronized alternating Wig-Wag."
+            },
+            {
+              "number": "10",
+              "label": "Strobe / WW Sync",
+              "awg": "20",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "#94a3b8",
+              "colorName": "Blue / White",
+              "notes": "Pin 10: SYNC (AFS harness 20 AWG Blue/White inside 3-cond shielded Nav/Strobe/Sync cable). Tie Left Pin 10 directly to Right Pin 10 (and optional tail strobe sync) to synchronize strobe & wig-wag flashes."
+            },
+            {
+              "number": "11",
+              "label": "Bond / Shield",
+              "awg": "18",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Pin 11: BOND (AFS harness 18 AWG Shield drain). Shield drain / bonding ground for 3-conductor shielded Nav/Strobe/Sync cable (tied to Strobe/Nav GND)."
+            },
+            {
+              "number": "12",
+              "label": "Ground Return",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Pin 12: GND RTN (AFS harness 18 AWG Black; 16 AWG recommended for long wing runs). Dedicated light power ground return to central fuselage ground bus."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

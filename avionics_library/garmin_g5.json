@@ -1,0 +1,1821 @@
+{
+  "system": {
+    "id": "garmin-g5",
+    "name": "Garmin G5",
+    "shortName": "Garmin G5",
+    "manufacturer": "Garmin",
+    "description": "Garmin G5 Electronic Flight Instrument and companion interfaces for Certified Part 23 AML STC and Experimental/LSA aircraft (including standalone CAN autopilot with GMC 507/307/305 & GSA 28 servos, GAD 29/29B/29D, GMU 11, GAD 13, and G3X/AXIS backup integration).",
+    "color": "#7c3aed",
+    "category": "supplemental",
+    "manualTitle": "Garmin G5 Part 23 AML STC (190-01112-10) & Experimental/LSA Installation Manual (190-02072-01)",
+    "manualRevision": "190-01112-10 Rev. 28 & 190-02072-01 Rev. 12 (October 2026)"
+  },
+  "components": [
+    {
+      "id": "g5-efi",
+      "systemId": "garmin-g5",
+      "name": "Garmin G5 Electronic Flight Instrument",
+      "shortName": "Garmin G5 (ADI / HSI)",
+      "subtitle": "3.5\" Electronic Attitude / DG / HSI Flight Instrument",
+      "category": "Display",
+      "isMain": true,
+      "color": "#7c3aed",
+      "description": "Standalone 3-1/8\" panel-mount electronic flight instrument (P/N 011-03809-00/-01) configurable as Attitude Indicator (ADI) or DG/HSI, or as G3X/AXIS backup EFIS. Integrates AHRS, pitot/static air data, internal GPS receiver, CAN bus (supports GAD 29/29B, GMU 11, GAD 13, and in Experimental/LSA standalone autopilot with GMC 507/307/305 & GSA 28 servos), RS-232, dual diode-isolated power inputs (Experimental/LSA), and up to 4-hour Li-Ion standby battery.",
+      "manualRef": "Part 23 STC 190-01112-10 Rev. 28 (Sec 4.2.3/5.2) & Experimental/LSA 190-02072-01 Rev. 12 (Sec 5.1 Table 5-1, pp.5-1–5-2)",
+      "connectors": [
+        {
+          "id": "j51",
+          "label": "J51 Main (D9)",
+          "shortName": "J51",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DE-9 Male (Mates w/ P51 330-00625-09 + LPM 011-05224-00 in Kit 011-03002-20)",
+          "notes": "Main electrical connector (1P51 for G5 #1 ADI, 2P51 for G5 #2 DG/HSI). Uses mandatory LPM backshell assembly 011-05224-00 with pre-installed leads on pins 1, 2, and 7. Bond backshell to #10 airframe ground stud. Max 2 ring terminals per backshell screw; LPM black ground wire must NOT share the CAN shield screw. Install CAN terminator 011-02887-00 only if at an extreme end of the CAN backbone.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#9333ea",
+              "colorName": "White / Violet",
+              "notes": "CAN-H (I/O). Connects G5 to G5 #2, GMU 11, GAD 29/29B, GAD 13, G3X/AXIS display bus, and (Experimental/LSA) GMC 507/307 & GSA 28 autopilot servos. Pre-installed LPM 011-05224-00 lead is White/Violet; backbone side is White (24 AWG shielded twisted pair)."
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "#94a3b8",
+              "colorName": "Blue / White",
+              "notes": "CAN-L (I/O). Connects G5 to G5 #2, GMU 11, GAD 29/29B, GAD 13, G3X/AXIS display bus, and (Experimental/LSA) GMC 507/307 & GSA 28 autopilot servos. Pre-installed LPM 011-05224-00 lead is Blue/White; backbone side is Blue (24 AWG shielded twisted pair)."
+            },
+            {
+              "number": "3",
+              "label": "Unit ID",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "UNIT ID (In). G5 #1 (ADI / primary): No Connection. G5 #2 (DG/HSI): Ground pin 3 to LPM connector backshell (max 4.00 in jumper per Fig 5-1 & 5-26)."
+            },
+            {
+              "number": "4",
+              "label": "RS232 RX 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "RS-232 RX 1 (In). M27500 shielded twisted 2- or 3-conductor (B = Blue). Receives GPS aiding (GTN/GNS/GPS 175/GNX 375/GTX 3x5) or VHF NAV (GNC 255/SL30). Ground shield to backshell (max 2.00 in unshielded, max 3.00 in drain)."
+            },
+            {
+              "number": "5",
+              "label": "RS232 TX 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "RS-232 TX 1 (Out). M27500 shielded twisted 3-conductor (W = White). Used when interfacing with VHF NAV (GNC 255/SL30) or Portable Avionics Interface (3P51)."
+            },
+            {
+              "number": "6",
+              "label": "Signal GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "SIGNAL GROUND (RS-232). M27500 shielded twisted 3-conductor (O = Orange; or B = Blue when using 2-conductor RX-only harness)."
+            },
+            {
+              "number": "7",
+              "label": "Power 1",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "AIRCRAFT POWER 1 (In). 14/28 VDC Primary Power (0.20A avg / 0.25A max @ 14V; 0.10A avg / 0.125A max @ 28V). 5A CB (MS26574-5 or 355-00010-08): ATT on Battery Bus for ADI, or HSI/DG on Avionics Bus for DG/HSI. Pre-installed LPM 011-05224-00 lead is Red."
+            },
+            {
+              "number": "8",
+              "label": "Power 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "AIRCRAFT POWER 2 (In). Diode-isolated 14/28 VDC Alternate Power for dual-bus aircraft (supported in Experimental/LSA per 190-02072-01 Sec 5.1.1; leave unconnected under Part 23 AML STC)."
+            },
+            {
+              "number": "9",
+              "label": "Power GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "POWER GROUND (22 AWG). Must be independent from power ground used by an electric rate-of-turn indicator (Fig 5-2 Note 2)."
+            }
+          ]
+        },
+        {
+          "id": "gps-bnc",
+          "label": "GPS Antenna (BNC)",
+          "shortName": "GPS BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "BNC Female 50-Ohm Coax Receptacle",
+          "notes": "Feeds internal G5 GPS receiver for attitude aiding, ground track, and ground speed. Required unless connected to an approved WAAS GPS navigator or GPS-enabled GTX 3x5 over RS-232. In dual-G5 installs only G5 ADI requires GPS antenna.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RF In",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "GPS RF IN. Connect to Glare Shield GPS Antenna (011-04036-10 BNC direct, or 011-04036-00 TNC via TNC/BNC adapter 330-01754-00)."
+            }
+          ]
+        },
+        {
+          "id": "pitot",
+          "label": "Pitot Port (P)",
+          "shortName": "Pitot (P)",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "1/8-27 ANPT Female Port",
+          "notes": "Pneumatic pitot pressure input marked 'P' on rear housing (Fig 6-13). Mates with 1/8-27 ANPT male fitting. Required for secondary airspeed and TAS.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pitot",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PITOT PRESSURE (P). Connect to aircraft pitot system (pilot system on single pitot-static aircraft; independent system on dual pitot-static aircraft)."
+            }
+          ]
+        },
+        {
+          "id": "static",
+          "label": "Static Port (S)",
+          "shortName": "Static (S)",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "1/8-27 ANPT Female Port",
+          "notes": "Pneumatic static pressure input marked 'S' on rear housing (Fig 6-13). Mates with 1/8-27 ANPT male fitting. Required for secondary altitude and vertical speed.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Static",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "STATIC PRESSURE (S). Connect to aircraft static system (retain alternate static selector if installed; G5 must not be at low point of plumbing)."
+            }
+          ]
+        },
+        {
+          "id": "battery-dock",
+          "label": "Battery Dock",
+          "shortName": "Battery",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "bottom",
+          "partNumber": "Rear Housing Battery Interface (Mates w/ 011-03893-00/-01/-02)",
+          "notes": "Direct-mount rear interface for Garmin G5 Li-Ion Standby Battery Pack (up to 4 hours emergency power). Required on G5 ADI; optional on G5 DG/HSI.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Backup Bat",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "STANDBY BATTERY. Direct-attach Li-Ion standby battery interface (011-03893-00, -01, or -02; operating range -20C to +60C)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-gad29b",
+      "systemId": "garmin-g5",
+      "name": "Garmin GAD 29 / 29B / 29D Data Bus Converter",
+      "shortName": "GAD 29 / 29B / 29D",
+      "subtitle": "ARINC 429, CAN Bus & Analog Autopilot Interface",
+      "category": "Interface / Adapter",
+      "isMain": true,
+      "color": "#0284c7",
+      "description": "Remote-mount data bus converter (GAD 29 P/N 011-03236-01, GAD 29B P/N 011-03236-11, GAD 29D P/N 011-03236-21) bridging Garmin CAN bus to 2 low-speed ARINC 429 transmitters and 4 low-speed ARINC 429 receivers for IFR GPS/VHF navigators. GAD 29B and GAD 29D additionally provide AC/DC analog heading & course error outputs and AC reference excitation pass-through for third-party autopilots.",
+      "manualRef": "Sec 1.5-1.7 (pp.13-22), Sec 3.2 (Table 3-5, p.25), Sec 3.4.5.2.3 (Fig 3-5, p.32), Sec 4.2.3 (Tables 4-5/4-6, pp.75-76), Sec 5.2/5.8/5.23-5.24 (pp.99-184), App A.3 (Figs 6-9/6-10, pp.213-214)",
+      "connectors": [
+        {
+          "id": "j291",
+          "label": "J291 Power & CAN (D9)",
+          "shortName": "J291",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "DE-9 Male (Mates w/ P291 330-00625-09 Socket Plug in Kit 011-03271-00)",
+          "notes": "Power and CAN bus interface. Terminate CAN shield to connector backshell (max 3.0 in drain). CAN termination may be enabled internally via J292 pins 9-21 jumper or externally using 011-02887-00 on J291.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "CAN-H (I/O). 120 ohm CAN cable or M27500 24 AWG shielded twisted pair (W = White)."
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "CAN-L (I/O). 120 ohm CAN cable or M27500 24 AWG shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "3",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RESERVED — do not connect."
+            },
+            {
+              "number": "4",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RESERVED — do not connect."
+            },
+            {
+              "number": "5",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RESERVED — do not connect."
+            },
+            {
+              "number": "6",
+              "label": "GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GROUND (secondary/alternate aircraft ground pin)."
+            },
+            {
+              "number": "7",
+              "label": "Power 1",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "AIRCRAFT POWER 1 (In). 14/28 VDC Primary Power (0.20A @ 14V, 0.10A @ 28V). 5A CB (MS26574-5 or 355-00010-08) labeled GAD. Shared with GAD 13 on separate circuit breaker terminals if GAD 13 is installed."
+            },
+            {
+              "number": "8",
+              "label": "Power 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "AIRCRAFT POWER 2 (In). 14/28 VDC Alternate Power (optional dual-bus). Not used under Part 23 AML STC."
+            },
+            {
+              "number": "9",
+              "label": "Power GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GROUND (Primary Aircraft Power Ground, 22 AWG per Fig 5-2)."
+            }
+          ]
+        },
+        {
+          "id": "j292",
+          "label": "J292 ARINC & AP (D25)",
+          "shortName": "J292",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DB-25 Female (Mates w/ P292 330-00624-25 Male Plug in Kit 011-03271-00)",
+          "notes": "4 ARINC 429 receivers, 2 dual-pin ARINC 429 transmitters (each drives up to 5 standard loads), internal CAN termination jumper pins (9 & 21), and analog autopilot heading/course interface (GAD 29B & GAD 29D only per Fig 5-1 Note 13). Terminate all shields to backshell.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "AC Ref Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "AC REFERENCE HI (In, GAD 29B/29D ONLY). AC excitation reference input HI for AC analog autopilots (Century, Cessna AC, Piper, Honeywell AC). M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "2",
+              "label": "AC Ref Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "AC REFERENCE LO (In, GAD 29B/29D ONLY). AC excitation reference input LO for AC analog autopilots. M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "3",
+              "label": "HDG/CRS Valid",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "HDG/CRS VALID (Out, GAD 29B/29D ONLY). Heading/Course valid discrete output (used on compatible Honeywell/Bendix-King autopilots per Fig 5-30)."
+            },
+            {
+              "number": "4",
+              "label": "A429 RX 4B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 RX 4B (In, low-speed). Typically NAV 2 (VHF NAV) B input. M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "5",
+              "label": "A429 RX 3B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 RX 3B (In, low-speed). Typically GPS 2 B input. M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "6",
+              "label": "A429 TX 2B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 TX 2B (Out, low-speed). EFIS/Air Data TX 2B (paired/parallel with Pin 7). M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "7",
+              "label": "A429 TX 2B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 TX 2B (Out, low-speed). Duplicate/parallel output with Pin 6 (feeds second ARINC 429 receiver without splicing)."
+            },
+            {
+              "number": "8",
+              "label": "HDG Err Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "HEADING ERROR HI (Out, GAD 29B/29D ONLY). Analog autopilot heading datum/error output HI (also carries GPSS roll steering when enabled). M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "9",
+              "label": "CAN Term 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "CAN TERM 1. Internal 120 ohm CAN terminator terminal 1. Jumper to Pin 21 (CAN TERM 2, max 4.0 in wire) ONLY when GAD 29/29B/29D is at an end of the CAN bus (Fig 3-5)."
+            },
+            {
+              "number": "10",
+              "label": "A429 RX 2B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 RX 2B (In, low-speed). Typically NAV 1 (VHF NAV) B input. M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "11",
+              "label": "A429 RX 1B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 RX 1B (In, low-speed). Typically GPS 1 B input. M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "12",
+              "label": "A429 TX 1B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 TX 1B (Out, low-speed). EFIS/Air Data TX 1B (paired/parallel with Pin 13). M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "13",
+              "label": "A429 TX 1B",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ARINC 429 TX 1B (Out, low-speed). Duplicate/parallel output with Pin 12 (e.g. feeds S-TEC 55X GPSS RX B or second navigator)."
+            },
+            {
+              "number": "14",
+              "label": "HDG Err Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "HEADING ERROR LO (In / Return, GAD 29B/29D ONLY). Analog autopilot heading datum/error return LO. M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "15",
+              "label": "CRS Err Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "COURSE ERROR HI (Out, GAD 29B/29D ONLY). Analog autopilot course datum/error output HI (connected when G5 interfaces with a Garmin navigator). M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "16",
+              "label": "A429 RX 4A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 RX 4A (In, low-speed). Typically NAV 2 (VHF NAV) A input. M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "17",
+              "label": "A429 RX 3A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 RX 3A (In, low-speed). Typically GPS 2 A input. M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "18",
+              "label": "A429 TX 2A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 TX 2A (Out, low-speed). EFIS/Air Data TX 2A (paired/parallel with Pin 19). M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "19",
+              "label": "A429 TX 2A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 TX 2A (Out, low-speed). Duplicate/parallel output with Pin 18."
+            },
+            {
+              "number": "20",
+              "label": "CRS Err Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "COURSE ERROR LO (In / Return, GAD 29B/29D ONLY). Analog autopilot course datum/error return LO. M27500 shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "21",
+              "label": "CAN Term 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "CAN TERM 2. Internal 120 ohm CAN terminator terminal 2. Jumper to Pin 9 (CAN TERM 1, max 4.0 in wire) ONLY when GAD 29/29B/29D is at an end of the CAN bus (Fig 3-5)."
+            },
+            {
+              "number": "22",
+              "label": "A429 RX 2A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 RX 2A (In, low-speed). Typically NAV 1 (VHF NAV) A input. M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "23",
+              "label": "A429 RX 1A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 RX 1A (In, low-speed). Typically GPS 1 A input. M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "24",
+              "label": "A429 TX 1A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 TX 1A (Out, low-speed). EFIS/Air Data TX 1A (paired/parallel with Pin 25). M27500 shielded twisted pair (W = White)."
+            },
+            {
+              "number": "25",
+              "label": "A429 TX 1A",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ARINC 429 TX 1A (Out, low-speed). Duplicate/parallel output with Pin 24 (e.g. feeds S-TEC 55X GPSS RX A or second navigator)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-gmu11",
+      "systemId": "garmin-g5",
+      "name": "Garmin GMU 11 Magnetometer",
+      "shortName": "GMU 11 Magnetometer",
+      "subtitle": "Remote 3-Axis Magnetic Heading Sensor (CAN Bus)",
+      "category": "AHRS / Air Data",
+      "isMain": true,
+      "color": "#0f766e",
+      "description": "Remote-mounted 3-axis magnetometer (P/N 011-04349-01, Catalog 010-01788-01) supplying electronically stabilized magnetic heading to G5 ADI and/or G5 DG/HSI over the CAN bus. Required whenever a G5 is installed as a DG/HSI; optional for standalone G5 ADI.",
+      "manualRef": "Sec 1.5-1.7 (pp.13-22), Sec 3.2 (Tables 3-2/3-3, pp.24-25), Sec 4.2.3 (Table 4-4, p.74), Sec 5.2 (Fig 5-2, p.99), App A.2 (Fig 6-8, pp.211-212)",
+      "connectors": [
+        {
+          "id": "j111",
+          "label": "J111 Main (D9)",
+          "shortName": "J111",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DE-9 Male (Mates w/ P111 330-00625-09 in Kit 011-03002-00)",
+          "notes": "Uses 9-pin connector kit 011-03002-00 (no LPM required). Terminate CAN shield to connector backshell (max 3.0 in drain); install CAN terminator 011-02887-00 only if at an extreme end of the CAN backbone. Add bonding strap to backshell as required per Section 4.5.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "CAN-H (I/O). 120 ohm CAN cable or M27500 24 AWG shielded twisted pair (W = White)."
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "CAN-L (I/O). 120 ohm CAN cable or M27500 24 AWG shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "3",
+              "label": "Unit ID",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "UNIT ID (In). Leave unconnected for GMU 11 #1 (only one GMU 11 is permitted under Part 23 AML STC)."
+            },
+            {
+              "number": "4",
+              "label": "RS232 RX 1",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS-232 RX 1 (In). Not used or approved under Part 23 AML STC."
+            },
+            {
+              "number": "5",
+              "label": "RS232 TX 1",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS-232 TX 1 (Out). Not used or approved under Part 23 AML STC."
+            },
+            {
+              "number": "6",
+              "label": "Signal GND",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "SIGNAL GROUND (RS-232). Not used under Part 23 AML STC."
+            },
+            {
+              "number": "7",
+              "label": "Power 1",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "AIRCRAFT POWER 1 (In). 14/28 VDC Primary Power (0.10A avg/max @ 14V or 28V). Powered from G5 DG/HSI 5A CB (or G5 ADI 5A CB in single-G5 install) via separate terminal at circuit breaker (Fig 5-2 Note 3)."
+            },
+            {
+              "number": "8",
+              "label": "Power 2",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "AIRCRAFT POWER 2 (In, dual-bus). Not used under Part 23 AML STC."
+            },
+            {
+              "number": "9",
+              "label": "Power GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "POWER GROUND (22 AWG per Fig 5-2)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-gad13",
+      "systemId": "garmin-g5",
+      "name": "Garmin GAD 13 OAT Interface Adapter",
+      "shortName": "GAD 13 OAT Adapter",
+      "subtitle": "Outside Air Temperature (OAT) to CAN Bus Adapter",
+      "category": "Interface / Adapter",
+      "isMain": true,
+      "color": "#0369a1",
+      "description": "Compact remote adapter (P/N 011-04938-00, Catalog 010-02203-00) converting analog OAT probe signals (passive 3-wire GTP 59 RTD or active 2-wire Davtron C307PS) onto the CAN bus so the G5 can compute and display OAT, True Airspeed (TAS), and winds aloft.",
+      "manualRef": "Sec 1.5-1.7 (pp.13-22), Sec 3.2 (Table 3-3, p.25), Sec 4.2.3 (Table 4-4, p.74), Sec 5.2 (Fig 5-2, p.99), Sec 5.21 (Fig 5-25, p.170), App A.4 (Fig 6-11, p.215)",
+      "connectors": [
+        {
+          "id": "j131",
+          "label": "J131 Main (D9)",
+          "shortName": "J131",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DE-9 Male (Mates w/ P131 330-00625-09 in Kit 011-03002-10)",
+          "notes": "Connector kit 011-03002-10 ordered separately (no LPM required). Terminate CAN shield and 16 AWG OAT probe shield drain to connector backshell. Install CAN terminator 011-02887-00 only if at an extreme end of the CAN backbone.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "CAN-H (I/O). 120 ohm CAN cable or M27500 24 AWG shielded twisted pair (W = White)."
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "CAN-L (I/O). 120 ohm CAN cable or M27500 24 AWG shielded twisted pair (B = Blue)."
+            },
+            {
+              "number": "3",
+              "label": "OAT In Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "TEMP PROBE IN HI (In). Passive RTD OAT probe high input; connects to GTP 59 Blue lead (TEMP PROBE OUT HI) per Fig 5-2."
+            },
+            {
+              "number": "4",
+              "label": "Active OAT In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "ACTIVE TEMP PROBE IN (In). Active OAT probe signal input; connects to Davtron C307PS White/Blue lead via M27500 Blue wire per Fig 5-25."
+            },
+            {
+              "number": "5",
+              "label": "Active OAT PWR",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "ACTIVE TEMP PROBE POWER OUT (Out). Active OAT probe power output; connects to Davtron C307PS White lead via M27500 White wire per Fig 5-25."
+            },
+            {
+              "number": "6",
+              "label": "OAT In Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "TEMP PROBE IN LO (In). Passive RTD OAT probe low input; connects to GTP 59 Orange lead (TEMP PROBE OUT LO) per Fig 5-2."
+            },
+            {
+              "number": "7",
+              "label": "Power",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "AIRCRAFT POWER (In). 14/28 VDC (0.12A @ 14V, 0.05A @ 28V incl. probe). Powered from 5A CB labeled GAD (shared w/ GAD 29/29B/29D on separate CB terminals if installed, or independent 5A CB labeled GAD per Fig 5-2 Note 9)."
+            },
+            {
+              "number": "8",
+              "label": "OAT Power Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "TEMP PROBE POWER OUT (Out). Passive RTD OAT probe excitation out; connects to GTP 59 White lead (TEMP PROBE POWER IN) per Fig 5-2."
+            },
+            {
+              "number": "9",
+              "label": "GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GROUND (Aircraft Power Ground, 22 AWG per Fig 5-2)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-gtp59",
+      "systemId": "garmin-g5",
+      "name": "Garmin GTP 59 OAT Probe",
+      "shortName": "GTP 59 OAT Probe",
+      "subtitle": "External 3-Wire RTD Outside Air Temperature Probe",
+      "category": "Sensor / Accessory",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "Externally mounted stainless-steel 3-wire RTD outside air temperature probe (Kit P/N 494-00022-08, Catalog 011-00978-00) with pre-installed 10-foot shielded 22 AWG lead wires and chassis ground lug. Connects to GAD 13 J131.",
+      "manualRef": "Sec 1.5 (p.13), Sec 1.6.7 (p.21), Sec 4.1.7 (pp.67-71), Sec 5.2 (Fig 5-2, p.99), App A.5 (Fig 6-12, p.216), App B.5 (p.226)",
+      "connectors": [
+        {
+          "id": "pigtail",
+          "label": "10 ft Shielded Lead",
+          "shortName": "10 ft Lead",
+          "presetId": "qd-4",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "Pre-Installed 3-Conductor 22 AWG Shielded Pigtail + Ground Lug",
+          "notes": "10-foot pre-installed 22 AWG shielded lead (may be extended via crimp splices using M27500 3-conductor cable). Terminate shield to GAD 13 backshell using 16 AWG wire. Metallic aircraft require <2.5 mOhm bond to structure; composite aircraft require Zone 3 electrical isolation.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "OAT Power In",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "TEMP PROBE POWER IN (WH / White, pre-installed 22 AWG wire, In). Connects to GAD 13 J131 Pin 8 (TEMP PROBE POWER OUT)."
+            },
+            {
+              "number": "2",
+              "label": "OAT Out Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "TEMP PROBE OUT HI (BL / Blue, pre-installed 22 AWG wire, Out). Connects to GAD 13 J131 Pin 3 (TEMP PROBE IN HI)."
+            },
+            {
+              "number": "3",
+              "label": "OAT Out Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "TEMP PROBE OUT LO (OR / Orange, pre-installed 22 AWG wire, Out). Connects to GAD 13 J131 Pin 6 (TEMP PROBE IN LO)."
+            },
+            {
+              "number": "4",
+              "label": "Shield / GND",
+              "awg": "16",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "SHIELD / CHASSIS GND. Shield drain connects to GAD 13 backshell via 16 AWG wire; pre-installed housing ground lug attaches under GTP 59 mounting nut to aircraft structure (Fig 5-2 Notes 6-8)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-gps-antenna",
+      "systemId": "garmin-g5",
+      "name": "Garmin Glare Shield GPS Antenna",
+      "shortName": "G5 Glare Shield GPS Ant",
+      "subtitle": "Glare Shield Active GPS Antenna (BNC / TNC, 8 ft Coax)",
+      "category": "Navigation",
+      "isMain": false,
+      "color": "#2563eb",
+      "description": "Low-profile glareshield-mounted active GPS antenna feeding the internal G5 GPS receiver for attitude aiding, ground speed, and ground track. Available with BNC connector (P/N 011-04036-10 / 010-12444-10) or TNC connector (P/N 011-04036-00 / 010-12444-00, requires TNC/BNC adapter P/N 330-01754-00).",
+      "manualRef": "Sec 1.5 (p.13), Sec 1.6.5 (pp.20-21), Sec 1.7.1 (p.22), Sec 3.4.1 (p.28), Sec 3.4.5.3 (p.32), Sec 4.1.6 (pp.65-67), Sec 5.3 (Fig 5-3, p.100)",
+      "connectors": [
+        {
+          "id": "coax-out",
+          "label": "GPS Coax (8 ft)",
+          "shortName": "BNC / TNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "BNC Male (011-04036-10) or TNC Male (011-04036-00 + Adapter 330-01754-00)",
+          "notes": "Pre-installed 8-foot coaxial cable. Do NOT shorten cable — coil and tie excess away from power/400Hz/fluorescent sources (Sec 3.4.5.3). Enable Internal GPS Receiver in G5 config.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RF Out",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "GPS RF OUT. 50-ohm coaxial RF output to G5 rear BNC GPS antenna receptacle. Required if G5 is not fed by an approved WAAS GPS navigator or GPS-enabled GTX 3x5."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-battery",
+      "systemId": "garmin-g5",
+      "name": "Garmin G5 Standby Battery Pack",
+      "shortName": "G5 Standby Battery",
+      "subtitle": "External Li-Ion Backup Battery (Up to 4 Hr Operation)",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#16a34a",
+      "description": "Externally mounted Lithium-Ion standby battery pack (P/N 011-03893-00 / -01 / -02, Catalog 010-12493-00 / -01 / -02) that mounts directly to the rear of the G5 housing and sustains G5 flight display operation for up to 4 hours upon aircraft electrical power loss. Required for G5 ADI; optional for G5 DG/HSI.",
+      "manualRef": "Sec 1.5 (Table 1-2, p.13), Sec 1.6.1.6 (Fig 1-2, p.16), Sec 1.6.2.11 (p.19), App B.1 (Fig 6-14, p.218)",
+      "connectors": [
+        {
+          "id": "g5-dock",
+          "label": "G5 Battery Interface",
+          "shortName": "G5 Dock",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "Direct-Mount Rear Pack Connector (011-03893-00/-01/-02)",
+          "notes": "Mates directly to rear battery interface on G5 unit (011-03809-00). G5 automatically prevents battery operation outside -4F to 140F (-20C to +60C).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Backup Power",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "BACKUP POWER OUT. Provides up to 4 hours of emergency standby power directly to G5 flight instrument when primary 14/28 VDC aircraft power is lost."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-lpm",
+      "systemId": "garmin-g5",
+      "name": "Garmin G5 Lightning Protection Module (LPM)",
+      "shortName": "G5 Lightning Prot (LPM)",
+      "subtitle": "9-Pin D-Sub Backshell LPM Assembly (011-05224-00)",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#d97706",
+      "description": "Mandatory inline Lightning Protection Module integrated into the G5 9-pin connector backshell (LPM Assembly P/N 011-05224-00, Backshell Sub-Assy 011-01855-20, Connector Kit 011-03002-20). Protects G5 CAN-H, CAN-L, and Aircraft Power 1 lines with pre-installed color-coded leads and dedicated black backshell ground wire. Required on G5 1P51 and 2P51 only (not used on GMU 11, GAD 29/29B/29D, or GAD 13).",
+      "manualRef": "Sec 3.2 (Tables 3-1/3-4, pp.24-25), Sec 4.2.3 (Table 4-4, Fig 4-50, pp.74-78), Sec 5.22 (Fig 5-26, p.171), App B.6 (Fig 6-24, p.227)",
+      "connectors": [
+        {
+          "id": "p51-leads",
+          "label": "G5 P51 Side",
+          "shortName": "To P51",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "Pre-Installed Leads to P51 (330-00625-09), Max 2.50 in",
+          "notes": "Pre-installed LPM leads inserted directly into G5 mating connector P51 (330-00625-09) pins 1, 2, and 7. Max length 2.50 inches per Fig 5-26.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi (P51-1)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#9333ea",
+              "colorName": "White / Violet",
+              "notes": "CAN-H (TO P51 PIN 1). Pre-installed WHITE/VIOLET lead from LPM 011-05224-00 to G5 P51 Pin 1 (max 2.50 in)."
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo (P51-2)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "#94a3b8",
+              "colorName": "Blue / White",
+              "notes": "CAN-L (TO P51 PIN 2). Pre-installed BLUE/WHITE lead from LPM 011-05224-00 to G5 P51 Pin 2 (max 2.50 in)."
+            },
+            {
+              "number": "3",
+              "label": "Power (P51-7)",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "AIRCRAFT POWER 1 (TO P51 PIN 7). Pre-installed RED lead from LPM 011-05224-00 to G5 P51 Pin 7 (max 2.50 in)."
+            }
+          ]
+        },
+        {
+          "id": "harness-leads",
+          "label": "Aircraft Harness Side",
+          "shortName": "To Harness",
+          "presetId": "qd-4",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "Pre-Installed LPM Assembly Leads (011-05224-00)",
+          "notes": "Splice to aircraft CAN bus and 5A aircraft power feed using environmental crimp splices (AS81824/1-1). Max 1.50 in CAN leads, max 1.75 in to CAN shield solder sleeve. Attach black LPM ground wire (max 3.00 in) to LPM backshell screw (same screw as bond strap, separate from CAN shield screw).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "CAN-H (HARNESS). Pre-installed WHITE LPM lead (max 1.50 in). Splice to aircraft CAN-H backbone wire (W)."
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "CAN-L (HARNESS). Pre-installed BLUE LPM lead (max 1.50 in). Splice to aircraft CAN-L backbone wire (B)."
+            },
+            {
+              "number": "3",
+              "label": "Power In",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "AIRCRAFT POWER 1 (IN). Pre-installed RED LPM lead. Splice to 14/28 VDC aircraft power feed from 5A G5 circuit breaker."
+            },
+            {
+              "number": "4",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "LPM GROUND. Pre-installed BLACK ground lead (max 3.00 in). Terminate to LPM backshell screw with bond strap — must NOT share screw with CAN shield ground (Fig 4-50 Note 3)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-can-terminator",
+      "systemId": "garmin-g5",
+      "name": "Garmin CAN Bus Terminator (120 Ohm)",
+      "shortName": "CAN Bus Terminator",
+      "subtitle": "External 9-Pin 120-Ohm CAN Bus End-of-Line Terminator",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#64748b",
+      "description": "External 9-pin D-sub pass-through termination adapter (P/N 011-02887-00) containing a 120-ohm resistor across pins 1 and 2. Included with G5, GMU 11, and GAD 13 connector kits (and optionally usable on GAD 29/29B/29D J291). Install ONLY at the two extreme ends of the linear CAN bus backbone (max 85 ft overall length).",
+      "manualRef": "Sec 3.2 (Tables 3-3/3-4, p.25), Sec 3.4.5.2.3 (Fig 3-4, pp.31-32), App B.1/B.6 (Figs 6-14/6-24, pp.218, 227)",
+      "connectors": [
+        {
+          "id": "term-d9",
+          "label": "Inline Terminator (D9)",
+          "shortName": "CAN Term",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "Garmin P/N 011-02887-00 (120 Ohm across Pins 1-2)",
+          "notes": "Attaches between the 9-pin harness connector (P51/P111/P131/P291) and the LRU when that LRU is an extreme endpoint of the CAN bus. Do NOT install on intermediate daisy-chained nodes.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi (120Ω)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "CAN-H (120 OHM TERM). Internal 120-ohm resistor connected between Pin 1 (CAN-H) and Pin 2 (CAN-L)."
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo (120Ω)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "CAN-L (120 OHM TERM). Internal 120-ohm resistor connected between Pin 1 (CAN-H) and Pin 2 (CAN-L)."
+            },
+            {
+              "number": "3",
+              "label": "Pass-Thru 3",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PASS-THROUGH (PIN 3). Straight pass-through to mating 9-pin D-sub connector."
+            },
+            {
+              "number": "4",
+              "label": "Pass-Thru 4",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PASS-THROUGH (PIN 4). Straight pass-through to mating 9-pin D-sub connector."
+            },
+            {
+              "number": "5",
+              "label": "Pass-Thru 5",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PASS-THROUGH (PIN 5). Straight pass-through to mating 9-pin D-sub connector."
+            },
+            {
+              "number": "6",
+              "label": "Pass-Thru 6",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PASS-THROUGH (PIN 6). Straight pass-through to mating 9-pin D-sub connector."
+            },
+            {
+              "number": "7",
+              "label": "Pass-Thru 7",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PASS-THROUGH (PIN 7). Straight pass-through to mating 9-pin D-sub connector."
+            },
+            {
+              "number": "8",
+              "label": "Pass-Thru 8",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PASS-THROUGH (PIN 8). Straight pass-through to mating 9-pin D-sub connector."
+            },
+            {
+              "number": "9",
+              "label": "Pass-Thru 9",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PASS-THROUGH (PIN 9). Straight pass-through to mating 9-pin D-sub connector."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-portable-interface",
+      "systemId": "garmin-g5",
+      "name": "G5 Portable Avionics Interface (3P51)",
+      "shortName": "Portable Interface 3P51",
+      "subtitle": "Panel-Mount 9-Pin RS-232 Disconnect for Portable GPS",
+      "category": "Interface / Adapter",
+      "isMain": false,
+      "color": "#475569",
+      "description": "Cockpit panel- or kick-panel-mounted 9-pin D-sub disconnect receptacle (3P51) allowing a Garmin portable avionics device (e.g. aera) to send VFR GPS navigation data to G5 (HSI) over RS-232. Portable devices are not qualified for attitude aiding, so a dedicated GPS antenna is still required on the G5.",
+      "manualRef": "Sec 4.1.8 (p.72), Sec 5.20 (Fig 5-24, pp.167-169)",
+      "connectors": [
+        {
+          "id": "3p51",
+          "label": "3P51 Disconnect (D9)",
+          "shortName": "3P51",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "DE-9 Socket 330-00184-09, Contacts 336-00022-00 (x3), Backshell 011-00950-00, Standoffs 214-00023-11 (x2)",
+          "notes": "Mount to aluminum panel/bracket (>=0.032 in 2024-T3, >=0.20 in from edge, never on yoke or plastic panel) and electrically bond to airframe (Sec 4.1.8 & 4.5). Terminate M27500 shield to backshell (max 3.0 in drain).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "NO CONNECT — unused pin."
+            },
+            {
+              "number": "2",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "NO CONNECT — unused pin."
+            },
+            {
+              "number": "3",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "NO CONNECT — unused pin."
+            },
+            {
+              "number": "4",
+              "label": "RS232 RX 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "RS-232 RX 1 (FROM G5). Connects pin-for-pin to G5 (HSI) 2P51 Pin 4 (RS-232 RX 1). M27500 3-conductor shielded (B = Blue)."
+            },
+            {
+              "number": "5",
+              "label": "RS232 TX 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "RS-232 TX 1 (FROM G5). Connects pin-for-pin to G5 (HSI) 2P51 Pin 5 (RS-232 TX 1). M27500 3-conductor shielded (W = White)."
+            },
+            {
+              "number": "6",
+              "label": "Signal GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "SIGNAL GROUND. Connects pin-for-pin to G5 (HSI) 2P51 Pin 6 (SIGNAL GROUND). M27500 3-conductor shielded (O = Orange)."
+            },
+            {
+              "number": "7",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "NO CONNECT — unused pin."
+            },
+            {
+              "number": "8",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "NO CONNECT — unused pin."
+            },
+            {
+              "number": "9",
+              "label": "NC",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "NO CONNECT — unused pin."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-davtron-c307ps",
+      "systemId": "garmin-g5",
+      "name": "Davtron C307PS OAT Probe",
+      "shortName": "Davtron C307PS OAT",
+      "subtitle": "Approved Active 2-Wire OAT Probe for GAD 13",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#0891b2",
+      "description": "STC-approved active 2-wire outside air temperature probe (Davtron C307PS) that interfaces directly to the Garmin GAD 13 active probe inputs (J131 Pins 4 & 5) as an alternative to the passive GTP 59 RTD probe.",
+      "manualRef": "Sec 1.6.6 (p.21), Sec 5.21 (Fig 5-25, p.170)",
+      "connectors": [
+        {
+          "id": "probe-leads",
+          "label": "Shielded Probe Leads",
+          "shortName": "Leads",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Davtron C307PS 2-Wire + Shield Cable",
+          "notes": "If existing probe wire is too short to reach GAD 13, extend using M27500 2-conductor shielded cable via crimp splices. Carry shield through splice and terminate to GAD 13 backshell using 16 AWG wire (max 3.5 in per Fig 5-25 Note 5).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "PWR (WHT / White power lead). Connects to GAD 13 J131 Pin 5 (ACTIVE TEMP PROBE POWER OUT) via M27500 White wire."
+            },
+            {
+              "number": "2",
+              "label": "Signal",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "#2563eb",
+              "colorName": "White / Blue",
+              "notes": "SIGNAL (WHT/BLU / White-Blue signal lead). Connects to GAD 13 J131 Pin 4 (ACTIVE TEMP PROBE IN) via M27500 Blue wire."
+            },
+            {
+              "number": "3",
+              "label": "Shield / GND",
+              "awg": "16",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "GROUND (SHLD / Shield Ground). Carry shield across any splice and terminate to GAD 13 connector backshell using 16 AWG wire (max 3.5 in)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-ap-transformer",
+      "systemId": "garmin-g5",
+      "name": "GAD 29B/29D Inline Isolation Transformer (SP-66)",
+      "shortName": "AP Transformer (SP-66)",
+      "subtitle": "Triad SP-66 10K:10K Transformer for AC Analog Autopilots",
+      "category": "Autopilot",
+      "isMain": false,
+      "color": "#b45309",
+      "description": "Inline 10K:10K audio/signal isolation transformer (Triad Magnetics P/N SP-66, MIL-T-27 Type TF5S21ZZ) required between GAD 29B/29D J292 and certain AC analog autopilots (Century 1C388 series, Cessna 300/400/800 IFCS AC, Piper Autocontrol III / Altimatic III series). Solder leads per SAE AS4461, double heat-shrink, and tie-wrap to harness near GAD 29B/29D.",
+      "manualRef": "Sec 3.4.10 (Fig 3-6, p.33), Sec 4.1.4.1 (p.63), Sec 5.24.1/5.24.2/5.24.5 (Figs 5-27, 5-29, 5-32, pp.174-183)",
+      "connectors": [
+        {
+          "id": "sp66-leads",
+          "label": "Winding Leads (1-6)",
+          "shortName": "T1 (1-6)",
+          "presetId": "custom",
+          "layout": "dual-grid",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Triad Magnetics SP-66 (MIL-T-27 Type TF5S21ZZ, 10K:10K CT)",
+          "notes": "Pins 1-3 = Primary winding (GAD 29B/29D J292 side); Pins 4-6 = Secondary winding (Autopilot Radio Coupler/Computer side). Century/Piper installations also add 10K ohm load resistor (Vishay RN60D1002FB14) across primary (AC Ref) or secondary (Heading/Course Error) per Figs 5-27 & 5-32.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pri Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "PRIMARY HI (PIN 1). Connected to GAD 29B J292 Pin 1 (AC REF HI) or Pin 15 (CRS ERR HI on Cessna AC); leave No Connect on Century/Piper Heading & Course Error transformers (where Pin 2 CT is used)."
+            },
+            {
+              "number": "2",
+              "label": "Pri CT",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "PRIMARY CT (PIN 2, center tap). Connected to GAD 29B J292 Pin 8 (HDG ERR HI) or Pin 15 (CRS ERR HI) on Century/Piper AC autopilots; No Connect on AC Reference & Cessna AC transformers."
+            },
+            {
+              "number": "3",
+              "label": "Pri Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "PRIMARY LO (PIN 3). Connects to GAD 29B J292 Pin 2 (AC REF LO), Pin 14 (HDG ERR LO), or Pin 20 (CRS ERR LO). M27500 Blue wire."
+            },
+            {
+              "number": "4",
+              "label": "Sec Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "SECONDARY HI (PIN 4). Connects to Autopilot Roll Exc / Heading Signal / Course Signal HI (W = White)."
+            },
+            {
+              "number": "5",
+              "label": "Sec CT (NC)",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "SECONDARY CT (PIN 5, center tap) — unused (No Connect, insulate/heat-shrink)."
+            },
+            {
+              "number": "6",
+              "label": "Sec Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "SECONDARY LO (PIN 6). Connects to Autopilot Roll Exc Return / Roll Common / Course Datum LO (B = Blue)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-gmc-507",
+      "systemId": "garmin-g5",
+      "name": "Garmin GMC 507 / 307 / 305 AFCS Controller",
+      "shortName": "GMC 507 AP Controller",
+      "subtitle": "Experimental/LSA G5 Standalone Autopilot Mode Controller (CAN)",
+      "category": "Autopilot",
+      "isMain": true,
+      "color": "#7c3aed",
+      "description": "Dedicated autopilot mode controller for Experimental/LSA Garmin G5 standalone autopilot systems (with GSA 28 servos over CAN bus). Features dedicated HDG, TRK, NAV, APR, ALT, IAS, VS, VNV, LVL, FD, YD, and AP mode keys, pitch wheel, heading/altitude knobs, TO/GA discrete input, AP Disconnect I/O, Sonalert/audio alert outputs, and internal CAN bus termination pins (6 & 8).",
+      "manualRef": "G5 Experimental/LSA Installation Manual 190-02072-01 Rev. 12 (Appendix C.4, J7001, p.C-4)",
+      "connectors": [
+        {
+          "id": "j7001",
+          "label": "J7001 Main (15-pin D-Sub)",
+          "shortName": "J7001",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DA-15 Male (Mates w/ P7001 Female Socket Plug)",
+          "notes": "GMC 507 J7001 15-pin D-Sub verbatim from 190-02072-01 Rev. 12 Appendix C.4 (p.C-4). Jumper pin 6 to pin 8 ONLY if at an extreme end of the CAN bus.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: RESERVED"
+            },
+            {
+              "number": "2",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: RESERVED"
+            },
+            {
+              "number": "3",
+              "label": "CAN Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Manual: CAN HI; I/O: I/O; G5 / GSA 28 CAN bus high"
+            },
+            {
+              "number": "4",
+              "label": "CAN Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Manual: CAN LO; I/O: I/O; G5 / GSA 28 CAN bus low"
+            },
+            {
+              "number": "5",
+              "label": "Sonalert Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Manual: SONALERT; I/O: Out; External Sonalert AP disconnect tone output"
+            },
+            {
+              "number": "6",
+              "label": "CAN Term 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: CAN BUS TERM 2; Jumper to pin 8 (CAN Term 1) if at end of CAN bus"
+            },
+            {
+              "number": "7",
+              "label": "Power 1",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Manual: AIRCRAFT POWER 1; I/O: In; 14/28 VDC Primary Power"
+            },
+            {
+              "number": "8",
+              "label": "CAN Term 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: CAN BUS TERM 1; Jumper to pin 6 (CAN Term 2) if at end of CAN bus"
+            },
+            {
+              "number": "9",
+              "label": "Power 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Manual: AIRCRAFT POWER 2; I/O: In; Optional diode-isolated alternate bus power"
+            },
+            {
+              "number": "10",
+              "label": "TO/GA Disc In",
+              "awg": "24",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Violet",
+              "notes": "Manual: TO/GA DISCRETE IN; I/O: In; Active-low Go-Around button"
+            },
+            {
+              "number": "11",
+              "label": "Light Bus Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "#d97706",
+              "stripeColor": "",
+              "colorName": "Amber",
+              "notes": "Manual: LIGHTING BUS HI; I/O: In; 14/28V dimmer bus"
+            },
+            {
+              "number": "12",
+              "label": "AP Disc I/O",
+              "awg": "22",
+              "breaker": "",
+              "color": "#06b6d4",
+              "stripeColor": "",
+              "colorName": "Cyan",
+              "notes": "Manual: AP DISCONNECT IN/OUT; I/O: I/O; Active-low AP disconnect"
+            },
+            {
+              "number": "13",
+              "label": "Audio Out Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Manual: AUDIO HI; I/O: Out; AP alert audio out HI to audio panel"
+            },
+            {
+              "number": "14",
+              "label": "Audio Out Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Manual: AUDIO LO; I/O: Out; AP alert audio out LO"
+            },
+            {
+              "number": "15",
+              "label": "Power GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Manual: POWER GROUND"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g5-gsa-28",
+      "systemId": "garmin-g5",
+      "name": "Garmin GSA 28 Autopilot Servo",
+      "shortName": "GSA 28 AP Servo",
+      "subtitle": "Experimental/LSA Smart Autopilot Servo (Roll / Pitch / Yaw / Trim)",
+      "category": "Autopilot",
+      "isMain": true,
+      "color": "#7c3aed",
+      "description": "Smart brushless DC autopilot servo for Experimental/LSA Garmin G5 standalone autopilot (and G3X/AXIS) with integrated clutch, torque limiting, auto-trim motor driver, and CAN bus interface. Role selected via ID strap jumpers on J281 pins 5-8: Roll (open), Pitch (5-8), Yaw (6-7), Roll Trim (5-8 & 6-7), Pitch Trim (7-8).",
+      "manualRef": "G5 Experimental/LSA Installation Manual 190-02072-01 Rev. 12 (Appendix E.8, J281, pp.E-43–E-44)",
+      "connectors": [
+        {
+          "id": "j281",
+          "label": "J281 Main (15-pin D-Sub)",
+          "shortName": "J281",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DA-15 Male (Mates w/ P281 Female Socket Plug)",
+          "notes": "GSA 28 J281 15-pin D-Sub verbatim from 190-02072-01 Rev. 12 Appendix E.8 (pp.E-43–E-44). Jumper pins 3-4 for internal CAN termination. Pins 7/8 also carry RS-232 TX/RX to GMC 30X on Roll Servo only.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "CAN Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Manual: CAN_H; I/O: I/O; CAN bus high"
+            },
+            {
+              "number": "2",
+              "label": "CAN Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Manual: CAN_L; I/O: I/O; CAN bus low"
+            },
+            {
+              "number": "3",
+              "label": "CAN Term 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: CAN_TERM_1; Jumper to pin 4 (CAN Term 2) if at end of CAN bus"
+            },
+            {
+              "number": "4",
+              "label": "CAN Term 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: CAN_TERM_2; Jumper to pin 3 (CAN Term 1) if at end of CAN bus"
+            },
+            {
+              "number": "5",
+              "label": "ID Strap 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: ID_STRAP_1; I/O: In; Pitch=5-8, Roll Trim=5-8 & 6-7, Roll=open"
+            },
+            {
+              "number": "6",
+              "label": "ID Strap 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Manual: ID_STRAP_2; I/O: In; Yaw=6-7, Roll Trim=5-8 & 6-7"
+            },
+            {
+              "number": "7",
+              "label": "ID 3 / RS232 TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Manual: ID_STRAP_3/(RS-232 TX for Roll Servo Only); I/O: In/Out; Yaw=6-7, Pitch Trim=7-8"
+            },
+            {
+              "number": "8",
+              "label": "ID 4 / RS232 RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Manual: ID_STRAP_4/(RS-232 RX for Roll Servo Only); I/O: In; Pitch=5-8, Pitch Trim=7-8"
+            },
+            {
+              "number": "9",
+              "label": "Power GND",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Manual: AIRCRAFT GROUND"
+            },
+            {
+              "number": "10",
+              "label": "Power",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Manual: AIRCRAFT POWER; I/O: In; 14/28 VDC AP Servo Power (5A CB)"
+            },
+            {
+              "number": "11",
+              "label": "Trim In 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "#06b6d4",
+              "stripeColor": "",
+              "colorName": "Cyan",
+              "notes": "Manual: TRIM_IN_1; I/O: In; Pilot manual trim switch direction 1"
+            },
+            {
+              "number": "12",
+              "label": "Trim In 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "#06b6d4",
+              "stripeColor": "",
+              "colorName": "Cyan",
+              "notes": "Manual: TRIM_IN_2; I/O: In; Pilot manual trim switch direction 2"
+            },
+            {
+              "number": "13",
+              "label": "Trim Out 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Manual: TRIM_OUT_1; I/O: Out; Trim motor actuator drive lead 1"
+            },
+            {
+              "number": "14",
+              "label": "Trim Out 2",
+              "awg": "20",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Manual: TRIM_OUT_2; I/O: Out; Trim motor actuator drive lead 2"
+            },
+            {
+              "number": "15",
+              "label": "CWS / AP Disc*",
+              "awg": "22",
+              "breaker": "",
+              "color": "#9333ea",
+              "stripeColor": "",
+              "colorName": "Violet",
+              "notes": "Manual: CWS/DISCONNECT; I/O: In; Active-low AP disconnect / CWS pushbutton (connect to pitch & roll servos)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

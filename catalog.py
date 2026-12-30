@@ -184,6 +184,8 @@ WIRE_COLORS: List[Dict[str, str]] = [
     {"name": "Brown", "hex": "#92400e"},
     {"name": "Pink", "hex": "#ec4899"},
     {"name": "Cyan", "hex": "#06b6d4"},
+    {"name": "Gray", "hex": "#64748b"},
+    {"name": "Tan", "hex": "#d97706"},
 ]
 
 TERMINATION_KINDS: List[Dict[str, str]] = [

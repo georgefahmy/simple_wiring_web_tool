@@ -4,7 +4,7 @@
                             <thead><tr><th>Key / Shortcut</th><th>Context</th><th>Action</th></tr></thead>
                             <tbody>
                                 <tr><td><kbd>V</kbd> / <kbd>H</kbd> / <kbd>W</kbd> / <kbd>T</kbd></td><td>Canvas</td><td>Activate <strong>Select</strong>, <strong>Pan</strong>, <strong>Wire</strong>, or <strong>Term</strong> tool</td></tr>
-            <tr><td><kbd>L</kbd></td><td>Canvas</td><td>Toggle <strong>Lock Positions</strong> (dragging over boxes/terminations/notes pans the canvas instead of moving them)</td></tr>
+            <tr><td><kbd>L</kbd></td><td>Canvas</td><td>Toggle <strong>👁 View → 🔒 Lock Positions</strong> (dragging over boxes/terminations/notes pans the canvas instead of moving them)</td></tr>
                                 <tr><td>Hold <kbd>Space</kbd></td><td>Canvas</td><td>Temporarily pan canvas with left-drag</td></tr>
                                 <tr><td><kbd>Cmd/Ctrl+Z</kbd></td><td>Canvas</td><td><strong>Undo</strong> last edit (up to 40 snapshots)</td></tr>
                                 <tr><td><kbd>Cmd/Ctrl+Shift+Z</kbd></td><td>Canvas</td><td><strong>Redo</strong> undone edit</td></tr>
@@ -39,6 +39,22 @@
                                 <tr><td><strong>Right-Click</strong></td><td>Circular Waypoint Handle</td><td>Immediately <strong>delete</strong> that bend and simplify the wire</td></tr>
                                 <tr><td><strong>Right-Click</strong></td><td>Connector / Wire / Wire Group / Text Note</td><td>Open element-specific <strong>Context Menu</strong></td></tr>
                                 <tr><td><strong>Hover</strong></td><td>Pin / Wire / Wire Group Ring</td><td>Show details in <strong>Hover HUD</strong> and highlight connected wires or hovered wire/label</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 id="mobile-touch-gestures">Mobile &amp; Multi-Touch Gestures</h3>
+                    <div class="guide-table-wrap">
+                        <table class="guide-table">
+                            <thead><tr><th>Touch Gesture</th><th>Target</th><th>Action</th></tr></thead>
+                            <tbody>
+                                <tr><td><strong>Two-Finger Pinch &amp; Drag</strong></td><td>SVG Canvas</td><td>Simultaneous midpoint-anchored <strong>Zoom</strong> (<code>18%–350%</code>) and <strong>Pan</strong></td></tr>
+                                <tr><td><strong>One-Finger Drag</strong></td><td>Empty Canvas</td><td><strong>Pan</strong> viewport smoothly (even in <code>Select</code> mode)</td></tr>
+                                <tr><td><strong>One-Finger Drag</strong></td><td>Box / Connector / Termination / Note</td><td>Move element snapped to grid (or pan when <strong>🔒 Lock Positions</strong> is ON)</td></tr>
+                                <tr><td><strong>Double-Tap</strong></td><td>Empty Canvas</td><td><strong>Fit</strong> diagram to screen, or zoom in <code>1.6×</code> at tap point if already fitted</td></tr>
+                                <tr><td><strong>Long-Press (~500 ms)</strong></td><td>Connector / Wire / Wire Group / Note</td><td>Open element-specific <strong>Context Menu</strong> at touch point</td></tr>
+                                <tr><td><strong>Tap Pin → Tap Pin</strong></td><td>Pins / Terminations (<code>Wire</code> mode)</td><td><strong>Tap-to-wire</strong> with enlarged coarse-pointer hit targets and snap radius</td></tr>
+                                <tr><td><strong>Tap 🧰 Library / ⓘ Inspector</strong></td><td>Floating Drawer Pills (<code>≤ 900px</code>)</td><td>Toggle overlay <strong>Left Palette</strong> or <strong>Right Inspector</strong> drawer on phones &amp; tablets</td></tr>
                             </tbody>
                         </table>
                     </div>

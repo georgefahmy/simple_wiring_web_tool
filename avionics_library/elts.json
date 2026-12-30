@@ -1,0 +1,1991 @@
+{
+  "system": {
+    "id": "elts",
+    "name": "Emergency Locator Transmitters (ACK / Artex / Kannad)",
+    "shortName": "ELTs",
+    "manufacturer": "ACK Technologies / Artex (ACR Electronics) / Kannad (Orolia)",
+    "description": "406 MHz Emergency Locator Transmitters, remote panel switches, audio alerts, and EFIS/GPS NMEA position interfaces.",
+    "color": "#e11d48",
+    "category": "supplemental",
+    "manualTitle": "ACK Model E-04 ELT Installation & Operation Manual (P/N E04M Rev 1.12, IA E-04.2 & IA E-04.4); Artex ELT 345 Description, Operation, Installation and Maintenance Manual (Y1-03-0282 Rev. P); Artex ME406 / ME406HM ELT Manual (570-1600 Rev. F); Kannad 406 AF-Compact / ER Installation & Operation Manual (DOC08038F Rev 05); Kannad AF Integra / AF-H Integra Initial Installation Manual (DOC09081D Rev 03)",
+    "manualRevision": "Official Manufacturer PDFs"
+  },
+  "components": [
+    {
+      "id": "elt-ack-e04",
+      "systemId": "elts",
+      "name": "ACK E-04 406 MHz ELT",
+      "shortName": "ACK E-04 ELT",
+      "subtitle": "406.037 / 121.5 MHz ELT w/ RS-232 GPS Input",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "ACK Technologies Model E-04 dual-frequency (406.037 MHz 5W / 121.5 MHz 100 mW) TSO-C126b / C91a Type AF Emergency Locator Transmitter powered by internal E-04.0 12V Li-SO2 battery pack (5-yr life). Interfaces to cockpit E-04.5 RCPI and E-04.7 Audio Alert via 4-conductor straight-through RJ-11 modular cable (P/N E-04.10.5) and accepts aircraft GPS RS-232 position data via 4-pin mini-DIN connector (P/N E-04.10.6; 9600 baud factory default; 4800/2400/1200 selectable via J1/J2 jumpers).",
+      "manualRef": "ACK E-04 Installation Manual (P/N E04M Rev 1.12) Sec. 3-7 & 15-19, pp. 3-10, 15-19; IA E-04.2; IA E-04.4",
+      "connectors": [
+        {
+          "id": "din4-gps",
+          "label": "GPS / Power (Mini-DIN 4)",
+          "shortName": "Mini-DIN 4",
+          "presetId": "qd-4",
+          "layout": "single",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "4-Pin Mini-DIN Plug on E-04 pigtail (mates with Female solder-cup jack P/N E-04.10.6, gold contacts)",
+          "notes": "Sec. 6 Figs. 11-13 & IA E-04.2: Use 22 or 24 AWG M27500 3-conductor shielded cable (Aircraft Spruce P/N 11-04478 or equiv.). Connect outer shield to aircraft ground at cockpit end only (or both ends if using discrete M22759 wires per IA E-04.2). Seal solder cups with non-corrosive silicone RTV (Loctite 59530 / 5187) and tape mated joint. Internal J1/J2 jumpers select baud rate: 9600 (factory default), 4800, 2400, or 1200 baud (8N1). Garmin 18X USB GPS wire colors per IA E-04.4: Red +5V, Black GND, White RS-232 TX to Pin 4.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "A+ 10-30V DC",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: A+ 10-30V DC (40 mA typ) from aircraft bus protected by 1A fuse or circuit breaker (Sec. 6 Figs. 11 & 13). Powers GPS RS-232 interface circuit only; ELT transmitter is powered by internal E-04.0 12V Li-SO2 battery."
+            },
+            {
+              "number": "2",
+              "label": "RS-232 Send Test",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: RS 232 SEND verification test line (Sec. 6 Figs. 11, 12.4, 14). Bring out short 4 in. 24 AWG wire; DC voltmeter to ground reads steady +/-5V with erratic ~1 Hz changes when valid GPS fix is received. Seal end with adhesive-lined cap (McMaster-Carr 72855K21) after checkout."
+            },
+            {
+              "number": "3",
+              "label": "Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: GROUND (Sec. 6 Figs. 11 & 13). Connect to aircraft ground at cockpit; connect outer cable shield to aircraft ground at cockpit end only (Fig. 13)."
+            },
+            {
+              "number": "4",
+              "label": "RS-232 GPS RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: RS 232 REC \u2014 GPS position data input from aircraft GPS/EFIS (Sec. 6 Figs. 11 & 13, Sec. 18 p. 18). Recognizes NMEA 0183 ($GPGGA required), Garmin Aviation Format (9600 baud), and Bendix/King Aviation Format (9600 baud); 8 bits, 1 stop bit, no parity."
+            }
+          ]
+        },
+        {
+          "id": "rj11-remote",
+          "label": "Remote Control (RJ-11)",
+          "shortName": "RJ-11",
+          "presetId": "qd-4",
+          "layout": "single",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "RJ-11 4-Conductor Modular Plug pigtail on E-04 (connects via 15 ft Remote Cable P/N E-04.10.5)",
+          "notes": "Sec. 5 Fig. 8, Sec. 7.2 & Sec. 19: Standard 4-conductor straight-through (pin-to-pin, non-crossed) RJ-11 modular interconnect using supplied 15 ft Remote Cable P/N E-04.10.5 (same as old E-01-10A; max 150 ft). Routes ELT -> E-04.7 Audio Alert J1 -> E-04.5 RCPI. CAUTION (Sec. 19): A crossed/reversing phone cord causes constant RCPI flashing and clicking.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RJ-11 Line 1",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: RJ-11 straight-through modular conductor 1 of 4 (P/N E-04.10.5 Remote Cable to E-04.7 Audio Alert J1 Pin 1 / E-04.5 RCPI Pin 1; do not cross/reverse per Sec. 19)."
+            },
+            {
+              "number": "2",
+              "label": "RJ-11 Line 2",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: RJ-11 straight-through modular conductor 2 of 4 (P/N E-04.10.5 Remote Cable to E-04.7 Audio Alert J1 Pin 2 / E-04.5 RCPI Pin 2; do not cross/reverse per Sec. 19)."
+            },
+            {
+              "number": "3",
+              "label": "RJ-11 Line 3",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: RJ-11 straight-through modular conductor 3 of 4 (P/N E-04.10.5 Remote Cable to E-04.7 Audio Alert J1 Pin 3 / E-04.5 RCPI Pin 3; do not cross/reverse per Sec. 19)."
+            },
+            {
+              "number": "4",
+              "label": "RJ-11 Line 4",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: RJ-11 straight-through modular conductor 4 of 4 (P/N E-04.10.5 Remote Cable to E-04.7 Audio Alert J1 Pin 4 / E-04.5 RCPI Pin 4; do not cross/reverse per Sec. 19)."
+            }
+          ]
+        },
+        {
+          "id": "rf-bnc",
+          "label": "Antenna RF (BNC)",
+          "shortName": "BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "top",
+          "partNumber": "BNC 50-ohm RF Jack (RG-58 coax P/N E-04.10.4, 5 ft, Amp 227079-5 connectors, to E-04.8 whip)",
+          "notes": "Sec. 3 Fig. 4 & Sec. 7.1: 50-ohm RF output to approved dual-frequency antenna (E-04.8 whip up to 260 kt, AV-300-1 rod up to 350 kt, or S65-1231-1 blade to Mach 1.0). Coax min 2 ft, insertion loss <=2 dB @ 406 MHz and <=3 dB @ 121.5 MHz. WARNING (Fig. 4): Do not install E-04.10.1.12 static suppressor directly to ELT BNC terminal; mount at antenna base.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "121.5/406MHz RF",
+              "awg": "RG-58",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "50-ohm RF coax output (406.037 MHz 5W / 121.5 MHz 100 mW) via P/N E-04.10.4 RG-58 coax to E-04.8 antenna + E-04.10.1.12 static suppressor at antenna base (Sec. 3 Fig. 4)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-ack-e04-rcpi",
+      "systemId": "elts",
+      "name": "ACK E-04.5 Remote Control (RCPI)",
+      "shortName": "ACK E-04.5 RCPI",
+      "subtitle": "Cockpit Remote Control Panel Indicator",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "ACK Technologies Model E-04.5 Remote Control Panel Indicator (RCPI) for E-04 ELT. Self-powered by internal Duracell PX28L 6V lithium battery (10-yr replacement) or Eveready A544 alkaline battery (5-yr replacement) \u2014 requires no aircraft bus power. Features red ON pushbutton, black TEST/RESET pushbutton, and flashing red ELT ON LED.",
+      "manualRef": "ACK E-04 Installation Manual (P/N E04M Rev 1.12) Sec. 4-5 Figs. 5-8, pp. 5-6, 9, 16",
+      "connectors": [
+        {
+          "id": "rj11-rcpi",
+          "label": "ELT / Audio (RJ-11)",
+          "shortName": "RJ-11",
+          "presetId": "qd-4",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "RJ-11 4-Conductor Modular Jack on E-04.5 RCPI (connects via 12 in. Audio Alert Cable P/N E-04.10.3)",
+          "notes": "Sec. 5 Fig. 8 & Sec. 7.2: Connects via supplied 12 in. Audio Alert Cable P/N E-04.10.3 to E-04.7 Audio Alert Indicator (J3) and onward via 15 ft Remote Cable P/N E-04.10.5 to E-04 ELT. Straight-through pin-to-pin modular cable (do not use reversing/crossed telephone cord).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RJ-11 Line 1",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: RJ-11 straight-through modular line 1 of 4 (P/N E-04.10.3 Audio Alert Cable to E-04.7 J3 Pin 1)."
+            },
+            {
+              "number": "2",
+              "label": "RJ-11 Line 2",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: RJ-11 straight-through modular line 2 of 4 (P/N E-04.10.3 Audio Alert Cable to E-04.7 J3 Pin 2)."
+            },
+            {
+              "number": "3",
+              "label": "RJ-11 Line 3",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: RJ-11 straight-through modular line 3 of 4 (P/N E-04.10.3 Audio Alert Cable to E-04.7 J3 Pin 3)."
+            },
+            {
+              "number": "4",
+              "label": "RJ-11 Line 4",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: RJ-11 straight-through modular line 4 of 4 (P/N E-04.10.3 Audio Alert Cable to E-04.7 J3 Pin 4)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-ack-e04-audio",
+      "systemId": "elts",
+      "name": "ACK E-04.7 Audio Alert Indicator",
+      "shortName": "ACK E-04.7 Audio",
+      "subtitle": "External Audible Buzzer (Inline RJ-11)",
+      "category": "Safety / ELT",
+      "isMain": false,
+      "color": "#e11d48",
+      "description": "ACK Technologies Model E-04.7 Audio Alert Indicator (PCB P/N E-04.9.4) for E-04 ELT. Self-powered by internal CR-2 3V lithium battery (10-yr replacement; no aircraft power). Connects inline between the E-04 ELT remote cable (J1) and the E-04.5 RCPI (J3) per Fig. 8; emits 9 beeps every ~50s during distress transmission and 2-5 beep self-test trouble codes.",
+      "manualRef": "ACK E-04 Installation Manual (P/N E04M Rev 1.12) Sec. 5 Figs. 7-8, p. 6, 9, 16, 19",
+      "connectors": [
+        {
+          "id": "j1-elt",
+          "label": "J1 From ELT (RJ-11)",
+          "shortName": "J1 RJ-11",
+          "presetId": "qd-4",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "RJ-11 Modular Jack J1 on E-04.9.4 PCB (receives 15 ft Remote Cable P/N E-04.10.5 from E-04 ELT)",
+          "notes": "Sec. 5 Figs. 7-8: Inline RJ-11 input from E-04 ELT remote cable P/N E-04.10.5 (straight-through, non-crossed).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RJ-11 Line 1",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1 Pin 1: Straight-through RJ-11 line 1 from E-04 ELT Remote Cable P/N E-04.10.5."
+            },
+            {
+              "number": "2",
+              "label": "RJ-11 Line 2",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1 Pin 2: Straight-through RJ-11 line 2 from E-04 ELT Remote Cable P/N E-04.10.5."
+            },
+            {
+              "number": "3",
+              "label": "RJ-11 Line 3",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1 Pin 3: Straight-through RJ-11 line 3 from E-04 ELT Remote Cable P/N E-04.10.5."
+            },
+            {
+              "number": "4",
+              "label": "RJ-11 Line 4",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1 Pin 4: Straight-through RJ-11 line 4 from E-04 ELT Remote Cable P/N E-04.10.5."
+            }
+          ]
+        },
+        {
+          "id": "j3-rcpi",
+          "label": "J3 To RCPI (RJ-11)",
+          "shortName": "J3 RJ-11",
+          "presetId": "qd-4",
+          "layout": "single",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "RJ-11 Modular Jack J3 on E-04.9.4 PCB (connects via 12 in. Audio Alert Cable P/N E-04.10.3 to E-04.5 RCPI)",
+          "notes": "Sec. 5 Figs. 7-8: Inline RJ-11 pass-through output to E-04.5 RCPI via 12 in. cable P/N E-04.10.3 (straight-through, non-crossed).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RJ-11 Line 1",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J3 Pin 1: Straight-through RJ-11 line 1 to E-04.5 RCPI via Audio Alert Cable P/N E-04.10.3."
+            },
+            {
+              "number": "2",
+              "label": "RJ-11 Line 2",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J3 Pin 2: Straight-through RJ-11 line 2 to E-04.5 RCPI via Audio Alert Cable P/N E-04.10.3."
+            },
+            {
+              "number": "3",
+              "label": "RJ-11 Line 3",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J3 Pin 3: Straight-through RJ-11 line 3 to E-04.5 RCPI via Audio Alert Cable P/N E-04.10.3."
+            },
+            {
+              "number": "4",
+              "label": "RJ-11 Line 4",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J3 Pin 4: Straight-through RJ-11 line 4 to E-04.5 RCPI via Audio Alert Cable P/N E-04.10.3."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-artex-345",
+      "systemId": "elts",
+      "name": "Artex ELT 345 406 MHz ELT",
+      "shortName": "Artex ELT 345",
+      "subtitle": "406.040 / 121.5 MHz ELT w/ Built-In GPS Interface",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "ACR Electronics / Artex ELT 345 (P/N A3-06-2880, Purchase P/N 8100) TSO-C126b Type AF 406.040 MHz (5W) / 121.5 MHz (50 mW) Emergency Locator Transmitter with 6-year LiMnO2 battery pack (P/N A3-06-2883, 5.9V typ, 11.1 Ah). Features a 2-wire cockpit remote switch (no aircraft power required), ELT-powered external buzzer (P/N 452-6505), mandatory Pin 5-12 G-Switch enable jumper, and built-in RS-232 navigation data input on D15 Pin 9 (4800 baud NMEA 0183 GGA/GLL/RMC or 9600 baud Aviation Protocol per Long Message programming).",
+      "manualRef": "Artex ELT 345 Installation Manual (Y1-03-0282 Rev. P) Sec. 6 Figs. 18-21, pp. 46-50, Table 9 p. 56",
+      "connectors": [
+        {
+          "id": "d15-main",
+          "label": "Main Interface (D15)",
+          "shortName": "D15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "15-Pin D-Sub Male on ELT 345 (mates with P/N 150-1130 Female solder-cup plug + 150-1127 housing + 2x 850-0814 sealant strips)",
+          "notes": "Figs. 18-19 (pp. 46-47) & Sec. 6.C (p. 49): Min 22 AWG M22759/M27500 shielded cable recommended. MANDATORY: Solder G-Switch Loop jumper between Pins 5 and 12 in mating D-sub plug 150-1130 (<1 ohm required; open loop disables automatic G-switch and yields 6-flash self-test error). Seal back of plug with Dow Corning 4 / MIL-S-8660C silicone after testing.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: N/C \u2014 unused on ELT 345 2-wire installation (Figs. 18-19)."
+            },
+            {
+              "number": "2",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: N/C \u2014 unused on ELT 345 2-wire installation (Figs. 18-19)."
+            },
+            {
+              "number": "3",
+              "label": "2-Wire Rmt SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: 2-WIRE RMT SW (min 22 AWG) \u2014 connects to 2-Wire Remote Switch (A3-06-2759 / A3-06-3214) Molex 9-pin Pin 8 (Figs. 18-19)."
+            },
+            {
+              "number": "4",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: N/C \u2014 unused on ELT 345 (Figs. 18-19)."
+            },
+            {
+              "number": "5",
+              "label": "G-SW Loop A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 5: G-SW LOOP \u2014 MANDATORY jumper to D15 Pin 12 in mating connector 150-1130 (<1 ohm). Enables automatic crash G-switch; open = 6-flash self-test fault (Sec. 2.A p. 20, Fig. 18 p. 46)."
+            },
+            {
+              "number": "6",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 6: N/C \u2014 unused on ELT 345 (Figs. 18-19)."
+            },
+            {
+              "number": "7",
+              "label": "Ground / Shield",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 7: GND (min 22 AWG) \u2014 connect to airframe ground near ELT, harness cable shield (Fig. 19), and common with External Buzzer 452-6505 Black (-) ground."
+            },
+            {
+              "number": "8",
+              "label": "Buzzer Power",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 8: BUZZER POWER (min 22 AWG) \u2014 powered by internal ELT battery; connects to mandatory External Buzzer P/N 452-6505 Red (+) lead (Figs. 18-19)."
+            },
+            {
+              "number": "9",
+              "label": "ELT GPS RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 9: ELT RX (SERIAL NAV DATA, RS-232 input; min 22 AWG shielded, tie shield to ground). Accepts 4800 baud NMEA 0183 (GGA, GLL, RMC; GPGGA recommended) OR 9600 baud Aviation Protocol depending on ELT Long Message protocol programming (Sec. 6.G-H p. 50, Figs. 18-19)."
+            },
+            {
+              "number": "10",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 10: N/C \u2014 unused on ELT 345 (Figs. 18-19)."
+            },
+            {
+              "number": "11",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 11: N/C \u2014 unused on ELT 345 (Figs. 18-19)."
+            },
+            {
+              "number": "12",
+              "label": "G-SW Loop B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 12: G-SW LOOP \u2014 MANDATORY jumper to D15 Pin 5 in mating connector 150-1130 (<1 ohm) to arm G-switch (Figs. 18-19)."
+            },
+            {
+              "number": "13",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 13: N/C \u2014 unused on ELT 345 (Figs. 18-19)."
+            },
+            {
+              "number": "14",
+              "label": "External ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 14: EXTERNAL ON (min 22 AWG) \u2014 connects to 2-Wire Remote Switch (A3-06-2759 / A3-06-3214) Molex 9-pin Pin 7 (Figs. 18-19)."
+            },
+            {
+              "number": "15",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 15: N/C \u2014 unused on ELT 345 (Figs. 18-19)."
+            }
+          ]
+        },
+        {
+          "id": "rf-bnc",
+          "label": "Antenna RF (BNC)",
+          "shortName": "BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "top",
+          "partNumber": "BNC 50-ohm RF Jack (RG-142 coax P/N 611-6013-04, 6 ft, 0.5-1.0 dB loss)",
+          "notes": "Table 4 (p. 23) & Sec. 6.E (p. 50): Approved antennas P/N A3-06-2892-1 (23.38 in. whip) or 110-773 (15 in. whip). Mount vertically >=32-36 in. from VHF antennas.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "121.5/406MHz RF",
+              "awg": "RG-142",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "50-ohm RF coax output (406.040 MHz 5W / 121.5 MHz 50 mW) via P/N 611-6013-04 6 ft RG-142 coax (0.5-1.0 dB insertion loss) to A3-06-2892-1 or 110-773 antenna."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-artex-345-switch",
+      "systemId": "elts",
+      "name": "Artex 2-Wire Remote Switch (ELT 345)",
+      "shortName": "Artex 345 Switch",
+      "subtitle": "Cockpit Remote Switch (A3-06-2759 / A3-06-3214)",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "ACR Electronics / Artex 2-Wire Cockpit Remote Switch for ELT 345 \u2014 Standard (P/N A3-06-2759, Purchase P/N 8304) or Slimline (P/N A3-06-3214, horizontal/vertical). Mandatory per TSO-C126b. Powered entirely by the ELT over 2 wires (Molex Pins 7 & 8); does NOT require aircraft bus power.",
+      "manualRef": "Artex ELT 345 Installation Manual (Y1-03-0282 Rev. P) Sec. 4 & 6, Figs. 15-16, 18-20, pp. 43-50, Table 9 p. 56",
+      "connectors": [
+        {
+          "id": "molex-9",
+          "label": "Remote Harness (Molex 9)",
+          "shortName": "Molex 9",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "9-Pin Molex on A3-06-2759 / A3-06-3214 Switch (mates with Molex plug P/N 151-5009 + 0.062 in. female crimp pins P/N 151-6628)",
+          "notes": "Figs. 18-20 (pp. 46-48): Only Pins 7 and 8 are populated on the 2-wire ELT 345 remote switch. No aircraft +14V/+28V connection required.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: N/C \u2014 not used on 2-wire ELT 345 remote switch (Figs. 18-19)."
+            },
+            {
+              "number": "2",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: N/C \u2014 not used on 2-wire ELT 345 remote switch (Figs. 18-19)."
+            },
+            {
+              "number": "3",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: N/C \u2014 not used on 2-wire ELT 345 remote switch (Figs. 18-19)."
+            },
+            {
+              "number": "4",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: N/C \u2014 not used on 2-wire ELT 345 remote switch (Figs. 18-19)."
+            },
+            {
+              "number": "5",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 5: N/C \u2014 not used on 2-wire ELT 345 remote switch (Figs. 18-19)."
+            },
+            {
+              "number": "6",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 6: N/C \u2014 not used on 2-wire ELT 345 remote switch (Figs. 18-19)."
+            },
+            {
+              "number": "7",
+              "label": "External ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 7: Connects to Artex ELT 345 D15 Pin 14 (EXTERNAL ON), min 22 AWG shielded (Figs. 18-19)."
+            },
+            {
+              "number": "8",
+              "label": "2-Wire Rmt SW",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 8: Connects to Artex ELT 345 D15 Pin 3 (2-WIRE RMT SW), min 22 AWG shielded (Figs. 18-19)."
+            },
+            {
+              "number": "9",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 9: N/C \u2014 not used on 2-wire ELT 345 remote switch (Figs. 18-19)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-artex-me406",
+      "systemId": "elts",
+      "name": "Artex ME406 / ME406HM 406 MHz ELT",
+      "shortName": "Artex ME406 ELT",
+      "subtitle": "406.028 / 121.5 MHz ELT (Short Message)",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "Artex Aircraft Supplies (ACR Electronics) ME406 (P/N 453-6603, fixed-wing) and ME406HM (P/N 453-6604, helicopter 6-axis G-switch) TSO-C126 Type AF 406.028 MHz (5W) / 121.5 MHz (50-100 mW) ELT with 5-year LiMnO2 battery pack (P/N 452-6499, 6.0V, 11.1 Ah). Uses short-message user protocol (no external GPS serial input) and interfaces to cockpit Remote Switch P/N 345-6196-04 and External Buzzer P/N 452-6505 via 15-pin D-sub.",
+      "manualRef": "Artex ME406 / ME406HM Manual (570-1600 Rev. F) Sec. 2.5-2.7 & 6, Figs. 8-10, pp. 18-24, 48-53",
+      "connectors": [
+        {
+          "id": "d15-main",
+          "label": "Main Interface (D15)",
+          "shortName": "D15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "15-Pin D-Sub Male on ME406 (mates with P/N 150-1130 Female solder-cup plug + 150-1127 housing + 2x 850-0814 sealant strips)",
+          "notes": "Fig. 8 (p. 22) & Fig. 10 (p. 24): Use 22 or 24 AWG 5-conductor shielded M27500 cable (Option A) or 4-wire retrofit with local cockpit ground <10 ohm (Option B). MANDATORY: Solder G-Switch Loop jumper between Pins 5 and 12 in mating connector 150-1130 (<1 ohm; open = 6-flash fault). Seal pins with electronics-grade neutral-cure RTV after testing.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: N/C (explicitly N/C: Pins 1, 3, 4, 9, 10, 11, 15 per Fig. 10 p. 24)."
+            },
+            {
+              "number": "2",
+              "label": "Light",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: LIGHT (22-24 AWG) \u2014 connects to ME406 Remote Switch 345-6196-04 Molex Pin 8 (Fig. 10 p. 24)."
+            },
+            {
+              "number": "3",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: N/C (Fig. 10 p. 24)."
+            },
+            {
+              "number": "4",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: N/C (Fig. 10 p. 24)."
+            },
+            {
+              "number": "5",
+              "label": "G-Switch Loop A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 5: G-SWITCH LOOP \u2014 MANDATORY jumper to D15 Pin 12 in mating connector 150-1130 (<1 ohm). Enables automatic crash G-switch; open = 6-flash self-test error (Sec. 2.7.2 p. 20, Fig. 10 p. 24)."
+            },
+            {
+              "number": "6",
+              "label": "Reset 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 6: RESET 1 (22-24 AWG) \u2014 connects to ME406 Remote Switch 345-6196-04 Molex Pin 5 (Fig. 10 p. 24)."
+            },
+            {
+              "number": "7",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 7: GROUND (22-24 AWG) \u2014 locate airframe ground as close to ELT as possible. Option A: also connects to cable shield and Remote Switch Pin 6. Common with Buzzer 452-6505 Black (-) ground (Fig. 10 p. 24)."
+            },
+            {
+              "number": "8",
+              "label": "Horn Power",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 8: HORN POWER (22-24 AWG) \u2014 powered by internal ELT battery; connects to mandatory External Buzzer P/N 452-6505 Red (+) lead (Sec. 2.6 p. 19, Fig. 10 p. 24)."
+            },
+            {
+              "number": "9",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 9: N/C (Fig. 10 p. 24; ME406 does not accept external GPS serial input)."
+            },
+            {
+              "number": "10",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 10: N/C (Fig. 10 p. 24)."
+            },
+            {
+              "number": "11",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 11: N/C (Fig. 10 p. 24)."
+            },
+            {
+              "number": "12",
+              "label": "G-Switch Loop B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 12: G-SWITCH LOOP \u2014 MANDATORY jumper to D15 Pin 5 in mating connector 150-1130 (<1 ohm; Fig. 10 p. 24)."
+            },
+            {
+              "number": "13",
+              "label": "Reset 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 13: RESET 2 (22-24 AWG) \u2014 connects to ME406 Remote Switch 345-6196-04 Molex Pin 2 (Fig. 10 p. 24)."
+            },
+            {
+              "number": "14",
+              "label": "External ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 14: EXTERNAL ON (22-24 AWG) \u2014 connects to ME406 Remote Switch 345-6196-04 Molex Pin 7 (Fig. 10 p. 24)."
+            },
+            {
+              "number": "15",
+              "label": "Not Connected",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 15: N/C (Fig. 10 p. 24)."
+            }
+          ]
+        },
+        {
+          "id": "rf-bnc",
+          "label": "Antenna RF (BNC)",
+          "shortName": "BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "top",
+          "partNumber": "BNC 50-ohm RF Jack (RG-142 coax P/N 611-6013-04, 6 ft, <=0.5 dB loss)",
+          "notes": "Sec. 2.4 & 2.7.4 (pp. 14-17, 25): Approved antennas P/N 110-773 Whip (<=200 KIAS, fixed-wing only) or 110-338 Rod (<=350 KTAS, fixed/rotor). Mount vertically >=30 in. from other antennas.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "121.5/406MHz RF",
+              "awg": "RG-142",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "50-ohm RF coax output (406.028 MHz 5W / 121.5 MHz 50-100 mW) via P/N 611-6013-04 RG-142 coax (<=0.5 dB loss) to 110-773 whip or 110-338 rod antenna."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-artex-me406-switch",
+      "systemId": "elts",
+      "name": "Artex ME406 Remote Switch (345-6196-04)",
+      "shortName": "Artex ME406 SW",
+      "subtitle": "Cockpit Remote Switch w/ 14V/28V LED",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "Artex Cockpit Remote Switch P/N 345-6196-04 (Kit P/N 455-6196) for ME406 / ME406HM ELT. Rocker switch with red status LED; requires unswitched aircraft +14V (Pin 1) OR +28V (Pin 3) via 1/4A Slo-Blo fuse (30-35 mA max when active) to illuminate the cockpit LED. Remote switch control continues to operate without aircraft power.",
+      "manualRef": "Artex ME406 / ME406HM Manual (570-1600 Rev. F) Sec. 2.5, 2.7 & 6, Figs. 9-10 & 16, pp. 18-24, 53",
+      "connectors": [
+        {
+          "id": "molex-9",
+          "label": "Remote Harness (Molex 9)",
+          "shortName": "Molex 9",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "9-Pin Molex on 345-6196-04 Switch (mates with Molex housing P/N 151-5009 + female crimp pins P/N 151-6628)",
+          "notes": "Figs. 9-10 (pp. 23-24): Connect EITHER Pin 1 (+14V) OR Pin 3 (+28V) to unswitched bus via 1/4A Slo-Blo fuse (never both). Pins 6 and 9 are internally tied together: use Pin 6 to ELT Pin 7/shield (Option A) OR Pin 9 to local cockpit ground <10 ohm to ELT ground (Option B).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "+14V Bus In",
+              "awg": "22",
+              "breaker": "0.25A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: +14V unswitched aircraft power via 1/4A Slo-Blo fuse (for 14V aircraft; leave open on 28V aircraft). Powers cockpit LED only (30-35 mA max; Fig. 10 p. 24)."
+            },
+            {
+              "number": "2",
+              "label": "Reset 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: Connects to Artex ME406 D15 Pin 13 (RESET 2), 22-24 AWG (Fig. 10 p. 24)."
+            },
+            {
+              "number": "3",
+              "label": "+28V Bus In",
+              "awg": "22",
+              "breaker": "0.25A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: +28V unswitched aircraft power via 1/4A Slo-Blo fuse (for 28V aircraft; leave open on 14V aircraft). Powers cockpit LED only (30-35 mA max; Fig. 10 p. 24)."
+            },
+            {
+              "number": "4",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: N/C \u2014 unused on 345-6196-04 Remote Switch (Fig. 10 p. 24)."
+            },
+            {
+              "number": "5",
+              "label": "Reset 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 5: Connects to Artex ME406 D15 Pin 6 (RESET 1), 22-24 AWG (Fig. 10 p. 24)."
+            },
+            {
+              "number": "6",
+              "label": "Ground (Shield)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 6: Ground \u2014 internally tied to Pin 9. Option A (shielded 5-wire or shield return): connect to ME406 D15 Pin 7 Ground / cable shield (Fig. 10 p. 24)."
+            },
+            {
+              "number": "7",
+              "label": "External ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 7: Connects to Artex ME406 D15 Pin 14 (EXTERNAL ON), 22-24 AWG (Fig. 10 p. 24)."
+            },
+            {
+              "number": "8",
+              "label": "Light",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 8: Connects to Artex ME406 D15 Pin 2 (LIGHT), 22-24 AWG (Fig. 10 p. 24)."
+            },
+            {
+              "number": "9",
+              "label": "Ground (Local)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 9: Local Ground \u2014 internally tied to Pin 6. Option B (4-wire unshielded/retrofit): connect to local cockpit airframe ground (<10 ohm to ELT ground; Fig. 10 p. 24)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-artex-buzzer",
+      "systemId": "elts",
+      "name": "Artex External Buzzer (452-6505)",
+      "shortName": "Artex Buzzer",
+      "subtitle": "Audible ELT Alert (ELT 345 / ME406)",
+      "category": "Safety / ELT",
+      "isMain": false,
+      "color": "#e11d48",
+      "description": "ACR Electronics / Artex External Audible Alert Buzzer (P/N 452-6505), mandatory per TSO-C126 / TSO-C126b for both Artex ELT 345 and ME406 / ME406HM. Powered directly by the ELT internal battery (3-28 VDC, 6 mA max @ 12V, 85 dB @ 30 cm, 3.5 kHz). Mount aft near the ELT with orifice pointing downward (not waterproof; do not mount in cockpit).",
+      "manualRef": "Artex ELT 345 Manual (Y1-03-0282 Rev. P) Fig. 18 p. 46; Artex ME406 Manual (570-1600 Rev. F) Sec. 2.6 p. 19, Fig. 15 p. 52",
+      "connectors": [
+        {
+          "id": "pigtail-2w",
+          "label": "Buzzer Leads (2-Wire)",
+          "shortName": "2-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Artex P/N 452-6505 integral 2-wire leads (Red +, Black -)",
+          "notes": "Verbatim wire colors from ELT 345 Fig. 18 (p. 46) and ME406 Sec. 2.6 (p. 19) & Fig. 15 (p. 52): Red = Positive Terminal to ELT D15 Pin 8; Black = Negative Terminal to common ELT airframe ground.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Buzzer Power +",
+              "awg": "22",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Positive Terminal (Red Wire) \u2014 connects to Artex ELT 345 / ME406 D15 Pin 8 (BUZZER POWER / HORN POWER). Powered by ELT internal battery."
+            },
+            {
+              "number": "2",
+              "label": "Buzzer Ground -",
+              "awg": "22",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Negative Terminal (Black Wire) \u2014 connects to airframe ground common with ELT D15 Pin 7 GND (may tie directly to ELT D15 Pin 7 or shield on composite airframes)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-af-compact",
+      "systemId": "elts",
+      "name": "Kannad 406 AF-Compact / ER ELT",
+      "shortName": "Kannad AF-Compact",
+      "subtitle": "406.028 / 121.5 MHz Automatic Fixed ELT",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "Orolia S.A.S. / Kannad Aviation 406 AF-COMPACT (P/N S1840501-01, -20C to +55C) and 406 AF-COMPACT (ER) (P/N S1840501-04, -40C to +55C) ETSO-2C126 / TSO-C126 Type AF ELT with 6-year LiMnO2 battery pack (KIT BAT200, P/N S1840510-01). Interfaces via front-panel DIN-12 socket J1 to 3-wire (RC100/RC200) or 2-wire (RC102, Amend. M+ / ER) Remote Control Panels and optional Programming Dongle (P/N S1820514-01 / -06).",
+      "manualRef": "Kannad 406 AF-COMPACT / ER Manual (DOC08038F Rev 05) Sec. 1.E Table 1 p. 105, Sec. 6 p. 108",
+      "connectors": [
+        {
+          "id": "j1-din12",
+          "label": "J1 Remote / Dongle (DIN-12)",
+          "shortName": "J1 DIN-12",
+          "presetId": "custom",
+          "layout": "circular",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DIN-12 Socket J1 on ELT (mates with DIN-12 Male plug P/N S1820514-03 / Binder 680-1-09-0329-00-12 or Programming Dongle S1820514-01)",
+          "notes": "DOC08038F Table 1 (p. 105): Required wire gauge 24 AWG; shielded cables recommended. Supports 3-wire RCP (Pins A, G, J) or 2-wire RCP such as RC102 (Pins K, M; requires S1840501-01 Amend. M+ or S1840501-04). Note: Pin H (RCP BUZZER) is explicitly Not Used on AF-Compact.",
+          "pins": [
+            {
+              "number": "A",
+              "label": "RCP Test/Reset",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-A: RCP TEST/RESET (Destination: RCP, Direction: IN). Connects to RC100 Pin 1, RC200 Pin 4 (strapped to Pin 5), or RC300 Pin 7 (strapped to Pin 6)."
+            },
+            {
+              "number": "B",
+              "label": "Dongle RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-B: DONGLE RX (Destination: SMM / PGM, Direction: IN). Serial Memory Module / PR600 programmer interface."
+            },
+            {
+              "number": "C",
+              "label": "Dongle CS",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-C: DONGLE CS (Destination: SMM, Direction: OUT). Programming Dongle chip select."
+            },
+            {
+              "number": "D",
+              "label": "Dongle SK",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-D: DONGLE SK (Destination: SMM, Direction: OUT). Programming Dongle serial clock."
+            },
+            {
+              "number": "E",
+              "label": "Dongle TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-E: DONGLE TX (Destination: SMM / PGM, Direction: OUT). Serial Memory Module / PR600 programmer interface."
+            },
+            {
+              "number": "F",
+              "label": "Dongle ALE2P",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-F: DONGLE ALE2P (Destination: SMM, Direction: OUT). Programming Dongle power/address latch."
+            },
+            {
+              "number": "G",
+              "label": "RCP Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-G: RCP COMMON (Destination: RCP, Direction: OUT). Connects to RC100 Pin 2, RC200 Pin 8, or RC300 Pin 9."
+            },
+            {
+              "number": "H",
+              "label": "RCP Buzzer (NC)",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-H: RCP BUZZER \u2014 explicitly 'Not used' on 406 AF-COMPACT per DOC08038F Table 1 p. 105."
+            },
+            {
+              "number": "J",
+              "label": "RCP LED",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-J: RCP LED (Destination: RCP, Direction: OUT). Connects to RC100 Pin 3, RC200 Pin 9, or RC300 Pin 1."
+            },
+            {
+              "number": "K",
+              "label": "RCP ON (2W)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-K: RCP (Destination: RCP, Direction: OUT). Connects to 2-wire RC102 Pin K (S1840501-01 Amend. M+ or S1840501-04 only)."
+            },
+            {
+              "number": "L",
+              "label": "Dongle GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-L: DONGLE GND (Destination: SMM / PGM, Direction: OUT). Programming Dongle / PR600 ground."
+            },
+            {
+              "number": "M",
+              "label": "Common (2W)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-M: COMMON (Destination: RCP, Direction: OUT). Connects to 2-wire RC102 Pin M (S1840501-01 Amend. M+ or S1840501-04 only)."
+            }
+          ]
+        },
+        {
+          "id": "j2-bnc",
+          "label": "J2 Antenna RF (BNC)",
+          "shortName": "J2 BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "top",
+          "partNumber": "BNC 50-ohm Female Connector J2 (50-ohm RG-58 max 2.7 m / 9 ft, or low-loss <=1 dB @ 400 MHz)",
+          "notes": "DOC08038F p. 6 & p. 105: Never switch to ARM or ON without outside antenna or 50-ohm load connected. Approved antennas: ANT200, ANT300, AV-100, AV-200, AV-300.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "121.5/406MHz RF",
+              "awg": "RG-58",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J2: 50-ohm RF output (406.028 MHz 5W / 121.5 MHz 100-400 mW) via RG-58 (<=2.7 m / 9 ft) or low-loss coax (<1 dB @ 400 MHz) to approved outside antenna."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-integra",
+      "systemId": "elts",
+      "name": "Kannad AF Integra / AF-H Integra ELT",
+      "shortName": "Kannad Integra",
+      "subtitle": "406 / 121.5 MHz ELT w/ Built-In GPS & Backup Ant",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "Orolia S.A.S. / Kannad Aviation AF INTEGRA (fixed-wing / helicopter 45 deg) and AF-H INTEGRA (helicopter) 406 MHz ELT featuring an internal GPS receiver and internal backup 406 MHz antenna. Supports 2-, 3-, or 4-wire Remote Control Panels (RC100, RC102, RC200, RC300, RC310), active Outside Buzzer output (J1-H), and optional onboard RS-232 GPS interface via Dongle IF GPS RS232 (P/N S1820514-08).",
+      "manualRef": "Kannad AF INTEGRA / AF-H INTEGRA Initial Installation Manual (DOC09081D Rev 03) Figs. 47-59, pp. 56-70",
+      "connectors": [
+        {
+          "id": "j1-din12",
+          "label": "J1 Remote / Dongle (DIN-12)",
+          "shortName": "J1 DIN-12",
+          "presetId": "custom",
+          "layout": "circular",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DIN-12 Socket J1 on Integra ELT (mates with DIN-12 Male plug S1820514-03, Programming Dongle S1820514-01/-06, or Dongle IF GPS RS232 S1820514-08)",
+          "notes": "DOC09081D Figs. 47-51 & 59 (pp. 56-60, 68): Use 24 AWG shielded wire. Unlike AF-Compact, Integra activates Pin H (RCP BUZZER) to drive Outside Buzzer Kit S1820515-06 directly (RC100) or via RC200/RC300/RC310 Pin 2. For external aircraft RS-232 GPS feed, insert Dongle IF GPS RS232 (P/N S1820514-08) between J1 and RCP harness.",
+          "pins": [
+            {
+              "number": "A",
+              "label": "RCP Reset",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-A: RCP RESET (24 AWG) \u2014 connects to RC100 Pin 1, RC200 Pin 4 (strapped to Pin 5), RC300/RC310 Pin 7 (strapped to Pin 6), or Dongle P1-A (Figs. 47, 49-51, 59)."
+            },
+            {
+              "number": "B",
+              "label": "Dongle RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-B: DONGLE RX \u2014 Serial Memory Module / Programming Dongle / Dongle IF GPS RS232 interface."
+            },
+            {
+              "number": "C",
+              "label": "Dongle CS",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-C: DONGLE CS \u2014 Serial Memory Module / Programming Dongle interface (remapped to GPS Tx RS232 on P2/P3 of Dongle IF GPS RS232 per Fig. 59)."
+            },
+            {
+              "number": "D",
+              "label": "Dongle SK",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-D: DONGLE SK \u2014 Serial Memory Module / Programming Dongle clock."
+            },
+            {
+              "number": "E",
+              "label": "Dongle TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-E: DONGLE TX \u2014 Serial Memory Module / Programming Dongle interface."
+            },
+            {
+              "number": "F",
+              "label": "Dongle ALE2P",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-F: DONGLE ALE2P \u2014 Serial Memory Module / Programming Dongle line."
+            },
+            {
+              "number": "G",
+              "label": "RCP Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-G: RCP COMMON (24 AWG) \u2014 connects to RC100 Pin 2 (+ Outside Buzzer -), RC200 Pin 8, RC300/RC310 Pin 9, or Dongle P1-G (Figs. 47, 49-51, 59)."
+            },
+            {
+              "number": "H",
+              "label": "RCP Buzzer",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-H: RCP BUZZER (24 AWG) \u2014 active on Integra; connects to Outside Buzzer + (with RC100, Fig. 47) or RC200/RC300/RC310 Pin 2 (Figs. 49-51)."
+            },
+            {
+              "number": "J",
+              "label": "RCP LED",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-J: RCP LED (24 AWG) \u2014 connects to RC100 Pin 3, RC200 Pin 9, RC300/RC310 Pin 1, or Dongle P1-J (Figs. 47, 49-51, 59)."
+            },
+            {
+              "number": "K",
+              "label": "RCP ON",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-K: RCP ON (24 AWG) \u2014 connects to 2-wire RC102 Pin K (Fig. 48) or Dongle P1-K (Fig. 59)."
+            },
+            {
+              "number": "L",
+              "label": "Dongle GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-L: DONGLE GND \u2014 Programming Dongle ground (also GPS GND RS232 reference on Dongle IF GPS RS232 per Fig. 59)."
+            },
+            {
+              "number": "M",
+              "label": "Common (2W)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J1-M: COMMON (24 AWG) \u2014 2-wire return for RC102 Pin M (Fig. 48 & Fig. 59)."
+            }
+          ]
+        },
+        {
+          "id": "j2-bnc",
+          "label": "J2 External Antenna (BNC)",
+          "shortName": "J2 BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "top",
+          "partNumber": "BNC 50-ohm Female Connector J2 (waterproof male BNC Radiall R141007, <=2 dB @ 400 MHz)",
+          "notes": "DOC09081D Sec. 5.B p. 19 & Sec. 12.E p. 70: Connects to approved external whip/rod/blade antenna (AV-100, AV-200, AV-300, ANT300, ANT500, ANT560, ANT650). Internal 406 MHz antenna acts as crash backup.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "121.5/406MHz RF",
+              "awg": "RG-58",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "J2: 50-ohm RF output to approved external whip/rod/blade antenna (max 2 dB coax attenuation @ 400 MHz; Radiall R141007 waterproof BNC male)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-rc200",
+      "systemId": "elts",
+      "name": "Kannad RC200 / RC200-NVG Remote Panel",
+      "shortName": "Kannad RC200",
+      "subtitle": "3/4-Wire Cockpit RCP w/ Buzzer & Warning I/O",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "Orolia / Kannad RC200 (P/N S1820513-11) and RC200-NVG (P/N S1820513-14) Remote Control Panel for Kannad 406 AF-Compact and AF Integra ELTs. Uses a 9-pin D-sub connector for 3-wire (or 4-wire with Outside Buzzer) ELT control plus pass-through pins for Optional Outside Buzzer and Optional External Warning indicator.",
+      "manualRef": "Kannad AF INTEGRA Initial Installation Manual (DOC09081D Rev 03) Sec. 6.B.5 pp. 27-29, Fig. 49 p. 58",
+      "connectors": [
+        {
+          "id": "p1-d9",
+          "label": "P1 Interface (D9)",
+          "shortName": "P1 D9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "9-Pin D-Sub Male on RC200 (mates with Female D9 solder-cup connector on harness)",
+          "notes": "DOC09081D Fig. 49 (p. 58): Use 24 AWG shielded cable. IMPORTANT: Strap Pins 4 (RCP RESET) and 5 (RCP ON) together at the D9 connector, connecting both to ELT DIN-12 Pin A. Pin 2 (RCP BUZZER) is required only when using Optional Outside Buzzer (Integra).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ext Warning 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: EXT WARNING 2 \u2014 Optional External Warning relay contact to aircraft ground (Fig. 49 p. 58)."
+            },
+            {
+              "number": "2",
+              "label": "RCP Buzzer",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: RCP BUZZER (24 AWG) \u2014 from Integra ELT DIN-12 Pin H when Optional Outside Buzzer is installed (Fig. 49 p. 58)."
+            },
+            {
+              "number": "3",
+              "label": "Buzzer GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: BUZZER GND (24 AWG) \u2014 connects to Optional Outside Buzzer (-) terminal (Fig. 49 p. 58)."
+            },
+            {
+              "number": "4",
+              "label": "RCP Reset",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: RCP RESET (24 AWG) \u2014 strap externally to Pin 5 (RCP ON) and connect to ELT DIN-12 Pin A (Fig. 49 p. 58)."
+            },
+            {
+              "number": "5",
+              "label": "RCP ON",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 5: RCP ON (24 AWG) \u2014 strap externally to Pin 4 (RCP RESET) at D9 connector per Fig. 49 p. 58."
+            },
+            {
+              "number": "6",
+              "label": "Ext Warning 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 6: EXT WARNING 1 \u2014 Optional External Warning lamp/indicator from A/C Power DC (Fig. 49 p. 58)."
+            },
+            {
+              "number": "7",
+              "label": "Buzzer Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 7: BUZZER OUT (24 AWG) \u2014 connects to Optional Outside Buzzer (+) terminal (Fig. 49 p. 58)."
+            },
+            {
+              "number": "8",
+              "label": "RCP Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 8: RCP COMMON (24 AWG) \u2014 connects to ELT DIN-12 Pin G (Fig. 49 p. 58)."
+            },
+            {
+              "number": "9",
+              "label": "RCP LED",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 9: RCP LED (24 AWG) \u2014 connects to ELT DIN-12 Pin J (Fig. 49 p. 58)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-rc102",
+      "systemId": "elts",
+      "name": "Kannad RC102 2-Wire Remote Panel",
+      "shortName": "Kannad RC102",
+      "subtitle": "Compact 2-Wire Cockpit RCP (S1820513-21)",
+      "category": "Safety / ELT",
+      "isMain": true,
+      "color": "#e11d48",
+      "description": "Orolia / Kannad RC102 (P/N S1820513-21) compact 2-wire Remote Control Panel kit for Kannad AF Integra and 406 AF-Compact (Amend. M+ or ER S1840501-04). Connects to ELT DIN-12 Pins K and M via a simple 2-wire 24 AWG shielded cable; no aircraft power required. Note: Optional outside buzzer is not available with RC102 (DOC09081D p. 4).",
+      "manualRef": "Kannad AF INTEGRA Initial Installation Manual (DOC09081D Rev 03) Sec. 6.B.4 pp. 24-27, Fig. 48 p. 57",
+      "connectors": [
+        {
+          "id": "pcb-2w",
+          "label": "2-Wire PCB Interface",
+          "shortName": "2-Wire PCB",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Direct solder pads K & M on RC102 switch PCB (LED Anode/Cathode solder to pads A & C)",
+          "notes": "DOC09081D pp. 24-27 & Fig. 48 (p. 57): 24 AWG shielded 2-wire bundle to ELT DIN-12 Pins K and M. Use Red LED (standard aircraft); White NVG LED is for NVG military aircraft only.",
+          "pins": [
+            {
+              "number": "K",
+              "label": "RCP ON (Pin K)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pad K: 24 AWG shielded wire to ELT DIN-12 Pin K (RCP ON; Fig. 48 p. 57)."
+            },
+            {
+              "number": "M",
+              "label": "Common (Pin M)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pad M: 24 AWG shielded wire to ELT DIN-12 Pin M (COMMON; Fig. 48 p. 57)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-rc100",
+      "systemId": "elts",
+      "name": "Kannad RC100 3-Wire Remote Panel",
+      "shortName": "Kannad RC100",
+      "subtitle": "Compact 3-Wire Cockpit RCP Kit (S1820513-03)",
+      "category": "Safety / ELT",
+      "isMain": false,
+      "color": "#e11d48",
+      "description": "Orolia / Kannad RC100 (P/N S1820513-03) compact 3-wire Remote Control Panel kit for Kannad 406 AF-Compact and AF Integra ELTs. Uses direct-solder toggle switch, resistor, and red LED wired via 3-wire 24 AWG bundle (or 5-wire when paired with Outside Buzzer on Integra) to ELT DIN-12 Pins A, G, and J.",
+      "manualRef": "Kannad AF INTEGRA Initial Installation Manual (DOC09081D Rev 03) Sec. 6.B.3 pp. 22-23, Fig. 47 p. 56",
+      "connectors": [
+        {
+          "id": "solder-3w",
+          "label": "3-Wire Switch / LED",
+          "shortName": "3-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Direct solder terminals on RC100 switch/resistor/LED kit (P/N S1820513-03)",
+          "notes": "DOC09081D p. 22 & Fig. 47 (p. 56): Solder kit resistor to switch Pin 1, strap switch Pin 3 to resistor, tie LED anode to switch Pin 2, protect all leads with heat-shrink sleeves.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RCP Reset/ON",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 1 (resistor / switch Pins 1 & 3 strap): 24 AWG wire to ELT DIN-12 Pin A (RCP RESET; Fig. 47 p. 56)."
+            },
+            {
+              "number": "2",
+              "label": "RCP Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 2 (switch Pin 2 & LED anode): 24 AWG wire to ELT DIN-12 Pin G (RCP COMMON; Fig. 47 p. 56)."
+            },
+            {
+              "number": "3",
+              "label": "RCP LED",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 3 (LED cathode, short pin): 24 AWG wire to ELT DIN-12 Pin J (RCP LED; Fig. 47 p. 56)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-rc300",
+      "systemId": "elts",
+      "name": "Kannad RC300 / RC300-NVG Remote Panel",
+      "shortName": "Kannad RC300",
+      "subtitle": "Rack-Mount Cockpit RCP w/ Internal Buzzer",
+      "category": "Safety / ELT",
+      "isMain": false,
+      "color": "#e11d48",
+      "description": "Orolia / Kannad RC300 (P/N S1820513-09) and RC300-NVG (P/N S1820513-10) NF L 65-211 rack-mount Remote Control Panel with internal buzzer (enabled by strapping Pins 4 & 5) and optional Outside Buzzer pass-through via 9-pin D-sub connector.",
+      "manualRef": "Kannad AF INTEGRA Initial Installation Manual (DOC09081D Rev 03) Sec. 6.B.6 p. 29, Fig. 50 p. 59",
+      "connectors": [
+        {
+          "id": "p1-d9",
+          "label": "P1 Interface (D9)",
+          "shortName": "P1 D9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "9-Pin D-Sub Female on RC300 (mates with Male D9 Amphenol 17DE09PTZ)",
+          "notes": "DOC09081D Fig. 50 (p. 59): Strap Pins 6 and 7 externally to ELT DIN-12 Pin A. Strap Pins 4 and 5 to enable internal buzzer.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "RCP LED",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 1: RCP LED (24 AWG) \u2014 connects to ELT DIN-12 Pin J (Fig. 50 p. 59)."
+            },
+            {
+              "number": "2",
+              "label": "RCP Buzzer",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 2: RCP BUZZER (24 AWG) \u2014 connects to Integra ELT DIN-12 Pin H (Fig. 50 p. 59)."
+            },
+            {
+              "number": "3",
+              "label": "Buzzer Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 3: BUZZER OUT (24 AWG) \u2014 connects to Optional Outside Buzzer (+) terminal (Fig. 50 p. 59)."
+            },
+            {
+              "number": "4",
+              "label": "Internal Bzr ST1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 4: ST1 \u2014 strap to Pin 5 (ST2) to enable RC300 internal buzzer (Fig. 50 p. 59)."
+            },
+            {
+              "number": "5",
+              "label": "Internal Bzr ST2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 5: ST2 \u2014 strap to Pin 4 (ST1) to enable RC300 internal buzzer (Fig. 50 p. 59)."
+            },
+            {
+              "number": "6",
+              "label": "RCP ON",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 6: RCP ON (24 AWG) \u2014 strap externally to Pin 7 (RCP RESET) at D9 connector (Fig. 50 p. 59)."
+            },
+            {
+              "number": "7",
+              "label": "RCP Reset",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 7: RCP RESET (24 AWG) \u2014 strap externally to Pin 6 (RCP ON) and connect to ELT DIN-12 Pin A (Fig. 50 p. 59)."
+            },
+            {
+              "number": "8",
+              "label": "Buzzer GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 8: BUZZER GND (24 AWG) \u2014 connects to Optional Outside Buzzer (-) terminal (Fig. 50 p. 59)."
+            },
+            {
+              "number": "9",
+              "label": "RCP Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pin 9: RCP COMMON (24 AWG) \u2014 connects to ELT DIN-12 Pin G (Fig. 50 p. 59)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-gps-dongle",
+      "systemId": "elts",
+      "name": "Kannad Dongle IF GPS RS232 (S1820514-08)",
+      "shortName": "Kannad GPS Dongle",
+      "subtitle": "RS-232 GPS + Programming + RCP Interface Dongle",
+      "category": "Safety / ELT",
+      "isMain": false,
+      "color": "#e11d48",
+      "description": "Orolia / Kannad Dongle IF GPS RS232 (P/N S1820514-08) for AF Integra / AF-H Integra ELTs. Combines three functions in one inline DIN-12 harness adapter: aircraft identification Programming Dongle, RCP pass-through (P2/P3), and onboard RS-232 GPS position data interface (P3 Pin C = GPS Tx RS232 input from aircraft GPS, P3 Pin L = GPS GND RS232).",
+      "manualRef": "Kannad AF INTEGRA Initial Installation Manual (DOC09081D Rev 03) Sec. 6.B.1 p. 21, Fig. 59 p. 68, Sec. 12.C p. 69",
+      "connectors": [
+        {
+          "id": "p1-elt",
+          "label": "P1 To Integra ELT (DIN-12)",
+          "shortName": "P1 DIN-12",
+          "presetId": "custom",
+          "layout": "circular",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "Male DIN-12 Plug P1 on Dongle S1820514-08 (mates directly to Integra ELT J1 DIN-12 socket)",
+          "notes": "DOC09081D Fig. 19 (p. 21) & Fig. 59 (p. 68): Plugs directly into Kannad AF Integra J1 DIN-12 socket.",
+          "pins": [
+            {
+              "number": "A",
+              "label": "RCP Reset",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-A: Mates with Integra J1-A (RCP RESET)."
+            },
+            {
+              "number": "B",
+              "label": "Dongle RX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-B: Mates with Integra J1-B (DONGLE RX)."
+            },
+            {
+              "number": "C",
+              "label": "Dongle CS",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-C: Mates with Integra J1-C (DONGLE CS)."
+            },
+            {
+              "number": "D",
+              "label": "Dongle SK",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-D: Mates with Integra J1-D (DONGLE SK)."
+            },
+            {
+              "number": "E",
+              "label": "Dongle TX",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-E: Mates with Integra J1-E (DONGLE TX)."
+            },
+            {
+              "number": "F",
+              "label": "Dongle ALE2P",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-F: Mates with Integra J1-F (DONGLE ALE2P)."
+            },
+            {
+              "number": "G",
+              "label": "RCP Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-G: Mates with Integra J1-G (RCP COMMON)."
+            },
+            {
+              "number": "H",
+              "label": "RCP Buzzer",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-H: Mates with Integra J1-H (RCP BUZZER)."
+            },
+            {
+              "number": "J",
+              "label": "RCP LED",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-J: Mates with Integra J1-J (RCP LED)."
+            },
+            {
+              "number": "K",
+              "label": "RCP ON",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-K: Mates with Integra J1-K (RCP ON)."
+            },
+            {
+              "number": "L",
+              "label": "Dongle GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-L: Mates with Integra J1-L (DONGLE GND)."
+            },
+            {
+              "number": "M",
+              "label": "Common (2W)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P1-M: Mates with Integra J1-M (COMMON 2W)."
+            }
+          ]
+        },
+        {
+          "id": "p2-gps-rcp",
+          "label": "P2 GPS & RCP (DIN-12)",
+          "shortName": "P2 DIN-12",
+          "presetId": "custom",
+          "layout": "circular",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "Female DIN-12 Socket P2 on Dongle S1820514-08 (mates with aircraft harness Male DIN-12 P3, P/N S1820514-03)",
+          "notes": "DOC09081D Fig. 59 (p. 68): Aircraft-side DIN-12 receptacle P2 (mated by installer plug P3). Pin C receives RS-232 TX Data Output from onboard GPS/EFIS; Pin L is GPS RS-232 GND; Pins A/G/H/J (3/4-wire RCP) or K/M (2-wire RC102) pass through to cockpit RCP.",
+          "pins": [
+            {
+              "number": "A",
+              "label": "RCP Reset",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-A: RCP RESET pass-through to cockpit Remote Control Panel (Fig. 59 p. 68)."
+            },
+            {
+              "number": "C",
+              "label": "GPS TX RS-232",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-C: GPS Tx RS232 \u2014 connects to On board GPS / EFIS RS-232 Data Output TX (Fig. 59 p. 68)."
+            },
+            {
+              "number": "G",
+              "label": "RCP Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-G: RCP COMMON pass-through to cockpit Remote Control Panel (Fig. 59 p. 68)."
+            },
+            {
+              "number": "H",
+              "label": "RCP Buzzer",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-H: RCP BUZZER pass-through to cockpit RCP / Outside Buzzer (Fig. 59 p. 68)."
+            },
+            {
+              "number": "J",
+              "label": "RCP LED",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-J: RCP LED pass-through to cockpit Remote Control Panel (Fig. 59 p. 68)."
+            },
+            {
+              "number": "K",
+              "label": "RCP ON (RC102)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-K: RCP ON (for 2-wire RC102 only; Fig. 59 p. 68)."
+            },
+            {
+              "number": "L",
+              "label": "GPS GND RS-232",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-L: GPS GND RS232 \u2014 signal ground return to On board GPS / EFIS RS-232 ground (Fig. 59 p. 68)."
+            },
+            {
+              "number": "M",
+              "label": "Common (RC102)",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "P2/P3-M: COMMON 2W (for 2-wire RC102 only; Fig. 59 p. 68)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elt-kannad-buzzer",
+      "systemId": "elts",
+      "name": "Kannad Outside Buzzer Kit (S1820515-06)",
+      "shortName": "Kannad Buzzer",
+      "subtitle": "External Audible Alert (AF Integra)",
+      "category": "Safety / ELT",
+      "isMain": false,
+      "color": "#e11d48",
+      "description": "Orolia / Kannad Outside Buzzer Kit (P/N S1820515-06) providing external audible indication of Kannad AF Integra ELT activation and self-test. Supplied with mounting tray, plastic nut, and Fast-On crimp terminals. Connects to Integra DIN-12 Pins H (+)/G (-) with RC100, or via RC200 Pins 7 (+)/3 (-) or RC300 Pins 3 (+)/8 (-). Not available with 2-wire RC102.",
+      "manualRef": "Kannad AF INTEGRA Initial Installation Manual (DOC09081D Rev 03) Sec. 7 pp. 32-33, Figs. 47, 49, 50, Sec. 12.D p. 70",
+      "connectors": [
+        {
+          "id": "faston-2p",
+          "label": "Fast-On Terminals",
+          "shortName": "Fast-On",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "2-Terminal Fast-On tabs (+ / -) on Kannad Outside Buzzer Kit P/N S1820515-06 (wrap with 25 mm heat-shrink)",
+          "notes": "DOC09081D Sec. 7 (pp. 32-33) & Figs. 47, 49, 50: Crimp supplied Fast-On terminals onto 24 AWG wires and insulate with heat-shrink sleeves.",
+          "pins": [
+            {
+              "number": "+",
+              "label": "Buzzer +",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal +: Connects to Integra DIN-12 Pin H (with RC100, Fig. 47), RC200 D9 Pin 7 BUZZER OUT (Fig. 49), or RC300 D9 Pin 3 BUZZER OUT (Fig. 50)."
+            },
+            {
+              "number": "-",
+              "label": "Buzzer -",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal -: Connects to Integra DIN-12 Pin G RCP COMMON (with RC100, Fig. 47), RC200 D9 Pin 3 BUZZER GND (Fig. 49), or RC300 D9 Pin 8 BUZZER GND (Fig. 50)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

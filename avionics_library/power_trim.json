@@ -1,0 +1,1792 @@
+{
+  "system": {
+    "id": "power-trim",
+    "name": "Batteries, Alternators & Trim (EarthX / Plane-Power / B&C / Ray Allen)",
+    "shortName": "Power & Trim",
+    "manufacturer": "EarthX / Plane-Power / B&C / Ray Allen",
+    "description": "Experimental lithium batteries with BMS fault monitoring, Plane-Power & B&C alternators/regulators, and Ray Allen trim servos, relay decks, indicators, and stick grips.",
+    "color": "#0d9488",
+    "category": "supplemental",
+    "manualTitle": "EarthX Lithium Battery User's Manual (111017_AF, 2025); Plane-Power AL12-EI60/B (99-9900B Rev F), AL12-C60 (10-2001 Rev K), AL12-P70 (10-3001 Rev J), FS1-14/B (16-1001 Rev B) & R1224 (12-1001 Rev M); B&C L-40 (Rev A), LX60 (Rev IR), BC410-H/SD-20 (Rev A/C), LR3C/LR3D (Rev IR), SB1B-14 (Rev C), SD-8 (Rev B), OVM-14 & Dwg 001-510/504-500/505-500; Ray Allen T2/T3 (0821), REL-2 (0318), RP3 (11/11), RP4 (1118), RS2 (0704/0810/0407), G205/G207 (4-14), G405/G407 (0318/0418) & POS-12 (0218)",
+    "manualRevision": "Official Manufacturer PDFs"
+  },
+  "components": [
+    {
+      "id": "pt-earthx-etx",
+      "systemId": "power-trim",
+      "name": "EarthX ETX680 / ETX900 / ETX1200",
+      "shortName": "EarthX ETX680/900/1200",
+      "subtitle": "12V LiFePO4 Aircraft Starter Battery w/ BMS",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "12V (13.2V nominal, 13.9-14.6V charge) LiFePO4 experimental primary starter battery with redundant 4-bank MOSFET Battery Management System (BMS), over-charge/over-discharge/short-circuit protection, built-in LED, and 100 mA current-sinking discrete fault output. Models: ETX680/C (12.4Ah, 680 PCA, 320 CCA, 60A max charge), ETX900 (15.6Ah, 840 PCA, 400 CCA, 80A max charge), ETX1200 (20Ah, 1200 PCA, 600 CCA, 120A max charge). Requires automatic crowbar OV protection on alternator charging systems.",
+      "manualRef": "EarthX Lithium Battery User's Manual (111017_AF, 2025) pp.3-5, 12-18, 29-36",
+      "connectors": [
+        {
+          "id": "batt-posts",
+          "label": "Main Battery Terminals",
+          "shortName": "Posts",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "M6 (35 in-lb) or M8 (45 in-lb) brass battery terminals (front-mount adapter optional)",
+          "notes": "Resting voltage ~13.3V; completely discharged ~11.5V. Recommended EFIS voltage alerts: >15V High Voltage, <13.5V Alternator Off-Line, <12.6V Low Charge.",
+          "pins": [
+            {
+              "number": "+",
+              "label": "Battery Pos (+)",
+              "awg": "4",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Main Positive terminal (+). Torque Phillips/hex terminal screw to 35 in-lb (M6) or 45 in-lb (M8); connect positive (red) cable first to Battery Master Contactor or VP-PPS BATT stud. Standard charge voltage 13.9-14.6V; BMS blocks charge after 3s >16V (independent alternator crowbar OV protection required)."
+            },
+            {
+              "number": "-",
+              "label": "Battery Neg (-)",
+              "awg": "4",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Main Negative terminal (-). Connect negative (black) cable to airframe/firewall ground bus and engine ground. EFIS DC negative/ground must be referenced to battery negative for BMS fault monitoring."
+            }
+          ]
+        },
+        {
+          "id": "bms-fault",
+          "label": "BMS Fault Monitor Wire",
+          "shortName": "Fault",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "Insulated female 1/4\" quick-connect blade terminal on battery fault lead",
+          "notes": "Current-sinking to battery ground (100 mA max). Never connect an incandescent bulb; use a 12V LED with built-in resistor or EFIS active-low contact/discrete input.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "BMS Fault Out*",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "External BMS Fault Monitoring discrete output: single black wire exiting battery with insulated female 1/4\" quick-connect blade terminal (20-22 AWG MIL-spec extension). Current-sinking open-collector output (100 mA max to battery ground on fault). States: Fast flash (2s on/2s off) = high temp >75C; Slow flash (5s on/5s off) = SOC/cell imbalance; Solid = critical BMS fault. Wire to remote 12V LED cathode (-) OR directly to EFIS Active-Low contact/discrete input: Dynon SV-EMS-220/221 GP pins 4, 6-12, 20-23, 31; Garmin GEA 24 J244 pins 40-43; Garmin GEA 110 J1102 pins 11, 31, 51, 71; or GRT EIS/EFIS Analog 1 (internal pull-up ON)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-earthx-etx900-vnt",
+      "systemId": "power-trim",
+      "name": "EarthX ETX900-VNT Vented Battery",
+      "shortName": "EarthX ETX900-VNT",
+      "subtitle": "12V DO-311a Vented LiFePO4 Battery w/ BMS",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "12V (13.2V nominal, 15.6Ah @ 1C, 840 PCA, 400 CCA, 150A cont discharge, 80A max charge, 5.4 lb) DO-311a thermal-runaway vented LiFePO4 battery for experimental aircraft. Includes dual 1/4\" ID (5/16\" OD) 500F Teflon overboard vent ports (or combined 3/8\" ID single tube) with stainless elbows, plus redundant 4-bank MOSFET BMS and 100 mA current-sinking discrete fault wire.",
+      "manualRef": "EarthX Lithium Battery User's Manual (111017_AF, 2025) pp.4-5, 14-15, 30-35, 37-40",
+      "connectors": [
+        {
+          "id": "batt-posts",
+          "label": "Main Battery Terminals",
+          "shortName": "Posts",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "M6/M8 terminals; dual 1/4\" ID (5/16\" OD) 500F Teflon vent tubes required overboard",
+          "notes": "Both vent tubes are for outflow and must be routed overboard (min 6\" vertical section, >=3\" bend radius, brass/stainless fittings within 2 ft of battery).",
+          "pins": [
+            {
+              "number": "+",
+              "label": "Battery Pos (+)",
+              "awg": "4",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Main Positive terminal (+). Torque M6 screw 35 in-lb / M8 screw 45 in-lb; connect positive cable first to Battery Master Contactor or VP-PPS BATT stud. Standard charge 13.9-14.6V; requires automatic crowbar OV protection on alternator."
+            },
+            {
+              "number": "-",
+              "label": "Battery Neg (-)",
+              "awg": "4",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Main Negative terminal (-). Connect to firewall/airframe ground bus; EFIS DC negative must be referenced to battery negative."
+            }
+          ]
+        },
+        {
+          "id": "bms-fault",
+          "label": "BMS Fault Monitor Wire",
+          "shortName": "Fault",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "Insulated female 1/4\" quick-connect blade terminal",
+          "notes": "12V ETX900-VNT uses single 1/4\" blade fault wire (unlike 24V ETX680/1200-24-VNT Deutsch DT04-3P connector).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "BMS Fault Out*",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "External BMS Fault Monitoring discrete output: single black wire with insulated female 1/4\" quick-connect blade terminal. Current-sinking open-collector output (100 mA max to battery ground on fault: Fast 2s/2s = over-temp >75C, Slow 5s/5s = SOC/cell imbalance, Solid = BMS failure). Connects to 12V LED cathode (-) or EFIS Active-Low discrete/contact input (SV-EMS-220/221 GP, GEA 24 J244-40..43, GEA 110 J1102-11/31/51/71, GRT Analog 1)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-earthx-fault-led",
+      "systemId": "power-trim",
+      "name": "EarthX BMS Remote Fault LED (12V)",
+      "shortName": "EarthX Fault LED",
+      "subtitle": "Remote Panel 12V BMS Fault Annunciator",
+      "category": "Lighting",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Panel-mounted 12V LED fault annunciator with built-in current-limiting resistor for EarthX ETX-Hundred Series BMS fault monitoring (incandescent bulbs MUST NOT be used). Illuminates fast flash (2s/2s), slow flash (5s/5s), or solid on BMS fault.",
+      "manualRef": "EarthX Lithium Battery User's Manual (111017_AF, 2025) pp.34-35",
+      "connectors": [
+        {
+          "id": "leads-2",
+          "label": "LED Pigtail Leads",
+          "shortName": "LED",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "12V LED w/ internal current-limiting resistor (no incandescent bulb)",
+          "notes": "Use a 12V LED for 12V batteries (24V LED for 24V batteries). Powered downstream of Master switch so it cannot drain the battery when parked.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "LED Anode (+12V)",
+              "awg": "20",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Positive (anode) lead of 12V LED (built-in current-limiting resistor). Connect to aircraft electrical bus via 0.25A to 3A fuse/breaker downstream of Battery Master switch (20-22 AWG MIL-spec wire)."
+            },
+            {
+              "number": "2",
+              "label": "LED Cathode (-)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Negative (cathode) lead of 12V LED. Connect directly to EarthX battery 1/4\" quick-connect BMS Fault Monitoring wire (current-sinking to ground on fault)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-pp-al12-ei60",
+      "systemId": "power-trim",
+      "name": "Plane-Power AL12-EI60/B (/C) Alternator",
+      "shortName": "Plane-Power AL12-EI60",
+      "subtitle": "12V 60A Experimental Internally Regulated Alt",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "Plane-Power (Hartzell Engine Technologies) 12V 60A belt-driven experimental alternator with internal voltage regulator and built-in crowbar over-voltage protection (P/N 99-9900; AL12-EI60/B Boss Mount, AL12-EI60/C Case Mount). Supply outside ram air to rear via 1\" SCAT duct. Internal crowbar OVP disables alternator by tripping the 5A Enable circuit breaker.",
+      "manualRef": "Hartzell/Plane-Power Drawing No. 99-9900B Rev F (AL12-EI60/B) & AL12-EI60/C Installation Instructions pp.1-2",
+      "connectors": [
+        {
+          "id": "power-studs",
+          "label": "Output & Case Studs",
+          "shortName": "Power",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "6mm output stud (MS25171-2S nipple, 50 in-lb) + 5mm rear studs",
+          "notes": "Torque 6mm output nut to 50 in-lb. Provide 1\" SCAT cooling air to rear of alternator. Inspect brushes at 5 yr / 1000 hr (replace if <0.250\").",
+          "pins": [
+            {
+              "number": "B+",
+              "label": "6mm Output (B+)",
+              "awg": "6",
+              "breaker": "60A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "6mm output terminal (B+ stud) with MS25171-2S terminal nipple, torque to 50 in-lb. Connect to 12V Aircraft Bus via 60A circuit breaker / current limiter (or VP-PPS ALT stud)."
+            },
+            {
+              "number": "GND",
+              "label": "5mm Case Stud",
+              "awg": "6",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "5mm stud (3x on rear case housing). Alternator grounds through engine mounting bracket or optional dedicated ground strap to engine/airframe ground."
+            }
+          ]
+        },
+        {
+          "id": "field-plug",
+          "label": "3-Pin Regulator Plug",
+          "shortName": "Reg Plug",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Plane-Power 3-pin rear regulator plug (jumper between Pins 3 & 2)",
+          "notes": "If 5A Enable CB trips due to internal crowbar OVP: reset once; if it trips again, land as soon as possible and investigate.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Alt Out Lamp",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "Pin 1 (White wire, viewed from rear of connector) \u2014 Optional Alternator Out Light (12V, 100 mA red light mounted in pilot's view; fed from 12V bus via 1A Optional Alt Out Lamp CB). Leave Pin 1 unconnected if no lamp is equipped."
+            },
+            {
+              "number": "2",
+              "label": "Sense (Jumper P3)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Pin 2 (viewed from rear of connector) \u2014 Voltage sense; JUMPER BETWEEN PIN 3 AND PIN 2 at connector per Drawing 99-9900B."
+            },
+            {
+              "number": "3",
+              "label": "Alt Enable (Fld)",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Pin 3 (Red wire, viewed from rear of connector) \u2014 Alternator Enable (Field Switch). Jumpered to Pin 2; wire via Alternator Enable switch and 5A circuit breaker to 12V Aircraft Bus (or VP-X J12-11 Pri Alt Field). Internal crowbar OVP shorts this circuit to trip the 5A CB on over-voltage."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-pp-al12-c60-p70",
+      "systemId": "power-trim",
+      "name": "Plane-Power AL12-C60 / AL12-P70 Alt",
+      "shortName": "Plane-Power AL12-C60/P70",
+      "subtitle": "12V 60A/70A Externally Regulated Alternator",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Plane-Power (Hartzell Engine Technologies) 12V belt-driven externally regulated FAA-PMA/experimental alternators: AL12-C60 (60A, alt P/N 10-1051, Dwg 10-2001 Rev K) and AL12-P70 (70A, alt P/N 10-1050, Dwg 10-3001 Rev J). Pairs with Plane-Power R1224 or B&C LR3C/LR3D external voltage regulator.",
+      "manualRef": "Hartzell/Plane-Power Dwg 10-2001 Rev K (AL12-C60) & Dwg 10-3001 Rev J (AL12-P70) pp.1-2",
+      "connectors": [
+        {
+          "id": "power-studs",
+          "label": "Output & Ground Studs",
+          "shortName": "Power",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "6mm B+ stud (50 in-lb, MS25171-2S) + three 5mm ground studs (35 in-lb)",
+          "notes": "Requires external voltage regulator (e.g. Plane-Power R1224 or B&C LR3C-14/LR3D-14).",
+          "pins": [
+            {
+              "number": "B+",
+              "label": "6mm Output (B+)",
+              "awg": "6",
+              "breaker": "60A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "6mm output terminal with MS25171-2S terminal nipple, torque to 50 in-lb. Connect to battery/aircraft bus via 60A (AL12-C60) or 70A (AL12-P70) circuit breaker/limiter."
+            },
+            {
+              "number": "GND",
+              "label": "5mm Ground Stud",
+              "awg": "8",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Install ground wire to any of the three 5mm studs on rear of alternator and torque to 35 in-lb."
+            }
+          ]
+        },
+        {
+          "id": "field-terms",
+          "label": "Field & Aux Terminals",
+          "shortName": "Field/Aux",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "F1 (MS25171-1S, 20 in-lb), F2 (20 in-lb w/ ground strap), AUX (20 in-lb)",
+          "notes": "F2 ground strap must remain installed for standard Type 'B' regulators (R1224 / LR3C / LR3D).",
+          "pins": [
+            {
+              "number": "F1",
+              "label": "Field F1",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "F1 terminal on rear of alternator. Install field wire from external voltage regulator (R1224 Pin 2 FLD or LR3C/D Pin 4 FLD) with MS25171-1S terminal nipple, torque to 20 in-lb."
+            },
+            {
+              "number": "F2",
+              "label": "Field F2 (GND)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "F2 terminal remains grounded with factory ground strap for Type 'B' regulators (R1224, LR3C/D). Remove and discard ground strap ONLY if using a Type 'A' 2-wire field regulator; torque to 20 in-lb."
+            },
+            {
+              "number": "AUX",
+              "label": "Aux (Alt Out)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "AUX terminal on rear of alternator. Connect to 'alternator out light' circuit (e.g. R1224 Pin 4 AUX) and torque to 20 in-lb; otherwise leave AUX terminal open."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-pp-fs1-14",
+      "systemId": "power-trim",
+      "name": "Plane-Power FS1-14 / FS1-14B Standby Alt",
+      "shortName": "Plane-Power FS1-14",
+      "subtitle": "12V 30A Vacuum-Pad Internally Regulated Alt",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Plane-Power Fly S.A.F.E. 12V 30A gear-driven internally regulated alternator (6.0 lb) mounting on an unused AND 20000 vacuum pad (MS9134-01 gasket). FS1-14 (Dwg 16-1001 Rev B) regulates at 13.6 +/- 0.3V for automatic standby takeover if primary 14.2V alternator fails; FS1-14B (Dwg 16-1001B) regulates at 14.2 +/- 0.3V for primary/standalone use. 30A max at cruise RPM, 15A max at 2000 RPM.",
+      "manualRef": "Hartzell/Plane-Power Dwg 16-1001 Rev B (FS1-14) & Dwg 16-1001B (FS1-14B) pp.1-2",
+      "connectors": [
+        {
+          "id": "power-stud",
+          "label": "6mm Output Terminal",
+          "shortName": "B+ Stud",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "6mm output terminal (50 in-lb torque); MS9134-01 mounting gasket",
+          "notes": "500 hr (FS1-14) or 1000 hr (FS1-14B) interval: inspect brushes (<0.250\" min) and replace shear coupling.",
+          "pins": [
+            {
+              "number": "B+",
+              "label": "6mm Output (B+)",
+              "awg": "10",
+              "breaker": "30A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "6mm output terminal (B+ stud), torque to 50 in-lb. Wire (>30A capacity per AC 43.13-1B) to Aircraft Bus via 30A circuit breaker. Alternator grounds through AND 20000 engine vacuum pad."
+            }
+          ]
+        },
+        {
+          "id": "fs1-plug",
+          "label": "FS1-14 Enable / Field Plug",
+          "shortName": "Plug",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "Supplied 3-pin FS1-14 oval Enable/Field plug",
+          "notes": "Enable wire MUST be protected by a 5-amp max circuit breaker.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Enable / Field",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Enable/Field wire on supplied 3-pin FS1-14 plug (internally jumpered to adjacent center sense pin per Dwg 16-1001). MUST be wired via Enable switch and 5A max circuit breaker to Aircraft Bus."
+            },
+            {
+              "number": "2",
+              "label": "Sense (Jumper P1)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Center pin of 3-pin FS1-14 plug; factory jumpered to Enable pin on plug per Dwg 16-1001."
+            },
+            {
+              "number": "3",
+              "label": "Not Used",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Third cavity of 3-pin FS1-14 plug; unused per Dwg 16-1001."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-pp-r1224",
+      "systemId": "power-trim",
+      "name": "Plane-Power R1224 Voltage Regulator",
+      "shortName": "Plane-Power R1224",
+      "subtitle": "14V/28V Solid-State Regulator w/ Crowbar OVP",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Plane-Power (Hartzell Engine Technologies) solid-state external voltage regulator (Models R1224, R1224B, R1224J; Doc 12-1001 Rev M / ATA 24-30-01). Field-configurable via internal jumpers for 14V or 28V systems, with built-in crowbar over-voltage protection, field short (over-current) protection, reverse battery protection, 100 mA fault lamp driver, and dual-alternator load sharing (IN/OUT).",
+      "manualRef": "Hartzell/Plane-Power R1224 Regulator Installation Instructions P/N 12-1001 Rev M (24-30-01) pp.2-1 to 2-2, 3-2, 6-14",
+      "connectors": [
+        {
+          "id": "tb-8",
+          "label": "Connection Strip (1-8)",
+          "shortName": "Strip 1-8",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "8-terminal barrier connection strip (GRND, FLD, ENABLE, AUX, LAMP, IN, OUT, SENSE)",
+          "notes": "Set internal 2-jumper voltage block for 14V or 28V before energizing. Max 0.5V drop across regulator, <0.1 ohm GRND resistance.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "GRND",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Terminal 1 (GRND) \u2014 Aircraft ground. Verify <0.1 ohm resistance between Terminal 1 and airframe ground at every 100-hr/annual inspection."
+            },
+            {
+              "number": "2",
+              "label": "FLD",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 2 (FLD) \u2014 Connects to alternator F1 rotor brush terminal to energize rotor field (F2 grounded on Type 'B' alternator such as AL12-C60/P70)."
+            },
+            {
+              "number": "3",
+              "label": "ENABLE",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Terminal 3 (ENABLE) \u2014 Connects via cockpit Alternator Field switch and 5A typical CB to Aircraft Bus. Crowbar OVP shorts ENABLE to ground to trip the CB on over-voltage. Factory jumper links Pin 8 (SENSE) to Pin 3 (ENABLE)."
+            },
+            {
+              "number": "4",
+              "label": "AUX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 4 (AUX) \u2014 Connects to alternator AUX terminal to sense alternator health and trigger LAMP on fault. Jumper to ENABLE/SENSE per Section 6 guide if alternator has no AUX terminal."
+            },
+            {
+              "number": "5",
+              "label": "LAMP",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 5 (LAMP) \u2014 Alternator Inoperative warning lamp driver (sinks 100 mA max). Connect one side of 100 mA lamp to Pin 5 and other side via 1A fuse/CB to Aircraft Bus."
+            },
+            {
+              "number": "6",
+              "label": "IN (Dual Alt)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 6 (IN) \u2014 Dual-alternator paralleling input from primary regulator OUT (Pin 7). Leave N/C on single-alternator installations; resumes independent regulation if primary signal lost."
+            },
+            {
+              "number": "7",
+              "label": "OUT (Dual Alt)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 7 (OUT) \u2014 Dual-alternator paralleling output controlling secondary regulator IN (Pin 6). Leave N/C on single-alternator installations."
+            },
+            {
+              "number": "8",
+              "label": "SENSE",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 8 (SENSE) \u2014 Bus voltage sense input; drives rotor field when SENSE voltage drops below setpoint. Factory jumpered to Pin 3 (ENABLE) on Rev C+ unless remote bus sense required."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-bc-l40-lx60",
+      "systemId": "power-trim",
+      "name": "B&C L-40 / L-60 / LX60 Alternator",
+      "shortName": "B&C L-40 / LX60 Alt",
+      "subtitle": "40A / 60A Belt-Drive External-Reg Alternator",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "B&C Specialty Products lightweight belt-driven externally regulated primary alternators for amateur-built aircraft: L-40 (40A Boss/Case Mount, 8 AWG / ANL40), L-60 & LX60 (60A Lycoming Boss/Case Mount, 6 AWG / ANL60 or 70A CB). No internal regulator; requires external B&C LR3C-14/LR3D-14 (14V) or LS1B (28V) controller. Grounded through mounting brackets to engine case.",
+      "manualRef": "B&C L-40 Boss/Case Install Rev A pp.1-2; LX60 Technical Manual Rev IR (5/1/2020) pp.A-2, B-8; LR3D-TM p.E-1; Dwg 001-510",
+      "connectors": [
+        {
+          "id": "b-stud",
+          "label": "B-Lead Output Stud",
+          "shortName": "B-Stud",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "Copper 'B' output stud (50 in-lb torque) w/ insulating elbow",
+          "notes": "Route B-lead separately from field harness. Verify clean metal-to-metal ground path through mounting brackets (do not electrically isolate).",
+          "pins": [
+            {
+              "number": "B",
+              "label": "Output Stud (B)",
+              "awg": "6",
+              "breaker": "60A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Copper output post labeled 'B', torque nut to 50 in-lb and install insulating elbow. Per Dwg 001-510 & LX60-TM: L-40 uses 8 AWG w/ ANL40 limiter; L-60/LX60 uses 6 AWG w/ ANL60 limiter (or 70A CB). Alternator receives ground through mounting brackets to engine crankcase."
+            }
+          ]
+        },
+        {
+          "id": "field-plug",
+          "label": "Field Connector",
+          "shortName": "Field",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "L-40 2-blade T-plug / LX60 P/N 460-225-9 field connector assembly",
+          "notes": "Only one field wire from LR3C/LR3D Pin 4 is required, jumpered across both active blades per B&C instructions.",
+          "pins": [
+            {
+              "number": "F1",
+              "label": "Field Terminal 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Field input from LR3C/LR3D Pin 4 (FLD). L-40 uses 2-blade T-plug (both blades internally tied together); LX60 uses P/N 460-225-9 3-cavity oval plug (top 2 pins tied to F); legacy L-60 uses 3-pin round plug (2 blades tied to F)."
+            },
+            {
+              "number": "F2",
+              "label": "Field Redundant",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Redundant field terminal internally connected to F1 inside alternator. B&C recommends crimping/soldering a 2-3\" jumper from F1 into F2 to stabilize connector under vibration and provide redundant field contact."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-bc-bc410h-sd20",
+      "systemId": "power-trim",
+      "name": "B&C BC410-H / SD-20 Standby Alternator",
+      "shortName": "B&C BC410-H / SD-20",
+      "subtitle": "20A-30A Spline-Drive Vacuum-Pad Alternator",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "B&C Specialty Products spline-drive externally regulated alternator (5.75 lb) mounting to AND20000 vacuum pad (MS9134-01 gasket, 90-110 in-lb cross-torque on BC410-H / 60-70 in-lb on legacy BC410/SD-20). 14V nominal field ONLY \u2014 pair with LR3D-14 or SB1B-14 (14V), or LS-1A/SB1B-28 (28V w/ 14V field control); never apply 28V to field!",
+      "manualRef": "B&C BC410-H Technical Manual Rev A pp.3-6; BC410/SD-20 Install Rev C pp.1-2; Dwg 001-510",
+      "connectors": [
+        {
+          "id": "b-stud",
+          "label": "B-Lead Output Stud",
+          "shortName": "B-Stud",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "Copper 'B' output stud (50 in-lb torque) w/ insulating elbow",
+          "notes": "Can be clocked to any of 4 orientations on AND20000 pad for cleanest B-lead routing.",
+          "pins": [
+            {
+              "number": "B",
+              "label": "Output Stud (B)",
+              "awg": "10",
+              "breaker": "40A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Copper output post labeled 'B', torque nut to 50 in-lb and install insulating elbow. Connect via 40A ANL40 current limiter, MIDI fuse, or 40A CB (10 AWG per Dwg 001-510). Grounded via AND20000 accessory pad mount."
+            }
+          ]
+        },
+        {
+          "id": "field-plug",
+          "label": "FC2-ASSY Field Plug",
+          "shortName": "Field",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "B&C FC2-ASSY 2-blade T-plug field connector assembly",
+          "notes": "Field resistance check and 10-12V field excitation test performed with connector mated via back-probe.",
+          "pins": [
+            {
+              "number": "F1",
+              "label": "Field Terminal 1",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "FC2-ASSY 2-blade T-plug field input from LR3C/LR3D Pin 4 or SB1B-14 Pin 4 (FLD). CAUTION: 14V nominal field ONLY \u2014 applying 28V to field damages alternator!"
+            },
+            {
+              "number": "F2",
+              "label": "Field Redundant",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Internally connected to F1 inside BC410-H/SD-20; factory FC2-ASSY (or builder 2-3\" soldered jumper) ties both blades together for vibration redundancy."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-bc-lr3c-lr3d",
+      "systemId": "power-trim",
+      "name": "B&C LR3C-14 / LR3D-14 Regulator",
+      "shortName": "B&C LR3C / LR3D",
+      "subtitle": "Linear External Voltage Regulator w/ OV & Low-V",
+      "category": "Power / Distribution",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "B&C Specialty Products linear adjustable external voltage regulator (LR3C-14 / LR3D-14 preset 14.4V, adj 0.2V/turn; 28V versions preset 28.8V) for L-40, L-60, LX60, BC410-H, SD-20, and AL12-C60/P70 alternators. Features built-in crowbar over-voltage protection (shorts Pin 6 to trip 5A ALT FLD CB), low-voltage warning lamp driver, and optional battery temperature compensation.",
+      "manualRef": "B&C LR3C Technical Manual pp.4-10; LR3D Technical Manual Rev IR (5/13/2020) pp.B-1 to E-1; Dwg 001-510",
+      "connectors": [
+        {
+          "id": "tb-7",
+          "label": "Terminal Block (1-7)",
+          "shortName": "TB 1-7",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "7-position screw terminal strip (PIDG ring terminals, M22759/16 Tefzel wire)",
+          "notes": "Use KLIXON or Mechanical Products 5A breaker on Pin 6 so crowbar OVP reliably trips breaker.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Temp Probe (Opt)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 1 \u2014 Optional Battery Temperature Sensor probe input (LR3C/LR3D temperature compensation option); leave open if unused."
+            },
+            {
+              "number": "2",
+              "label": "OV Test (PTT)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 2 \u2014 Over-Voltage Push-To-Test (OV PTT) input."
+            },
+            {
+              "number": "3",
+              "label": "Bus Volt Sense",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 3 \u2014 Bus Voltage Sense. Connect 22 AWG to Main Power Distribution Bus via 2A Bus Sense CB (must match bus voltage within 0.2V)."
+            },
+            {
+              "number": "4",
+              "label": "Field Out (FLD)",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 4 \u2014 Field supply output (20 AWG) to alternator Field (F) connector (L-40, L-60, LX60, BC410-H, SD-20, or AL12-C60/P70 F1)."
+            },
+            {
+              "number": "5",
+              "label": "Low Volt Lamp",
+              "awg": "22",
+              "breaker": "1-5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 5 \u2014 Low Voltage Warning Light driver (22 AWG). Connects to Low Volts lamp; other side of lamp connects to 1-5A CB (e.g. Instr Ltg) on Main Bus."
+            },
+            {
+              "number": "6",
+              "label": "Bus Field Supply",
+              "awg": "18",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 6 \u2014 Bus - Field Supply (18 AWG LR3D / 20 AWG LR3C) via Alternator Field switch and 5A ALT FLD CB on Main Bus. Internal crowbar OV circuit shorts Terminal 6 to ground to trip the 5A CB on over-voltage."
+            },
+            {
+              "number": "7",
+              "label": "Ground",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Terminal 7 \u2014 Ground return (18 AWG LR3D / 20 AWG LR3C) to firewall ground block (G2/FWL)."
+            }
+          ]
+        },
+        {
+          "id": "gnd-stud",
+          "label": "Case Ground Stud",
+          "shortName": "Case GND",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "bottom",
+          "partNumber": "Threaded case ground stud on regulator rear",
+          "notes": "Required dedicated ground wire in addition to Terminal 7 per LR3D-TM p.E-1 and Dwg 001-510.",
+          "pins": [
+            {
+              "number": "GND",
+              "label": "Case Ground Stud",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Dedicated Case Ground Stud on regulator rear/flange; connect 18-20 AWG wire directly to firewall ground block (G2/FWL)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-bc-sb1b-14",
+      "systemId": "power-trim",
+      "name": "B&C SB1B-14 Standby Regulator",
+      "shortName": "B&C SB1B-14",
+      "subtitle": "Linear Standby Alternator Controller (14V)",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "B&C Specialty Products linear standby voltage regulator (SB1B-14) designed to control BC410-H, BC425-H, SD-20, or BC462-H standby alternators. Automatically brings standby alternator online if primary bus drops, drives incandescent STBY ALT ON warning lamp (flashing/solid), and supports optional B&C current sensor.",
+      "manualRef": "B&C SB1B-14 Technical Manual Rev C (02/2016) pp.3-10",
+      "connectors": [
+        {
+          "id": "tb-7",
+          "label": "Terminal Block (1-7)",
+          "shortName": "TB 1-7",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "7-position screw terminal block",
+          "notes": "Preset below primary alternator voltage so standby sits armed and automatically carries bus if primary fails.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Curr Sens +10V",
+              "awg": "22",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "#94a3b8",
+              "colorName": "Orange/White",
+              "notes": "Terminal 1 \u2014 Sensor +10 Volts (Orange/White wire to optional B&C Current Sensor). Leave open if no current sensor installed."
+            },
+            {
+              "number": "2",
+              "label": "Curr Sens Sig",
+              "awg": "22",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "#94a3b8",
+              "colorName": "Blue/White",
+              "notes": "Terminal 2 \u2014 Sensor Analog input (Blue/White wire from optional B&C Current Sensor)."
+            },
+            {
+              "number": "3",
+              "label": "Bus Volt Sense",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 3 \u2014 Bus Voltage Sense (22 AWG) from 14V Main Bus via 2A CB."
+            },
+            {
+              "number": "4",
+              "label": "Field Out (FLD)",
+              "awg": "18",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 4 \u2014 Field output (18 AWG) to BC410-H / BC425-H / BC462-H field connector."
+            },
+            {
+              "number": "5",
+              "label": "Stby Alt On Lamp",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 5 \u2014 STBY ALT ON warning lamp driver (22 AWG; incandescent lamp, other side fed from 2A CB on 14V Bus). Flashes at ~20-25A load."
+            },
+            {
+              "number": "6",
+              "label": "Bus Supply",
+              "awg": "18",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Terminal 6 \u2014 Bus Supply (18 AWG) via Standby Alternator Field switch and 5A CB on 14V Bus."
+            },
+            {
+              "number": "7",
+              "label": "Ground",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Terminal 7 \u2014 Ground (18 AWG) to battery negative / firewall ground block (also receives White ground lead of optional Current Sensor)."
+            }
+          ]
+        },
+        {
+          "id": "gnd-stud",
+          "label": "Case Ground Stud",
+          "shortName": "Case GND",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "",
+          "side": "bottom",
+          "partNumber": "Rear ground stud",
+          "notes": "CW adjusts voltage UP (+), CCW adjusts voltage DOWN (-).",
+          "pins": [
+            {
+              "number": "GND",
+              "label": "Case Ground Stud",
+              "awg": "18",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Dedicated rear Case Ground Stud; connect 18 AWG wire to battery negative / ground block per SB1B-14 p.10."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-bc-sd8",
+      "systemId": "power-trim",
+      "name": "B&C SD-8 Standby Alternator & Reg",
+      "shortName": "B&C SD-8",
+      "subtitle": "8A Permanent-Magnet Vacuum-Pad Standby Alt",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "B&C Specialty Products 8A permanent-magnet (PM) vacuum-pad standby alternator (SD-8 Install Rev B) with external single-phase PM voltage regulator (Dwg 504-500 Rev I). Measurable output starts ~1800 RPM; requires 10,000 uF 40VDC filter capacitor, S8005-1 14V relay, and OVM-14 crowbar OV module.",
+      "manualRef": "B&C SD-8 Install Rev B (08/4/11) & Power Distribution Diagram Dwg 504-500 Rev I (04/09/2017)",
+      "connectors": [
+        {
+          "id": "sd8-ac",
+          "label": "SD-8 AC Stator Plug",
+          "shortName": "AC Out",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "2-pin AC stator connector (install new oil seal in vacuum pad adapter)",
+          "notes": "Magnetic housing rotates externally \u2014 secure all cables/lines well clear of housing!",
+          "pins": [
+            {
+              "number": "1",
+              "label": "AC Stator 1",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Single-phase AC stator output lead 1 (14 AWG); connect via 15A inline fuse/CB to PM Regulator Blue lead 1 per Dwg 504-500."
+            },
+            {
+              "number": "2",
+              "label": "AC Stator 2",
+              "awg": "14",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Single-phase AC stator output lead 2 (14 AWG); connect to PM Regulator Blue lead 2 per Dwg 504-500."
+            }
+          ]
+        },
+        {
+          "id": "pm-reg",
+          "label": "PM Regulator Leads",
+          "shortName": "PM Reg",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "4-lead PM voltage regulator (connect w/ butt splices or solder & shrink tube)",
+          "notes": "Mount regulator and 10,000 uF 40VDC capacitor on flat surface with airflow. Do not use Sukhoi BAT-6 charge limiter.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Reg Ground (BLK)",
+              "awg": "14",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Regulator Black ground lead (14 AWG); tie to 10,000 uF 40VDC capacitor (-) and twist ~4 turns/ft with Red lead to airframe ground."
+            },
+            {
+              "number": "2",
+              "label": "Reg DC Out (RED)",
+              "awg": "14",
+              "breaker": "10A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Regulator Red DC output (14 AWG); tie to 10,000 uF 40VDC capacitor (+), twist ~4 turns/ft with Black, then via S8005-1 relay NO/COM and 10A CB (15A for 200G/SK10) to Power Dist Bus."
+            },
+            {
+              "number": "3",
+              "label": "AC In 1 (BLU)",
+              "awg": "14",
+              "breaker": "15A",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Regulator Blue AC input 1 (14 AWG) from SD-8 stator via 15A fuse/CB."
+            },
+            {
+              "number": "4",
+              "label": "AC In 2 (BLU)",
+              "awg": "14",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Regulator Blue AC input 2 (14 AWG) from SD-8 stator."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-bc-ovm14",
+      "systemId": "power-trim",
+      "name": "B&C OVM-14 / OVM-28 Crowbar OV",
+      "shortName": "B&C OVM-14",
+      "subtitle": "Standalone Crowbar Over-Voltage Module",
+      "category": "Power / Distribution",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "B&C Specialty Products standalone crowbar over-voltage protection module (OVM-14 trips at ~16V; OVM-28 for 28V systems). Used with permanent-magnet alternators (SD-8, 200G, SK10, 3-phase PM) or legacy regulators lacking internal OV protection to trip a 2A breaker and de-energize the alternator relay.",
+      "manualRef": "B&C Power Distribution Diagrams Dwg 504-500 Rev I & Dwg 505-500 Rev J",
+      "connectors": [
+        {
+          "id": "leads-2",
+          "label": "OVM Leads",
+          "shortName": "Leads",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "2-wire potted crowbar OV module (OVM-14 / OVM-28)",
+          "notes": "Alternator warning lamp (wired to relay NC) illuminates when alternator switch is OFF or when OVM has tripped the 2A breaker.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Sense / Trip",
+              "awg": "20",
+              "breaker": "2A",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Colored sense/crowbar wire (Orange or Yellow per Dwg 504-500 / 505-500). Connects to switched side of Alternator switch (fed by 2A CB) and relay coil (with 1N4005 flyback diode). Crowbar shorts to ground at ~16V (OVM-14) to trip the 2A CB and open the alternator relay."
+            },
+            {
+              "number": "2",
+              "label": "Ground (BLK)",
+              "awg": "20",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black ground wire (20 AWG); connect directly to airframe ground."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-t2-t3-servo",
+      "systemId": "power-trim",
+      "name": "Ray Allen T2-7A / T2-10A / T3-12A Servo",
+      "shortName": "Ray Allen T2/T3 Servo",
+      "subtitle": "12V Electric Linear Trim Servo w/ 5k Pot",
+      "category": "Switch / Control",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "Ray Allen Company 12-14 VDC electric linear trim actuators with built-in 5 kOhm position feedback potentiometer (150 mA no-load, 900 mA stall, 20 lb operating / 40 lb max thrust; T2-7A = 0.7\"/11s, T2-10A = 1.0\"/16s, T3-12A = 1.2\"/19s at 13.5 VDC). Locks in any position when unpowered; polarity sets travel direction.",
+      "manualRef": "Ray Allen Company Installation Instructions for T2 / T3 Trim Systems (Rev 0821) pp.1, 4",
+      "connectors": [
+        {
+          "id": "leads-5",
+          "label": "5-Wire Servo Pigtail",
+          "shortName": "5-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "5-conductor 24 AWG pigtail (mates w/ optional WC3 5-conductor Teflon cable)",
+          "notes": "Current Ray Allen Rev 0821 servos use White & Gray motor leads (legacy units used two White leads). Protect circuit with 1A fuse/CB.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Motor Power 1",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "White wire (24 AWG) \u2014 DC motor power lead #1. Polarity sets direction of travel; swap White and Gray (or second White on older servos) to reverse travel. Connects to REL-2 White, RS2 White, VP-X J1 Trim Mtr A, SV-AP-PANEL D15 Motor Wire 1, or TCW Safety-Trim Motor A+/B+."
+            },
+            {
+              "number": "2",
+              "label": "Motor Power 2",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Gray wire (24 AWG; White on older T2/T3 servos) \u2014 DC motor power lead #2. Connects to REL-2 Gray, RS2 Gray/White, VP-X J1 Trim Mtr B, SV-AP-PANEL D15 Motor Wire 2, or TCW Safety-Trim Motor A-/B-. Do not touch ground or short together while powered."
+            },
+            {
+              "number": "3",
+              "label": "Pos Ref (+5V)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Orange wire (24 AWG) \u2014 Top of internal 5 kOhm position potentiometer (+5V reference from RP4/RP3 Orange, VP-X +2.5V, or EFIS +5V Ref). DO NOT apply 12V! Swap Orange & Blue to reverse indicator travel."
+            },
+            {
+              "number": "4",
+              "label": "Pos Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue wire (24 AWG) \u2014 Bottom of internal 5 kOhm position potentiometer. Connects to RP4/RP3 Blue, VP-X Trim GND, or EFIS Sensor Ground."
+            },
+            {
+              "number": "5",
+              "label": "Pos Signal",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green wire (24 AWG) \u2014 Wiper output of internal 5 kOhm position potentiometer. Connects to RP4/RP3 Green, VP-X Trim Pos, or EFIS GP/Position input."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-rel2",
+      "systemId": "power-trim",
+      "name": "Ray Allen REL-2 Servo Relay Deck",
+      "shortName": "Ray Allen REL-2",
+      "subtitle": "Dual-SPDT Trim Servo Relay Deck (1 Per Servo)",
+      "category": "Switch / Control",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "Ray Allen Company REL-2 Servo Relay Deck (12-14 VDC, 1A rated, one REL-2 required per servo). Converts momentary SPDT/SPST ground-switching inputs (stick grips, multiple switches, or modified RS2) into DPDT polarity reversal and drops both motor leads to ground at rest for dynamic braking.",
+      "manualRef": "Ray Allen Company REL-2 Servo Relay Deck Installation Instructions (Rev 0318) p.1",
+      "connectors": [
+        {
+          "id": "leads-7",
+          "label": "7-Wire Relay Pigtail",
+          "shortName": "7-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "7-wire color-coded pigtail (1A rated; 1 REL-2 per trim axis)",
+          "notes": "Multiple stick grips and/or panel switches may be paralleled directly onto Orange and Green ground-switching inputs (RS2 requires 1N4001 diodes or internal SPDT rewire).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Relay Pwr (+12V)",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Red wire \u2014 12-14 VDC + relay coil power (1A fuse/CB; do not power relays with a battery charger)."
+            },
+            {
+              "number": "2",
+              "label": "Servo Pwr (+12V)",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue wire \u2014 Servo power input. Connect directly to Red wire (+12-14 VDC) if no SPD-1 speed control is used; connect to SPD-1 Red wire if using a speed control."
+            },
+            {
+              "number": "3",
+              "label": "Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black wire \u2014 Ground (-)."
+            },
+            {
+              "number": "4",
+              "label": "Switch In 1 (GND)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Orange wire \u2014 Connects to momentary contact switch(es) to Ground (-) for travel direction 1 (e.g. G405/G407 Red/Orange, G205 Style 2, or RS2 w/ 1N4001 diode/SPDT mod)."
+            },
+            {
+              "number": "5",
+              "label": "Switch In 2 (GND)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green wire \u2014 Connects to momentary contact switch(es) to Ground (-) for travel direction 2 (e.g. G405/G407 Green/Blue, G205 Style 2, or RS2 w/ 1N4001 diode/SPDT mod)."
+            },
+            {
+              "number": "6",
+              "label": "Servo Motor 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "White wire \u2014 Connects to White servo motor power lead. Both White & Gray drop to ground at rest for dynamic braking; reverse White & Gray to invert servo direction."
+            },
+            {
+              "number": "7",
+              "label": "Servo Motor 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Gray wire (White on older REL-2 units) \u2014 Connects to Gray (or 2nd White) servo motor power lead. CAUTION: never allow White/Gray to touch ground or short together while energized."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-rp4",
+      "systemId": "power-trim",
+      "name": "Ray Allen RP4 LED Position Indicator",
+      "shortName": "Ray Allen RP4",
+      "subtitle": "9-30V 10-LED Bargraph Position Indicator",
+      "category": "Sensor / Accessory",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "Ray Allen Company RP4 LED Position Indicator with 10 green position LEDs, 2 amber end-reference LEDs, and central white backlit label bar. Operates on 9-30 VDC (no external voltage regulator needed on 28V systems) and sources a +5 VDC reference on Orange for T2/T3 servos or POS-12 sensors.",
+      "manualRef": "Ray Allen Company RP4 LED Position Indicator Instructions (Rev 1118) p.1 & T2/T3 Instructions (Rev 0821) pp.3-4",
+      "connectors": [
+        {
+          "id": "leads-6",
+          "label": "6-Wire Indicator Pigtail",
+          "shortName": "6-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "6-wire 24 AWG pigtail (panel cutout 1.250\" x 0.580\", 2-56 x 7/16\" screws)",
+          "notes": "Same faceplate & screw spacing as older RP3 (slightly larger panel cutout). Do not connect external voltage to Orange.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power (9-30V)",
+              "awg": "24",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Red wire \u2014 9-30 VDC + power (no external regulator required for 28V systems). May share 1A CB/fuse with RS2 rocker switch or use dedicated 0.5-1A CB."
+            },
+            {
+              "number": "2",
+              "label": "Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black wire \u2014 Ground (-)."
+            },
+            {
+              "number": "3",
+              "label": "Ref Out (+5V)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Orange wire \u2014 RP4 sends a +5 VDC reference OUT on Orange to Orange wire of T2/T3 actuator or POS sensor. DO NOT connect ANY external power to this wire!"
+            },
+            {
+              "number": "4",
+              "label": "Sensor Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue wire \u2014 Connects to Blue wire of T2/T3 actuator or POS sensor. Swap Orange & Blue wires to reverse LED travel direction."
+            },
+            {
+              "number": "5",
+              "label": "Sensor Signal",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green wire \u2014 Connects to Green position signal wire of T2/T3 actuator or POS sensor."
+            },
+            {
+              "number": "6",
+              "label": "Dimmer (12-28V)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "White wire \u2014 Apply 12-28 VDC + to dim LEDs for night flying (optional)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-rp3",
+      "systemId": "power-trim",
+      "name": "Ray Allen RP3 LED Position Indicator",
+      "shortName": "Ray Allen RP3",
+      "subtitle": "12V 10-LED Bargraph Position Indicator",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Ray Allen Company RP3 10-LED Position Indicator (12V DC, 0.5A fuse/CB on avionics bus recommended) for Ray Allen T2/T3 servos or POS-series position sensors. Includes optional ON/OFF 12V night dimming input (not rheostat compatible).",
+      "manualRef": "Ray Allen Company RP3 LED Type Position Indicator Instructions (Rev 11/11) p.1",
+      "connectors": [
+        {
+          "id": "leads-6",
+          "label": "6-Wire Indicator Pigtail",
+          "shortName": "6-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "6-wire pigtail (keep >=3\" from COM coax to prevent TX flicker; cutout 1.160\" x 0.660\")",
+          "notes": "12V operation only (use RP4 or external regulator for 28V). Never install another indicator in parallel on the same sensor.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power (+12V)",
+              "awg": "24",
+              "breaker": "0.5A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Red wire \u2014 12V + power via 1/2A fuse/CB (avionics bus recommended to isolate from engine start/shutdown spikes). DO NOT run with alternator/charger without battery in line."
+            },
+            {
+              "number": "2",
+              "label": "Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black wire \u2014 Ground (-)."
+            },
+            {
+              "number": "3",
+              "label": "Sensor Ref Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Orange wire \u2014 Reference output to Orange wire of T2/T3 servo or POS sensor. CAUTION: DO NOT connect Orange wire to 12V+! Do not parallel another indicator in line with RP3."
+            },
+            {
+              "number": "4",
+              "label": "Sensor Return",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue wire \u2014 Reference return to Blue wire of T2/T3 servo or POS sensor. Swap Orange & Blue to reverse LED travel."
+            },
+            {
+              "number": "5",
+              "label": "Sensor Signal",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green wire \u2014 Position signal return from Green wire of T2/T3 servo or POS sensor."
+            },
+            {
+              "number": "6",
+              "label": "Dimmer (12V ON)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "White wire \u2014 ON/OFF night dimming activated by 12V+ ONLY from Instrument/Nav Light switch (NOT designed for a rheostat; optional \u2014 cut off if unused)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-rs2",
+      "systemId": "power-trim",
+      "name": "Ray Allen RS2 Rocker Switch",
+      "shortName": "Ray Allen RS2",
+      "subtitle": "Momentary Center-Off DPDT Trim Rocker Switch",
+      "category": "Switch / Control",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Ray Allen Company RS2 momentary center-off rocker switch (26 AWG leads, 1A fuse/CB required; 1.75\" x 1.0\" faceplate). Directly drives one Ray Allen T2/T3 servo without relays while electrically shorting both motor leads to ground at rest for precise dynamic braking. When paired with REL-2 relay deck, requires 1N4001 diodes or internal SPDT ground-switch modification.",
+      "manualRef": "Ray Allen Company RS2 Rocker Switch Instructions (Rev 0704 / 0810 / 0407) pp.1-3 & 2x RS2 Diagram",
+      "connectors": [
+        {
+          "id": "leads-4",
+          "label": "4-Wire Switch Pigtail",
+          "shortName": "4-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "RS2 4-wire 26 AWG rocker switch (cutout 1.16\" x 0.90\", 2-56 screws)",
+          "notes": "Note: Ray Allen ROS-4 4-way switch is discontinued with no published manual; use RS2 or G205/G405 stick grips.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power (+12V)",
+              "awg": "26",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Red (or Red/White) 26 AWG wire \u2014 12V + power via 1A fuse/CB (required to protect 26 AWG internal wiring). Leave unconnected (N/C) if modified with 1N4001 diodes or SPDT rewire for REL-2."
+            },
+            {
+              "number": "2",
+              "label": "Ground",
+              "awg": "26",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black (or Black/White) 26 AWG wire \u2014 Ground (-)."
+            },
+            {
+              "number": "3",
+              "label": "Motor / Sw Out 1",
+              "awg": "26",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "White 26 AWG wire #1 \u2014 Direct drive to T2/T3 Servo White lead (grounded at rest for braking). For REL-2, wire through 1N4001 diode (cathode/silver stripe toward RS2) to REL-2 Orange/Green, or rewire internally as SPDT per RS2 p.3."
+            },
+            {
+              "number": "4",
+              "label": "Motor / Sw Out 2",
+              "awg": "26",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Gray (or 2nd White) 26 AWG wire \u2014 Direct drive to T2/T3 Servo Gray/White lead. For REL-2, wire through 1N4001 diode (cathode toward RS2) or rewire internally as SPDT."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-g205-g207",
+      "systemId": "power-trim",
+      "name": "Ray Allen G205 / G207 Stick Grip",
+      "shortName": "Ray Allen G205/G207",
+      "subtitle": "5A SPDT Builder-Wired Trim & PTT Stick Grip",
+      "category": "Switch / Control",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "Ray Allen Company G205 (4 trim + PTT) and G207 (4 trim + PTT + 2 top aux switches) stick grips with pre-installed 5A SPDT switches and 26 AWG 19-strand Teflon wire kit. Supports Style 1 (single grip directly driving T2/T3 servos without relays) OR Style 2 (ground-switching common into REL-2 relay decks, VP-X, SV-AP-PANEL, or TCW Safety-Trim for single or dual grips).",
+      "manualRef": "Ray Allen Company G205 and G207 Stick Grips Installation Instructions (Rev 4-14) pp.1-7",
+      "connectors": [
+        {
+          "id": "grip-leads",
+          "label": "Stick Grip Switch Leads",
+          "shortName": "Grip Leads",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "G205 (5-switch) / G207 (7-switch) 26 AWG Teflon wire kit",
+          "notes": "Dual-grip installations must use Style 2 (with REL-2 / VP-X / SV-AP-PANEL / Safety-Trim) OR Style 1 Alternative with a 4PDT transfer switch.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Sw #1 Trim Dn",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Switch #1 Common (C) \u2014 Elevator Trim Down. Style 1: directly to Elev Servo White #1; Style 2: grounds REL-2 Orange/Green, VP-X J2-19 Pitch Trim Dn, SV-AP-PANEL D15-4, or Safety-Trim Pin 6."
+            },
+            {
+              "number": "2",
+              "label": "Sw #3 Trim Up",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Switch #3 Common (C) \u2014 Elevator Trim Up. Style 1: directly to Elev Servo White/Gray #2; Style 2: grounds REL-2, VP-X J2-18 Pitch Trim Up, SV-AP-PANEL D15-3, or Safety-Trim Pin 5."
+            },
+            {
+              "number": "3",
+              "label": "Sw #2 Trim Right",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Switch #2 Common (C) \u2014 Aileron/Rudder Trim Right. Style 1: directly to Ail/Rud Servo; Style 2: grounds REL-2, VP-X J2-17 Roll Trim R, SV-AP-PANEL D15-10, or Safety-Trim Pin 14."
+            },
+            {
+              "number": "4",
+              "label": "Sw #4 Trim Left",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Switch #4 Common (C) \u2014 Aileron/Rudder Trim Left. Style 1: directly to Ail/Rud Servo; Style 2: grounds REL-2, VP-X J2-16 Roll Trim L, SV-AP-PANEL D15-11, or Safety-Trim Pin 13."
+            },
+            {
+              "number": "5",
+              "label": "Sw #5 Radio PTT",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Switch #5 Common (C) \u2014 Forward face Push-To-Talk (PTT) switch; connects directly to COM radio / audio panel PTT input (grounds on press)."
+            },
+            {
+              "number": "6",
+              "label": "Ground (-)",
+              "awg": "26",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Common Ground (-) wire \u2014 Style 1: ties to NC of switches #1-#4 and NO of PTT #5; Style 2: ties to NO of all switches #1-#5 for ground-switching operation."
+            },
+            {
+              "number": "7",
+              "label": "+12V (Style 1)",
+              "awg": "26",
+              "breaker": "1A",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "+12V Power (Style 1 direct servo drive ONLY) \u2014 ties to NO of switches #1-#4 via 1A CB. Omit this wire completely when wired in Style 2 for REL-2 / VP-X / SV-AP-PANEL / Safety-Trim."
+            },
+            {
+              "number": "8",
+              "label": "G207 Aux Left",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "G207 only \u2014 Top-left auxiliary pushbutton/toggle switch (e.g. AP Disconnect, COM Flip-Flop, or Flaps); not present on G205."
+            },
+            {
+              "number": "9",
+              "label": "G207 Aux Right",
+              "awg": "26",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "G207 only \u2014 Top-right auxiliary pushbutton/toggle switch (e.g. COM Freq Select, Ident, or Flaps); not present on G205."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-g405-g407",
+      "systemId": "power-trim",
+      "name": "Ray Allen G405 / G407 Stick Grip",
+      "shortName": "Ray Allen G405/G407",
+      "subtitle": "Pre-Wired Color-Coded Trim & PTT Stick Grip",
+      "category": "Switch / Control",
+      "isMain": true,
+      "color": "#0d9488",
+      "description": "Ray Allen Company pre-wired G4-series stick grips with 24 AWG color-coded Teflon leads: G405 (4 trim + PTT = 6 wires) and G407 / G407F (adds 2 top auxiliary buttons/toggles = 8 wires). Ground-switching only \u2014 REL-2 relay decks, VP-X, SV-AP-PANEL, or TCW Safety-Trim MUST be used to actuate Ray Allen servos.",
+      "manualRef": "Ray Allen Company G405 (Rev 0318) & G407/G407F (Rev 0418) Stick Grip Installation Instructions pp.3-5",
+      "connectors": [
+        {
+          "id": "leads-8",
+          "label": "Color-Coded Grip Leads",
+          "shortName": "Leads",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "right",
+          "partNumber": "G405 (6-wire) / G407 & G407F (8-wire) pre-wired 24 AWG Teflon leads",
+          "notes": "Relays (REL-2) or electronic controller (VP-X, SV-AP-PANEL, Safety-Trim) MUST be used; G4 switches cannot directly switch servo motor current.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "PTT (White)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#94a3b8",
+              "stripeColor": "",
+              "colorName": "White",
+              "notes": "White wire \u2014 PTT. Connects to ground (Black) when PTT button is depressed; wire to COM radio / intercom PTT."
+            },
+            {
+              "number": "2",
+              "label": "Ground (Black)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#1e293b",
+              "stripeColor": "",
+              "colorName": "Black",
+              "notes": "Black wire \u2014 Ground wire. Connect to airframe ground; shared common with all G4 switches."
+            },
+            {
+              "number": "3",
+              "label": "Trim Dn #1 (Red)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#ef4444",
+              "stripeColor": "",
+              "colorName": "Red",
+              "notes": "Red wire \u2014 'Down' (#1) trim switch. Connects to ground when depressed; wire to REL-2 Orange/Green, VP-X J2-19, SV-AP-PANEL D15-4, or Safety-Trim Pin 6."
+            },
+            {
+              "number": "4",
+              "label": "Trim Rt #2 (Org)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Orange wire \u2014 'Right' (#2) trim switch. Connects to ground when depressed; wire to REL-2, VP-X J2-17, SV-AP-PANEL D15-10, or Safety-Trim Pin 14."
+            },
+            {
+              "number": "5",
+              "label": "Trim Up #3 (Grn)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green wire \u2014 'Up' (#3) trim switch. Connects to ground when depressed; wire to REL-2, VP-X J2-18, SV-AP-PANEL D15-3, or Safety-Trim Pin 5."
+            },
+            {
+              "number": "6",
+              "label": "Trim Lt #4 (Blu)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue wire \u2014 'Left' (#4) trim switch. Connects to ground when depressed; wire to REL-2, VP-X J2-16, SV-AP-PANEL D15-11, or Safety-Trim Pin 13."
+            },
+            {
+              "number": "7",
+              "label": "Aux Rt (Gray)*",
+              "awg": "24",
+              "breaker": "",
+              "color": "#64748b",
+              "stripeColor": "",
+              "colorName": "Gray",
+              "notes": "Gray wire (G407 / G407F only) \u2014 Auxiliary 'Right' pushbutton/toggle; connects to ground when activated. Optional 26 AWG Orange/White wire attached to upper terminal on type 3, 4, or 5 toggle switches."
+            },
+            {
+              "number": "8",
+              "label": "Aux Lt (Yel)*",
+              "awg": "24",
+              "breaker": "",
+              "color": "#eab308",
+              "stripeColor": "",
+              "colorName": "Yellow",
+              "notes": "Yellow wire (G407 / G407F only) \u2014 Auxiliary 'Left' pushbutton/toggle; connects to ground when activated. Optional 26 AWG Blue/White wire attached to upper terminal on type 3, 4, or 5 toggle switches."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pt-ra-pos12",
+      "systemId": "power-trim",
+      "name": "Ray Allen POS-12 Position Sensor",
+      "shortName": "Ray Allen POS-12",
+      "subtitle": "0-5 kOhm Linear Flap / Control Position Sensor",
+      "category": "Sensor / Accessory",
+      "isMain": false,
+      "color": "#0d9488",
+      "description": "Ray Allen Company POS Series sliding-arm 0-5 kOhm linear potentiometer position sensor (POS-5 = 0.5\", POS-7 = 0.7\", POS-12 = 1.2\" travel) for flaps, trim tabs, cowl flaps, or speed brakes. Drives a Ray Allen RP4/RP3 indicator, Vertical Power VP-X flap position input, or EFIS/EMS general-purpose position input.",
+      "manualRef": "Ray Allen Company POS Series Position Sensors Instructions (Rev 0218) p.1",
+      "connectors": [
+        {
+          "id": "leads-3",
+          "label": "3-Wire Sensor Pigtail",
+          "shortName": "3-Wire",
+          "presetId": "custom",
+          "layout": "single",
+          "gender": "",
+          "side": "left",
+          "partNumber": "POS-12 (1.2\" travel; also POS-5 0.5\" & POS-7 0.7\") 3-wire 24 AWG pigtail",
+          "notes": "CAUTION: Do not force sensor arm into mechanical overtravel. Use 1/8\" piano wire Z-bend or R/C hardware (standard Ray Allen clevises are too large).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ref (+5V/+2.5V)",
+              "awg": "24",
+              "breaker": "",
+              "color": "#f97316",
+              "stripeColor": "",
+              "colorName": "Orange",
+              "notes": "Orange wire \u2014 Top end of internal 5 kOhm potentiometer. Connects to Orange wire of RP4/RP3 Indicator, VP-X J1-19 (+2.5V), Dynon SV-EMS-220 Pin 18 (+5V Aux Out), or Garmin GEA 24 +5V ref."
+            },
+            {
+              "number": "2",
+              "label": "Position Signal",
+              "awg": "24",
+              "breaker": "",
+              "color": "#16a34a",
+              "stripeColor": "",
+              "colorName": "Green",
+              "notes": "Green wire \u2014 Wiper signal output of internal 5 kOhm potentiometer. Connects to Green wire of RP4/RP3 Indicator, VP-X J1-17 Flap Pos Sig, Dynon SV-EMS-220 GP Input, or Garmin GEA 24 GP Input."
+            },
+            {
+              "number": "3",
+              "label": "Sensor Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "#2563eb",
+              "stripeColor": "",
+              "colorName": "Blue",
+              "notes": "Blue wire \u2014 Bottom end of internal 5 kOhm potentiometer. Connects to Blue wire of RP4/RP3 Indicator, VP-X J1-18 Flap Pos GND, or EFIS Sensor Ground."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

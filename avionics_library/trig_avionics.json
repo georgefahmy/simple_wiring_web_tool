@@ -1,0 +1,3235 @@
+{
+  "system": {
+    "id": "trig-avionics",
+    "name": "Trig Avionics (TY91 / TT22 / TX56)",
+    "shortName": "Trig Avionics",
+    "manufacturer": "Trig Avionics",
+    "description": "Trig Avionics TY91/TY92 VHF COM radios, TT21/TT22 Mode S ES transponders, TX56/TX57 Nav/Com, TN72 WAAS GPS, and TMA44/TMA45 audio panels.",
+    "color": "#be123c",
+    "category": "supplemental",
+    "manualTitle": "Trig Avionics TY91/TY92 (00839-00), TT21/TT22 (00560-00), TX56/TX57 (01776-00-01), TN72 (01691-00), TMA44 (01849-00) & TMA45 (01852-00) Installation Manuals",
+    "manualRevision": "TY91/92 Issue AH / TT21/22 Issue AQ / TX56/57 Issue AE / TN72 Issue AI / TMA44 Issue AF / TMA45 Issue AB"
+  },
+  "components": [
+    {
+      "id": "trig-ty91-ty92",
+      "systemId": "trig-avionics",
+      "name": "Trig TY91 / TY92 Remote VHF COM Radio",
+      "shortName": "TY91 / TY92 COM",
+      "subtitle": "Compact Remote 8.33/25 kHz VHF COM Transceiver (6W / 16W)",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#be123c",
+      "description": "Remote-mounted 8.33/25 kHz VHF COM transceiver (TY91 P/N 00882-00-01: 6W, 11-33 VDC; TY92 P/N 00879-00-01: 16W, 22-33 VDC). Controlled via TMAP RS-485 bus by 1 or 2 TC90 control heads (supplies regulated +12V to TC90) or compatible EFIS. Includes built-in 2-place intercom, aux audio, dual PTT, and audio panel interface.",
+      "manualRef": "00839-00 Issue AH: Sec 3.1-3.2 (pp.6-8), Sec 4.4 (p.12), Sec 5.5-5.6 (pp.16-21), Diagrams 1-6 (pp.53-58)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (D25)",
+          "shortName": "DB-25",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male (Mates w/ Female Housing 00866-00, Headshell 00726-00, Sockets 00730-00 / M39029/63-368)",
+          "notes": "25-way D-type interface for power (BOTH pins 24 & 25, 20 AWG, 5A CB; >= 2 ground wires), TMAP1/TMAP2 RS-485 to TC90, TC90 +12V power & Power ON, and audio/mic/PTT.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Speaker Ret",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Speaker Return — Cabin speaker ground return (Sec 5.5.1 p.16, Diagram 2 p.54)."
+            },
+            {
+              "number": "2",
+              "label": "Speaker Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Speaker Out — Drives 4 or 8 ohm cabin speaker rated >= 4W (Sec 5.6.1 p.17). Do not connect when using audio panel (Diagram 6 Note 2)."
+            },
+            {
+              "number": "3",
+              "label": "TMAP1 A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP1A (Bidirectional RS-485) — Connects to TC90 Control Head Pin 2 (TMAPA). Wired internally to TMAP2A (Sec 5.6.2 p.18)."
+            },
+            {
+              "number": "4",
+              "label": "TMAP1 B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP1B (Bidirectional RS-485) — Connects to TC90 Control Head Pin 3 (TMAPB). Wired internally to TMAP2B (Sec 5.6.2 p.18)."
+            },
+            {
+              "number": "5",
+              "label": "RS232 In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS232 In (Reserved / unused on TY91/TY92 radio; GPS SL40 tuning connects to TC90 Pin 6, Table 5.5.1 p.16, Diagram 2 p.54)."
+            },
+            {
+              "number": "6",
+              "label": "RS232 Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS232 Out (Reserved / unused on TY91/TY92 radio; Table 5.5.1 p.16, Diagram 2 p.54)."
+            },
+            {
+              "number": "7",
+              "label": "TMAP2 A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP2A (Bidirectional RS-485) — Parallel TMAP bus A for dual TC90 #2 Pin 2 or echoUAT COM1 (Sec 5.6.2 p.18, Diagram 5 p.57)."
+            },
+            {
+              "number": "8",
+              "label": "TMAP2 B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP2B (Bidirectional RS-485) — Parallel TMAP bus B for dual TC90 #2 Pin 3 or echoUAT COM1 (Sec 5.6.2 p.18, Diagram 5 p.57)."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Connects to TC90 Pin 1 / Pin 10 ground and aircraft ground (Sec 5.6.12 p.21, Diagram 2-3 pp.54-55)."
+            },
+            {
+              "number": "10",
+              "label": "Headphone Ret",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphone Return (Phone Gnd) — Balanced 500 ohm audio return; connects to Audio Panel COM Audio Lo (or ground lug if unbalanced, Diagram 6 Note 1 p.58)."
+            },
+            {
+              "number": "11",
+              "label": "Headphone Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphone Out (Phone Out) — Drives 1-2 sets of 300-600 ohm headphones or 600 ohm Audio Panel COM Audio Hi (Sec 5.6.3 p.18, Diagram 6 p.58)."
+            },
+            {
+              "number": "12",
+              "label": "TC90 Power +12V",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Controller Power Output — Regulated +12 VDC short-circuit-protected supply to TC90 Pin 9 (Power In); powers up to two TC90 controllers, < 1 ohm wire impedance (Sec 5.6.4 p.18, Sec 5.10.1 p.25)."
+            },
+            {
+              "number": "13",
+              "label": "Power ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Power ON Input (Active Low) — Connects to TC90 Pin 8 (Remote ON) to power on TY91/TY92 (Sec 5.6.5 p.18, Diagram 2-3 pp.54-55)."
+            },
+            {
+              "number": "14",
+              "label": "PTT2 Key",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PTT2 Key Input (Active Low < 4V) — Copilot Push-to-Talk key for Microphone 2 (PTT1 has priority; standalone use only, Sec 5.6.6 pp.18-19)."
+            },
+            {
+              "number": "15",
+              "label": "PTT1 Key",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PTT1 Key Input (Active Low < 4V) — Pilot Push-to-Talk / Audio Panel COM Mic Key input (Sec 5.6.6 pp.18-19, Diagram 6 p.58)."
+            },
+            {
+              "number": "16",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved — Do Not Connect (Table 5.5.1 p.17, Diagram 2 p.54)."
+            },
+            {
+              "number": "17",
+              "label": "Intercom Key",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Intercom Key Input (Active Low < 4V) — Remote intercom enable switch, or ground permanently for VOX intercom; standalone use only (Sec 5.6.7 p.19, Diagram 6 Note 2)."
+            },
+            {
+              "number": "18",
+              "label": "TX Interlock",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Transmit Interlock Input (Active Low) — Connect to COM2 Mic Key / PTT in dual-COM installations to prevent squelch breaks (Diagram 6 Note 4 p.58)."
+            },
+            {
+              "number": "19",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power Ground (20 AWG; at least two ground returns must be wired, Sec 5.6.11-5.6.12 pp.20-21, Diagram 2-3 pp.54-55)."
+            },
+            {
+              "number": "20",
+              "label": "Aux Audio In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary Audio Input — Routes alert tones / aux audio to speaker and headphones; standalone use only (Diagram 2 Note 3 p.54, Diagram 6 Note 2)."
+            },
+            {
+              "number": "21",
+              "label": "Mic 2 In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Microphone 2 Input — Copilot aviation electret mic (100 mV into 500 ohm, 12V bias; shielded twisted pair; standalone use only, Sec 5.6.10 p.20)."
+            },
+            {
+              "number": "22",
+              "label": "Ground (Mic)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Microphone 1/2 audio return & shield ground at radio end (Diagram 2 & 6 pp.54, 58)."
+            },
+            {
+              "number": "23",
+              "label": "Mic 1 In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Microphone 1 Input — Pilot mic / Audio Panel COM Mic Audio Hi (100 mV into 500 ohm, 12V bias; shielded twisted pair, Sec 5.6.10 p.20, Diagram 6 p.58)."
+            },
+            {
+              "number": "24",
+              "label": "Power DC 1",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (DC) — TY91: 11-33 VDC (6W carrier); TY92: 22-33 VDC (16W carrier); max 3.2A, 5A CB. BOTH pins 24 & 25 must be wired with 20 AWG (Sec 5.6.11 p.20)."
+            },
+            {
+              "number": "25",
+              "label": "Power DC 2",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (DC) — Parallel power input with Pin 24 to 5A CB (20 AWG required; peak TX current exceeds single pin rating, Sec 5.6.11 p.20)."
+            }
+          ]
+        },
+        {
+          "id": "rf-tnc",
+          "label": "COM Antenna (TNC)",
+          "shortName": "COM TNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "TNC Female 50-Ohm Coax (Mates w/ TNC Plug 00723-00)",
+          "notes": "VHF COM antenna connection (118.000-136.992 MHz, 50 ohm coax).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "COM RF",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "VHF COM Antenna In/Out (TNC, Sec 5.5 p.16, Sec 5.11.3 p.28)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trig-tc90",
+      "systemId": "trig-avionics",
+      "name": "Trig TC90 VHF Radio Controller",
+      "shortName": "TC90 Control Head",
+      "subtitle": "2-1/4\" Panel Control Head for TY91 / TY92 VHF COM",
+      "category": "Switch / Control",
+      "isMain": true,
+      "color": "#be123c",
+      "description": "Compact panel-mount control head (P/N 00857-00-01) for Trig TY91/TY92 VHF COM radio (supports single or dual TC90 installations). Powered exclusively by regulated +12 VDC from TY91/TY92 Pin 12 over TMAP RS-485 bus; includes RS-232 SL40 GPS frequency pre-load input and remote Step/Transfer discrete inputs.",
+      "manualRef": "00839-00 Issue AH: Sec 3.3 (p.9), Sec 4.5 (p.12), Sec 5.7-5.8 (pp.21-23), Diagrams 2-3 & 5 (pp.54-57)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (D15)",
+          "shortName": "DA-15",
+          "presetId": "dsub-15",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "DA-15 Male (Mates w/ Female Housing 00865-00, Headshell 00867-00, Sockets 00730-00 / M39029/63-368)",
+          "notes": "Connects to TY91/TY92 via TMAP A/B (pins 2/3), Remote ON (pin 8 -> TY91 pin 13), +12V Power In (pin 9 <- TY91 pin 12, NEVER aircraft bus), and optional GPS SL40 RS-232 RX (pin 6).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Signal/TMAP ground return to TY91/TY92 Pin 9 (Sec 5.7.1 p.21, Diagram 2-3 pp.54-55)."
+            },
+            {
+              "number": "2",
+              "label": "TMAP A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAPA (Bidirectional RS-485) — Connects to TY91/TY92 Pin 3 (TMAP1A) or Pin 7 (TMAP2A) (Sec 5.8.1 p.22)."
+            },
+            {
+              "number": "3",
+              "label": "TMAP B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAPB (Bidirectional RS-485) — Connects to TY91/TY92 Pin 4 (TMAP1B) or Pin 8 (TMAP2B) (Sec 5.8.1 p.22)."
+            },
+            {
+              "number": "4",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — RS-232 signal ground return (Sec 5.7.1 p.21, Diagram 2 p.54)."
+            },
+            {
+              "number": "5",
+              "label": "RS232 TX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS232 Tx Output — Optional radio status monitoring output (9600 bps, Sec 5.8.2 p.22)."
+            },
+            {
+              "number": "6",
+              "label": "RS232 RX",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS232 Rx Input — Optional GPS/EFIS remote frequency tuning input (Apollo SL40 $PMRRC NMEA protocol at 9600 bps, Sec 5.8.2 p.22)."
+            },
+            {
+              "number": "7",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Common ground (Sec 5.7.1 p.21, Diagram 2 p.54)."
+            },
+            {
+              "number": "8",
+              "label": "Remote ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Remote ON Output — Connected to TC90 Power/Mode switch; wires to TY91/TY92 Pin 13 (Power ON) (Sec 5.8.3 pp.22-23)."
+            },
+            {
+              "number": "9",
+              "label": "Power In +12V",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Power IN — Regulated +12 VDC supplied ONLY by TY91/TY92 Pin 12 (Controller Power). Do NOT connect to aircraft power bus (Sec 5.8.4 p.23)."
+            },
+            {
+              "number": "10",
+              "label": "Power Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Power Ground — Connects to TY91/TY92 Pin 9 / aircraft ground (Sec 5.7.1 p.21, Diagram 2-3 pp.54-55)."
+            },
+            {
+              "number": "11",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved — Do Not Connect (Sec 5.7.1 p.21, Diagram 2 p.54)."
+            },
+            {
+              "number": "12",
+              "label": "Step Button",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Step Button Input (Active Low < 4V) — Optional momentary switch to ground copies next memory frequency to standby (Sec 5.8.5 p.23)."
+            },
+            {
+              "number": "13",
+              "label": "Transfer Btn",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Transfer Button Input (Active Low < 4V) — Optional momentary switch to ground activates active/standby flip-flop (Sec 5.8.6 p.23)."
+            },
+            {
+              "number": "14",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved — Do Not Connect (Sec 5.7.1 p.21, Diagram 2 p.54)."
+            },
+            {
+              "number": "15",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved — Do Not Connect (Sec 5.7.1 p.21, Diagram 2 p.54)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trig-tt21-tt22",
+      "systemId": "trig-avionics",
+      "name": "Trig TT21 / TT22 Mode S ES Transponder",
+      "shortName": "TT21 / TT22 XPDR",
+      "subtitle": "Remote Mode S Extended Squitter (ADS-B Out) Transponder",
+      "category": "Transponder / ADS-B",
+      "isMain": true,
+      "color": "#be123c",
+      "description": "Compact remote-mount 1090 MHz Mode S ES ADS-B Out transponder (TT21 P/N 00675-00-01: Class 2, 125W; TT22 P/N 00745-00-01: Class 1, 250W; 11-33 VDC, 3A CB). Controlled via TMAP RS-485 bus by TC20 control head (supplies 6.5V to TC20) or compatible EFIS, and accepts WAAS GPS position (TN72 / Garmin / NMEA) on RS-232 Pin 5.",
+      "manualRef": "00560-00 Issue AQ: Sec 3.1-3.2 (pp.5-7), Sec 4.4 (p.10), Sec 5.5-5.6 (pp.14-18), Sec 14 (p.60)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (D25)",
+          "shortName": "DB-25",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "DB-25 Female (Mates w/ Male Housing 00728-00, Headshell 00726-00, Pins 00729-00)",
+          "notes": "25-way D-type interface for 11-33 VDC power (Pin 15, 3A CB — NOT reverse-polarity protected!), TMAP1/TMAP2 RS-485 to TC20, TC20 6.5V power & Power ON, TN72/WAAS GPS RS-232 In (Pin 5), TIS Out (Pin 7), and Mutual Suppression (Pin 18).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — TMAP1 / common ground (Sec 5.5.1 p.14, Sec 14 p.60)."
+            },
+            {
+              "number": "2",
+              "label": "TMAP1 A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP1A (Bidirectional RS-485) — Connects to TC20 Pin 2 (TMAPA) or compatible EFIS/echoUAT TMAP bus (Sec 5.6.2 p.16)."
+            },
+            {
+              "number": "3",
+              "label": "TMAP1 B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP1B (Bidirectional RS-485) — Connects to TC20 Pin 3 (TMAPB) or compatible EFIS/echoUAT TMAP bus (Sec 5.6.2 p.16)."
+            },
+            {
+              "number": "4",
+              "label": "Ground (GPS)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — GPS Position In RS-232 ground return (connects to TN72 Pin 5 Ground per TN72 Sec 13 p.29, TT22 Sec 14 p.60)."
+            },
+            {
+              "number": "5",
+              "label": "GPS Pos In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "GPS Position In (RS-232 Input, 4800/9600/19200/38400 bps) — Connects to TN72 Pin 7 (Position Out, 9600 bps) or WAAS GPS (Aviation, NMEA $GPRMC, Garmin ADS-B+, Freeflight, Trig ADS-B/TN72, Sec 5.6.9 p.18)."
+            },
+            {
+              "number": "6",
+              "label": "Ground (TIS)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — TIS Traffic Out RS-232 ground return (Sec 14 p.60)."
+            },
+            {
+              "number": "7",
+              "label": "TIS Traffic Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TIS Traffic Out (RS-232 Output) — Outputs Mode S uplinked TIS traffic (Trig proprietary or Garmin handheld 495/496/695/696 protocol, Sec 5.6.10 p.18)."
+            },
+            {
+              "number": "8",
+              "label": "TMAP2 A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP2A (Bidirectional RS-485) — Identical alternate TMAP pair A; connects to TC20 Pin 2 (TMAPA) (Sec 5.6.2 p.16, Sec 14 p.60)."
+            },
+            {
+              "number": "9",
+              "label": "TMAP2 B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAP2B (Bidirectional RS-485) — Identical alternate TMAP pair B; connects to TC20 Pin 3 (TMAPB) (Sec 5.6.2 p.16, Sec 14 p.60)."
+            },
+            {
+              "number": "10",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — TC20 ground return (connects to TC20 Pin 1/6, Sec 14 p.60)."
+            },
+            {
+              "number": "11",
+              "label": "TC20 Power 6.5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Controller Power Output — Short-circuit-protected 6.5 VDC supply to TC20 Pin 8 (Power). No fuse required (Sec 5.6.4 p.16, Sec 14 p.60)."
+            },
+            {
+              "number": "12",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — TC20 power ground return (connects to TC20 Pin 9, Sec 14 p.60)."
+            },
+            {
+              "number": "13",
+              "label": "Power ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Power ON Input (Active Low) — Connects to TC20 Pin 7 (Remote ON) to switch TT21/TT22 on (Sec 5.6.3 p.16, Sec 14 p.60)."
+            },
+            {
+              "number": "14",
+              "label": "Power Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power Ground — Wire multiple ground pins especially on composite airframes (Sec 5.6.1 pp.15-16, Sec 14 p.60)."
+            },
+            {
+              "number": "15",
+              "label": "Power 11-33V",
+              "awg": "22",
+              "breaker": "3A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "11-33V DC Power Input (TT21: 5W typ @ 14V, 125W TX; TT22: 6W typ @ 14V, 250W TX). 3A circuit breaker required. WARNING: Not reverse-polarity protected (Sec 5.6.1 pp.15-16)."
+            },
+            {
+              "number": "16",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved — Do Not Connect (Sec 5.5.1 p.15, Sec 14 p.60)."
+            },
+            {
+              "number": "17",
+              "label": "Ext Standby In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Standby Input (Active Low < 4V) — Places transponder in Standby mode for dual-transponder switching (Sec 5.6.8 pp.17-18)."
+            },
+            {
+              "number": "18",
+              "label": "Mutual Suppress",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Mutual Suppression I/O — ARINC suppression bus (~24V driven on TX, >10V input active) shared with DME / TCAS / second transponder (Sec 5.6.5 pp.16-17)."
+            },
+            {
+              "number": "19",
+              "label": "Squat Switch In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Squat Switch Input (Configurable active low/high, <4V threshold) — Automatic Airborne/Ground switching; leave NC if ADS-B GPS determines air/ground (Sec 5.6.7 p.17)."
+            },
+            {
+              "number": "20",
+              "label": "Ident Switch In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ident Switch Input (Active Low < 4V) — Momentary remote IDENT switch to ground (Sec 5.6.6 p.17, Sec 14 p.60)."
+            },
+            {
+              "number": "21",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved / NC (Sec 5.5.1 p.15, Sec 14 p.60)."
+            },
+            {
+              "number": "22",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved / NC (Sec 5.5.1 p.15, Sec 14 p.60)."
+            },
+            {
+              "number": "23",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved / NC (Sec 5.5.1 p.15, Sec 14 p.60)."
+            },
+            {
+              "number": "24",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved / NC (Sec 5.5.1 p.15, Sec 14 p.60)."
+            },
+            {
+              "number": "25",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved / NC (Sec 5.5.1 p.15, Sec 14 p.60)."
+            }
+          ]
+        },
+        {
+          "id": "rf-tnc",
+          "label": "XPDR Antenna (TNC)",
+          "shortName": "XPDR TNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "TNC Female 50-Ohm Coax (Mates w/ TNC Plug 00723-00)",
+          "notes": "1090/1030 MHz transponder antenna connection (max 1.5 dB cable loss, Sec 3.1-3.2 pp.5-6).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "XPDR RF",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "1090/1030 MHz Transponder Antenna (TNC, Sec 5.5 p.14, Sec 14 p.60)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trig-tc20",
+      "systemId": "trig-avionics",
+      "name": "Trig TC20 Transponder Controller",
+      "shortName": "TC20 Control Head",
+      "subtitle": "2-1/4\" Panel Control Head w/ TSO-C88b Altitude Encoder",
+      "category": "Switch / Control",
+      "isMain": true,
+      "color": "#be123c",
+      "description": "Compact panel-mount control head (P/N 00649-00) for Trig TT21/TT22 Mode S transponders with integrated TSO-C88b pressure altitude encoder (-1000 to 35,000 ft). Powered exclusively by 6.5 VDC from TT21/TT22 Pin 11 over TMAP RS-485 bus, and outputs 9600 bps Icarus/Garmin RS-232 pressure altitude on Pin 4.",
+      "manualRef": "00560-00 Issue AQ: Sec 3.3 (p.7), Sec 4.4 (p.10), Sec 5.7-5.8 (pp.19-20), Sec 14 (p.60)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (D9)",
+          "shortName": "DE-9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "left",
+          "partNumber": "DE-9 Male (Mates w/ Female Housing 00727-00, Headshell 00725-00, Sockets 00730-00)",
+          "notes": "Connects to TT21/TT22 via TMAP A/B (pins 2/3), Remote ON (pin 7 -> TT22 pin 13), +6.5V Power (pin 8 <- TT22 pin 11, NEVER aircraft bus), plus RS-232 Altitude Out (pin 4).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Signal/TMAP ground to TT21/TT22 Pin 10/1 (Sec 5.7.1 p.19, Sec 14 p.60)."
+            },
+            {
+              "number": "2",
+              "label": "TMAP A",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAPA (Bidirectional RS-485) — Connects to TT21/TT22 Pin 2 (TMAP1A) or Pin 8 (TMAP2A) (Sec 5.8.1 p.20, Sec 14 p.60)."
+            },
+            {
+              "number": "3",
+              "label": "TMAP B",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "TMAPB (Bidirectional RS-485) — Connects to TT21/TT22 Pin 3 (TMAP1B) or Pin 9 (TMAP2B) (Sec 5.8.1 p.20, Sec 14 p.60)."
+            },
+            {
+              "number": "4",
+              "label": "Altitude Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Altitude Out (RS-232 Output, 9600 bps Icarus / Garmin serial altitude format) — Outputs integrated TSO-C88b encoder pressure altitude to GPS/EFIS (Sec 5.8.2 p.20)."
+            },
+            {
+              "number": "5",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved Input — Do Not Connect (Sec 5.7.1 p.19)."
+            },
+            {
+              "number": "6",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Signal/common ground (connects to TT21/TT22 Pin 10, Sec 14 p.60)."
+            },
+            {
+              "number": "7",
+              "label": "Remote ON",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Remote ON Output — Directly from TC20 Power/Mode switch to TT21/TT22 Pin 13 (Power ON) (Sec 5.8.3 p.20, Sec 14 p.60)."
+            },
+            {
+              "number": "8",
+              "label": "Power +6.5V",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Power Input — 6.5 VDC supplied ONLY by TT21/TT22 Pin 11 (Controller Power). Do NOT connect to aircraft power (Sec 5.8.4 p.20)."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Power ground return to TT21/TT22 Pin 12 (Sec 14 p.60)."
+            }
+          ]
+        },
+        {
+          "id": "static",
+          "label": "Static Port",
+          "shortName": "Static",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "5 mm ID EPDM Hose Port (Tubing 00731-00, T-Piece 00732-00, Adapters 00733-00)",
+          "notes": "Static pressure line connection for TC20 internal TSO-C88b altitude encoder (Sec 4.4 p.10, Sec 14 p.60).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Static",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Static Pressure Line — Feeds internal TSO-C88b altitude encoder (Sec 14 p.60)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trig-tx56-tx57",
+      "systemId": "trig-avionics",
+      "name": "Trig TX56 / TX57 Slimline Nav/Com",
+      "shortName": "TX56 / TX57 Nav/Com",
+      "subtitle": "Slimline VHF COM (10W/16W) + VOR / LOC / Glideslope NAV",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#be123c",
+      "description": "Slimline panel-mount Nav/Com transceiver combining 8.33/25 kHz VHF COM (TX56/56A: 10W 11-33 VDC, P/N 01576-00-01 / 01954-00-01; TX57/57A: 16W 22-33 VDC, P/N 01578-00-01 / 01956-00-01) with VOR/LOC/Glideslope NAV receiver, built-in 2-place stereo intercom, RS-232 EFIS/GPS interface (SL30 protocol), analog CDI/OBS resolver outputs, and King serial DME channeling.",
+      "manualRef": "01776-00-01 Issue AE: Sec 3.5-3.8 (pp.9-11), Sec 4.5 (p.16), Sec 5.4 (pp.20-28), Sec 13 Figs 1-5 (pp.77-81)",
+      "connectors": [
+        {
+          "id": "com-d25",
+          "label": "COM Connector (D25)",
+          "shortName": "COM D25",
+          "presetId": "dsub-25",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DB-25 Male on unit (Mates w/ Tray Female Receptacle 00866-00, Sockets 00730-00 / M39029/63-368 in Kit 02126-00)",
+          "notes": "25-way COM/audio/serial connector. Wire BOTH power pins 13 & 25 (20 AWG, 5A CB) and >= 2 grounds (pins 4 & 9, 20 AWG). Use 22 AWG shielded cable for all audio signals; terminate shields at mounting tray ground studs.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Speaker Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Speaker Out — Cabin speaker output (standalone installation without audio panel, Sec 5.4.1 p.20, Fig 2 p.78)."
+            },
+            {
+              "number": "2",
+              "label": "HP 1 Left Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphone 1 Left Out — Pilot stereo headphone left (short L+R at TX56 end for mono; standalone use, Sec 5.4.1 p.20, Sec 5.4.6-5.4.7 pp.26-27)."
+            },
+            {
+              "number": "3",
+              "label": "HP 1 Right Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphone 1 Right Out — Pilot stereo headphone right (dual watch secondary routed right, Sec 5.4.6 p.27)."
+            },
+            {
+              "number": "4",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Ground / Audio Ground Reference — Connects to aircraft ground and mounting tray ground studs (20 AWG power ground, Fig 1-2 & 5 pp.77-81)."
+            },
+            {
+              "number": "5",
+              "label": "HP 2 Left Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphone 2 Left Out — Copilot stereo headphone left (standalone installation, Fig 2 p.78)."
+            },
+            {
+              "number": "6",
+              "label": "HP 2 Right Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Headphone 2 Right Out — Copilot stereo headphone right (standalone installation, Fig 2 p.78)."
+            },
+            {
+              "number": "7",
+              "label": "Mono Audio Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Mono Audio Out — COM receiver audio output to Audio Panel COM Audio Hi (22 AWG shielded cable; Fig 1 p.77, Fig 5 p.81)."
+            },
+            {
+              "number": "8",
+              "label": "Lighting Bus In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Lighting Bus In — Connects to aircraft 14V or 28V lighting dimmer bus for switch backlighting (Sec 2.2 p.4, Fig 1 p.77)."
+            },
+            {
+              "number": "9",
+              "label": "Ground",
+              "awg": "20",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power Ground — Wire BOTH pins 4 & 9 with 20 AWG to aircraft ground (Sec 5.4.5 p.25, Fig 1 p.77)."
+            },
+            {
+              "number": "10",
+              "label": "TX Interlock In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Transmit Interlock In — Connect to COM2 PTT / Mic Key in dual-COM installations (Sec 5.4.1 p.20)."
+            },
+            {
+              "number": "11",
+              "label": "RS232 Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS232 Out — Serial output to MFD/EFIS/GPS (SL30 / Trig remote protocol; 24 AWG shielded, Fig 1 p.77)."
+            },
+            {
+              "number": "12",
+              "label": "RS232 In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS232 In — Serial input from MFD/EFIS/GPS for remote COM/NAV frequency tuning (SL30 protocol; 24 AWG shielded, Sec 2.2 p.4, Fig 1 p.77)."
+            },
+            {
+              "number": "13",
+              "label": "Power DC 1",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (DC) — TX56/56A: 11-33 VDC (10W, 4.2A max @ 14V); TX57/57A: 22-33 VDC (16W, 3.8A max @ 28V). 5A CB; wire BOTH pins 13 & 25 with 20 AWG (Sec 5.4.5 p.25, Fig 1 p.77)."
+            },
+            {
+              "number": "14",
+              "label": "Aux Audio In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary Audio Input — Alert tones / ident routed to headphones & speaker (not routed to Mono Audio Out, Sec 2.2 p.5, Fig 2 p.78)."
+            },
+            {
+              "number": "15",
+              "label": "Music Left In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music Audio Left In — Stereo music left channel input (standalone intercom mode, Sec 2.2 p.5, Sec 5.4.1 p.20)."
+            },
+            {
+              "number": "16",
+              "label": "Music Right In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music Audio Right In — Stereo music right channel input (standalone intercom mode, Sec 5.4.1 p.20)."
+            },
+            {
+              "number": "17",
+              "label": "Ground (Audio)",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Ground — Audio signal ground return (connects to mounting tray ground studs & audio panel COM Audio Lo / Mic Lo, Fig 1-2 & 5 pp.77-81)."
+            },
+            {
+              "number": "18",
+              "label": "Mic 1 In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Microphone 1 Input — Pilot mic (standalone) OR Audio Panel COM Mic Audio Hi (22 AWG shielded cable, Fig 1 & 5 pp.77, 81)."
+            },
+            {
+              "number": "19",
+              "label": "Mic 2 In",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Microphone 2 Input — Copilot mic (standalone installation, Fig 2 p.78)."
+            },
+            {
+              "number": "20",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved Input — Do Not Connect (Sec 5.4.1 p.21)."
+            },
+            {
+              "number": "21",
+              "label": "Remote FlipFlop",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Remote Flip-Flop Input (Active Low) — Optional momentary switch to ground swaps active/standby COM frequency (Sec 2.2 p.4, Fig 1 p.77)."
+            },
+            {
+              "number": "22",
+              "label": "Intercom Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Intercom Key Input (Active Low) — Ground to enable built-in 2-place intercom, or wire to intercom PTT switch; leave NC to disable (Fig 2 Note 2 p.78)."
+            },
+            {
+              "number": "23",
+              "label": "PTT1",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PTT1 Input (Active Low) — Pilot PTT (standalone) OR Audio Panel COM Mic Key (Fig 1 & 5 pp.77, 81)."
+            },
+            {
+              "number": "24",
+              "label": "PTT2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "PTT2 Input (Active Low) — Copilot PTT (standalone installation, Fig 2 p.78)."
+            },
+            {
+              "number": "25",
+              "label": "Power DC 2",
+              "awg": "20",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (DC) — Parallel COM power input with Pin 13 to 5A CB (20 AWG required, Sec 5.4.5 p.25, Fig 1 p.77)."
+            }
+          ]
+        },
+        {
+          "id": "nav-hd44",
+          "label": "NAV Connector (HD44)",
+          "shortName": "NAV HD44",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "HD-44 Male on unit (Mates w/ Tray Female Receptacle 02007-00, Sockets 02006-00 / M39029/57-354 in Kit 02126-00)",
+          "notes": "44-way high-density NAV connector for NAV power (Pin 1, 22 AWG, 3A CB), NAV Audio (pins 4/5), analog CDI/GS deviation & flags, VOR/LOC composite, OBS resolver, and King serial DME channeling.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Nav Power DC",
+              "awg": "22",
+              "breaker": "3A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (DC) — NAV receiver power (11-33 VDC TX56 / 22-33 VDC TX57; 140 mA typ @ 14V). 3A CB, 22 AWG (can share CB with COM or separate; COM power must also be on for NAV to operate, Sec 5.4.5 p.26, Fig 1 p.77)."
+            },
+            {
+              "number": "2",
+              "label": "Reserved In",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved Input (Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "3",
+              "label": "Reserved Out",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved Output (Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "4",
+              "label": "Nav Audio Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav Audio Output (VOR/LOC ident & voice, min 40 mW into 600 ohm) — Connects to Audio Panel NAV Audio Hi (22 AWG shielded, Fig 1 & 5 pp.77, 81)."
+            },
+            {
+              "number": "5",
+              "label": "Nav Audio GND",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav Audio Ground — Connects to Audio Panel NAV Audio Lo (Fig 1 & 5 pp.77, 81)."
+            },
+            {
+              "number": "6",
+              "label": "Nav Right +",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav Right+ Output — CDI lateral deviation +RIGHT (+/- 90 mV / 150 mV std deflection, Fig 1 p.77)."
+            },
+            {
+              "number": "7",
+              "label": "Nav Left -",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav Left- Output — CDI lateral deviation +LEFT (Fig 1 p.77)."
+            },
+            {
+              "number": "8",
+              "label": "GS Up +",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Glideslope Up+ Output — CDI vertical glideslope deviation +UP (+/- 78 mV std deflection, Fig 1 p.77)."
+            },
+            {
+              "number": "9",
+              "label": "GS Down -",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Glideslope Down- Output — CDI vertical glideslope deviation +DOWN (Fig 1 p.77)."
+            },
+            {
+              "number": "10",
+              "label": "To/From Flag +",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "To/From Flag + Output — CDI +TO indication (Fig 1 p.77)."
+            },
+            {
+              "number": "11",
+              "label": "To/From Flag -",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "To/From Flag - Output — CDI +FROM indication (Fig 1 p.77)."
+            },
+            {
+              "number": "12",
+              "label": "Nav Valid +",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav Valid Flag + Output — CDI +VOR/LOC VALID flag (Fig 1 p.77)."
+            },
+            {
+              "number": "13",
+              "label": "Nav Valid GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav Valid Flag Ground — CDI -VOR/LOC VALID flag return (Fig 1 p.77)."
+            },
+            {
+              "number": "14",
+              "label": "VOR/LOC Comp",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "VOR/LOC Composite Output (0.5 V RMS VOR / 0.39 V RMS LOC into 1 kohm) — For converter-type CDI indicators (Sec 3.2-3.3 p.8, Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "15",
+              "label": "Composite GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Composite Ground — Return for VOR/LOC Composite Output (Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "16",
+              "label": "Switched PWR",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Switched Power Output (500 mA max) — Switched DC output for external indicator/accessory (add load to NAV CB sizing, Sec 5.4.2 p.22, Sec 5.4.5 p.26)."
+            },
+            {
+              "number": "17",
+              "label": "Power Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "NAV Power Ground — 22 AWG to aircraft ground (Fig 1 p.77)."
+            },
+            {
+              "number": "18",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground (Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "19",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground (Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "20",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground (Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "21",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground (Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "22",
+              "label": "Power Ctrl 50mA",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Power Control Output (50 mA max, Sec 5.4.2 p.22)."
+            },
+            {
+              "number": "23",
+              "label": "RNAV Mode",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RNAV Mode Input — Used with King serial DME channeling (Sec 5.4.2 p.23, Fig 4 p.80)."
+            },
+            {
+              "number": "24",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved Input (Sec 5.4.2 p.23)."
+            },
+            {
+              "number": "25",
+              "label": "GS Valid +",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "GS Valid + Output — CDI +GLIDESLOPE VALID flag (Fig 1 p.77)."
+            },
+            {
+              "number": "26",
+              "label": "GS Valid GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "GS Valid Ground — CDI -GLIDESLOPE VALID flag return (Fig 1 p.77)."
+            },
+            {
+              "number": "27",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground (Sec 5.4.2 p.23)."
+            },
+            {
+              "number": "28",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground (Sec 5.4.2 p.23)."
+            },
+            {
+              "number": "29",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground (Sec 5.4.2 p.23)."
+            },
+            {
+              "number": "30",
+              "label": "System Ground",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "System Ground — Indicator/Back-course annunciator ground return (Fig 1 p.77)."
+            },
+            {
+              "number": "31",
+              "label": "ILS Energise",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ILS Energise Output — Active when tuned to localizer/ILS frequency (Sec 5.4.2 p.23)."
+            },
+            {
+              "number": "32",
+              "label": "Back-Course Ann",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Back-course Annunciator Output — External BC annunciator drive (Fig 1 p.77)."
+            },
+            {
+              "number": "33",
+              "label": "Nav Superflag",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav Superflag Output — High-current VOR/LOC valid superflag output (Sec 5.4.2 p.23)."
+            },
+            {
+              "number": "34",
+              "label": "GS Superflag",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Glideslope Superflag Output — High-current GS valid superflag output (Sec 5.4.2 p.23)."
+            },
+            {
+              "number": "35",
+              "label": "DME Data",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "DME Data Output — King panel-mount serial DME (KN62/62A/64 Pin 13, Fig 4 p.80)."
+            },
+            {
+              "number": "36",
+              "label": "DME Clock",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "DME Clock Output — King panel-mount serial DME (KN62/62A/64 Pin 14, Fig 4 p.80)."
+            },
+            {
+              "number": "37",
+              "label": "RNAV Chan Req",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RNAV Channel Request Input — King serial DME (KN62/62A/64 Pin L, Fig 4 p.80)."
+            },
+            {
+              "number": "38",
+              "label": "DME Common",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "DME Common Input — King serial DME (KN62/62A/64 Pin C, Fig 4 p.80)."
+            },
+            {
+              "number": "39",
+              "label": "OBS Rotor H",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OBS H Output — OBS Resolver Rotor H (Fig 1 p.77)."
+            },
+            {
+              "number": "40",
+              "label": "OBS Rotor C GND",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OBS C - Ground — OBS Resolver Rotor C return (Fig 1 p.77)."
+            },
+            {
+              "number": "41",
+              "label": "OBS Stator F",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OBS F Input — OBS Resolver Stator F (Fig 1 p.77)."
+            },
+            {
+              "number": "42",
+              "label": "OBS Stator G",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OBS G Input — OBS Resolver Stator G (Fig 1 p.77)."
+            },
+            {
+              "number": "43",
+              "label": "OBS Stator D",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OBS D Input — OBS Resolver Stator D (Fig 1 p.77)."
+            },
+            {
+              "number": "44",
+              "label": "OBS Stator E",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "OBS E Input — OBS Resolver Stator E (Fig 1 p.77)."
+            }
+          ]
+        },
+        {
+          "id": "com-bnc",
+          "label": "COM Antenna (BNC)",
+          "shortName": "COM BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "BNC Female Blind-Mate Adapter (P/N 01410-00)",
+          "notes": "VHF COM antenna connection (118.000-136.992 MHz, 50 ohm coax, Sec 5.4 p.20, Fig 1 p.77).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "COM RF",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "VHF COM Antenna (BNC, Fig 1 p.77)."
+            }
+          ]
+        },
+        {
+          "id": "nav-bnc",
+          "label": "NAV Antenna (BNC)",
+          "shortName": "NAV BNC",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "BNC Female Blind-Mate Adapter (P/N 01410-00)",
+          "notes": "Combined VOR/LOC/Glideslope antenna input (use diplexer RAMI AV-570 / Comant CI 507 if separate VOR & GS antennas, Fig 3 p.79).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "NAV RF In",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "VOR/LOC/Glideslope Antenna Input (BNC, Fig 1 & 3 pp.77, 79)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trig-tn72",
+      "systemId": "trig-avionics",
+      "name": "Trig TN72 WAAS GPS Position Source",
+      "shortName": "TN72 WAAS GPS",
+      "subtitle": "Compact TSO-C199 / C145 WAAS GPS Receiver for ADS-B Out",
+      "category": "Navigation",
+      "isMain": true,
+      "color": "#0284c7",
+      "description": "Compact remote-mount WAAS GPS position source (P/N 01655-00-01; Install Kit 01690-00) providing 9600 bps RS-232 Trig/NMEA position data directly to Trig TT21/TT22 or TT31 Mode S ES transponders for ADS-B Out compliance (11-33 VDC, 1A CB).",
+      "manualRef": "01691-00 Issue AI: Sec 4.1-4.2 (p.10), Sec 5.4-5.6 (pp.13-14), Sec 13 (p.29)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "Main Connector (D9)",
+          "shortName": "DE-9",
+          "presetId": "dsub-9",
+          "layout": "dual-dsub",
+          "gender": "male",
+          "side": "right",
+          "partNumber": "DE-9 Male (Mates w/ Female Housing 00727-00, Headshell 00725-00, Sockets 00730-00 / M39029/63-368)",
+          "notes": "11-33 VDC power (Pin 1, 1A min CB; Pin 2 Ground) and 9600 bps RS-232 GPS Position Out (Pin 7 -> TT21/TT22 Pin 5; Pin 5 Signal Ground -> TT21/TT22 Pin 4).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Power 11-33V",
+              "awg": "22",
+              "breaker": "1A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Power 11-33 VDC Input — Protected by 1A minimum circuit breaker (Sec 5.5.1 p.13, Sec 13 p.29)."
+            },
+            {
+              "number": "2",
+              "label": "Power Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power Ground (Sec 5.4.1 p.13, Sec 13 p.29)."
+            },
+            {
+              "number": "3",
+              "label": "1PPS RS422 A",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "One PPS RS-422 A Output — Synchronized 1 pulse-per-second output (not used in Trig transponders, Sec 5.5.3 p.14)."
+            },
+            {
+              "number": "4",
+              "label": "1PPS RS422 B",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "One PPS RS-422 B Output — Synchronized 1 pulse-per-second output (not used in Trig transponders, Sec 5.5.3 p.14)."
+            },
+            {
+              "number": "5",
+              "label": "Signal Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS-232 Signal Ground — Connects to TT21/TT22 Pin 4 Ground (or TT31 Pin A, Sec 13 p.29)."
+            },
+            {
+              "number": "6",
+              "label": "RS232 Ctrl In",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "RS232 Control Input — Not used in normal operation (Sec 5.5.2 p.14)."
+            },
+            {
+              "number": "7",
+              "label": "Position Out",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Position Out (RS-232 Output, 9600 bps Trig/NMEA ADS-B protocol) — Connects to TT21/TT22 Pin 5 (GPS Position In) or TT31 Primary Pin 7 / Secondary Pin 3 (Sec 5.5.2 p.13, Sec 13 p.29)."
+            },
+            {
+              "number": "8",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved / NC (Sec 5.4.1 p.13, Sec 13 p.29)."
+            },
+            {
+              "number": "9",
+              "label": "Reserved",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Reserved / NC (Sec 5.4.1 p.13, Sec 13 p.29)."
+            }
+          ]
+        },
+        {
+          "id": "gps-qma",
+          "label": "GPS Antenna (QMA)",
+          "shortName": "GPS QMA",
+          "presetId": "port-1",
+          "layout": "single",
+          "gender": "female",
+          "side": "left",
+          "partNumber": "QMA Coax Receptacle (Mates w/ QMA Plug 01697-00)",
+          "notes": "Active WAAS GPS antenna connection (max 10 dB cable + connector loss, Sec 5.4 p.13, Sec 5.8 p.15).",
+          "pins": [
+            {
+              "number": "1",
+              "label": "GPS RF In",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Active WAAS GPS Antenna Input (QMA, Sec 5.4 p.13)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trig-tma44",
+      "systemId": "trig-avionics",
+      "name": "Trig TMA44 Audio Panel & Marker Beacon",
+      "shortName": "TMA44 Audio Panel",
+      "subtitle": "4-Place Mono Audio Selector Panel, Intercom & Marker Beacon",
+      "category": "Radio / Audio",
+      "isMain": false,
+      "color": "#be123c",
+      "description": "Compact 4-place monaural audio selector panel with integrated 75 MHz marker beacon receiver and 4-place intercom (P/N 01861-00-01; Install Kit 250-604-0100; Tray 430-890-0040). Supports COM1/COM2, NAV1/NAV2, ADF, DME, AUX, 2 unswitched inputs, 2 music inputs, COM swap, and 14/28 VDC (2A CB; 28V requires supplied 15 ohm 15W dropping resistor P/N 701-015-1501).",
+      "manualRef": "01849-00 Issue AF: Sec 3 (pp.3-4), Sec 4.1-4.2 (pp.6-7), Sec 5.3.3-5.3.11 (pp.14-18), App B-C (pp.36, 38)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Main (HD44)",
+          "shortName": "J1 HD44",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on unit (Mates w/ Tray HD-44 Male Kit 120-891-2045)",
+          "notes": "Single 44-pin high-density connector carrying all COM/NAV/intercom/music/unswitched audio, 75 MHz marker antenna (pins 15/30), power (Pin 43, 2A CB, 22 AWG twisted pair w/ Pin 29), and dimming (Pin 41). Ground all audio cable shields at audio panel solder lug only.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Mic Audio Hi (shielded twisted pair, shield grounded at audio panel only, Sec 5.3.3 p.14, App C p.38)."
+            },
+            {
+              "number": "2",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Mic Audio Hi (connected to pilot mic jack ring; fail-safe to COM1, App C p.38)."
+            },
+            {
+              "number": "3",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 1 Mic Audio Hi (Sec 5.3.3 p.14, App C p.38)."
+            },
+            {
+              "number": "4",
+              "label": "COM1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Mic Audio Output — Connects to COM1 Mic In (e.g. TY91 Pin 23, TX56 Pin 18, App C p.38)."
+            },
+            {
+              "number": "5",
+              "label": "COM1 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Mic Key Output (Active Low) — Connects to COM1 PTT1 (e.g. TY91 Pin 15, TX56 Pin 23, App C p.38)."
+            },
+            {
+              "number": "6",
+              "label": "COM1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Audio Input Hi — Connects to COM1 Audio Out (e.g. TY91 Pin 11, TX56 Pin 7, App C p.38)."
+            },
+            {
+              "number": "7",
+              "label": "Unswitched 1 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched 1 Hi — Unswitched, unmuted audio alert input (present in pilot headset in fail-safe mode, App C Note 10 p.38)."
+            },
+            {
+              "number": "8",
+              "label": "NAV1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav 1 Audio Input Hi — Connects to NAV1 Audio Out (e.g. TX56 Nav Pin 4, App C p.38)."
+            },
+            {
+              "number": "9",
+              "label": "Music 1 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 1 Entertainment Input Hi (monaural, >50 dB smooth fade mute, Sec 5.3.2 p.12, App C p.38)."
+            },
+            {
+              "number": "10",
+              "label": "Pilot Phones Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Headphone Output Hi (150-1000 ohm mono, 45 mW, Sec 3 p.4, App C p.38)."
+            },
+            {
+              "number": "11",
+              "label": "COM Swap",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Swap Mode Input — Momentary NO switch to airframe ground switches between COM1 and COM2 (Sec 5.3.7 p.16, App C p.38)."
+            },
+            {
+              "number": "12",
+              "label": "Blue Lamp Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Outer Marker Blue Lamp Output (+7.0 +/- 4 VDC active, 125 mA max, Sec 3 p.4, App C Note 8 p.38)."
+            },
+            {
+              "number": "13",
+              "label": "Amber Lamp Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Middle Marker Amber Lamp Output (+7.0 +/- 4 VDC active, 125 mA max, App C Note 8 p.38)."
+            },
+            {
+              "number": "14",
+              "label": "Speaker Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Speaker Ground / Low return (4 ohm speaker, App C p.38)."
+            },
+            {
+              "number": "15",
+              "label": "Marker Ant",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "75 MHz Marker Beacon Antenna center conductor (RG-58A/U coax, VSWR < 1.5:1, App C p.38)."
+            },
+            {
+              "number": "16",
+              "label": "Copilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Mic Audio Low return (App C p.38)."
+            },
+            {
+              "number": "17",
+              "label": "Pilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Mic Audio Low return (App C p.38)."
+            },
+            {
+              "number": "18",
+              "label": "Pass 1 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 1 Mic Audio Low return (App C p.38)."
+            },
+            {
+              "number": "19",
+              "label": "Pass 2 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 2 Mic Audio Low return (App C p.38)."
+            },
+            {
+              "number": "20",
+              "label": "COM1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Audio Low return — Connects to COM1 Audio Lo (e.g. TY91 Pin 10, TX56 Pin 17, App C p.38)."
+            },
+            {
+              "number": "21",
+              "label": "COM2 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Mic Key Output (Active Low) — Connects to COM2 PTT1 (App C p.38)."
+            },
+            {
+              "number": "22",
+              "label": "Unswitched 2 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched 2 Hi — Unswitched, unmuted audio alert input (return on Pin 24, App C Note 10 & 12 p.38)."
+            },
+            {
+              "number": "23",
+              "label": "NAV2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav 2 Audio Input Hi (return on Pin 24, App C p.38)."
+            },
+            {
+              "number": "24",
+              "label": "Audio Low",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Common Receiver Audio Low — Return for NAV1, NAV2, ADF, DME, AUX, Unswitched 1/2, Music 1/2, and headphones/COM mic returns (App C Note 12 p.38)."
+            },
+            {
+              "number": "25",
+              "label": "Music 2 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 2 Entertainment Input Hi (Sec 5.3.2 p.12, App C p.38)."
+            },
+            {
+              "number": "26",
+              "label": "Copilot Phn Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Headphone Output Hi (150-1000 ohm mono, App C p.38)."
+            },
+            {
+              "number": "27",
+              "label": "MM Sense Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Middle Marker Sense Output — Active high (+4.7 +/- 0.5 VDC) during Middle Marker acquisition for autopilot use (Sec 3 p.4, Sec 5.3.10 p.18)."
+            },
+            {
+              "number": "28",
+              "label": "Marker Low",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Marker Sense / Lamp Low return (Sec 5.3.10 p.18, App C p.38)."
+            },
+            {
+              "number": "29",
+              "label": "Airframe Ground",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Airframe Ground (22 AWG twisted pair w/ Pin 43 Power; connect shield ground solder lug to Pin 29, Sec 5.3.6 p.15, App C Note 13 p.38)."
+            },
+            {
+              "number": "30",
+              "label": "Marker Ant GND",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "75 MHz Marker Beacon Antenna coax shield ground (RG-58A/U, App C p.38)."
+            },
+            {
+              "number": "31",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Mic PTT Input (Active Low, Sec 5.3.4 p.15, App C p.38)."
+            },
+            {
+              "number": "32",
+              "label": "Pilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Mic PTT Input (Active Low, Sec 5.3.4 p.15, App C p.38)."
+            },
+            {
+              "number": "33",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 2 Mic Audio Hi (Sec 5.3.3 p.14, App C p.38)."
+            },
+            {
+              "number": "34",
+              "label": "COM2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Mic Audio Output — Connects to COM2 Mic In (App C p.38)."
+            },
+            {
+              "number": "35",
+              "label": "COM2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Audio Low return — Connects to COM2 Audio Lo (App C p.38)."
+            },
+            {
+              "number": "36",
+              "label": "COM2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Audio Input Hi — Connects to COM2 Audio Out (App C p.38)."
+            },
+            {
+              "number": "37",
+              "label": "ADF Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ADF Receiver Audio Input Hi (return on Pin 24, App C p.38)."
+            },
+            {
+              "number": "38",
+              "label": "Aux Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary Audio Input Hi (return on Pin 24, App C p.38)."
+            },
+            {
+              "number": "39",
+              "label": "DME Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "DME Receiver Audio Input Hi (return on Pin 24, App C p.38)."
+            },
+            {
+              "number": "40",
+              "label": "Pass Phones Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger Headphone Output Hi (parallel for rear seats, App C p.38)."
+            },
+            {
+              "number": "41",
+              "label": "Dimmer Input",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "14/28V Dimmer Bus Input — Factory set for 14V; remove internal jumper J9 for 28V lighting bus (Sec 5.3.8-5.3.9 p.16, App C Note 11 p.38)."
+            },
+            {
+              "number": "42",
+              "label": "White Lamp Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Inner Marker White Lamp Output (+7.0 +/- 4 VDC active, 125 mA max, App C Note 8 p.38)."
+            },
+            {
+              "number": "43",
+              "label": "Aircraft Power",
+              "awg": "22",
+              "breaker": "2A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (14 or 28 VDC; 2A CB, 22 AWG twisted pair w/ Pin 29. For 28V aircraft install supplied 15 ohm 15W dropping resistor P/N 701-015-1501 in series, Sec 5.3.6 pp.15-16)."
+            },
+            {
+              "number": "44",
+              "label": "Speaker Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Speaker Audio Output Hi (3W min into 4 ohm cabin speaker, Sec 3 p.3, App C p.38)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trig-tma45",
+      "systemId": "trig-avionics",
+      "name": "Trig TMA45 Stereo Audio Panel & Bluetooth",
+      "shortName": "TMA45 Audio Panel",
+      "subtitle": "6-Place Stereo Audio Panel, Bluetooth, Intercom & Marker Beacon",
+      "category": "Radio / Audio",
+      "isMain": true,
+      "color": "#be123c",
+      "description": "6-place stereo audio panel with integrated Bluetooth, Active Noise Reduction, 75 MHz marker beacon receiver, full-duplex telephone interface, 2 stereo music inputs, and 4 unswitched inputs (P/N 01862-00-01; Tray 430-890-0040; GMA340 pin-compatible). Operates on 11-33 VDC (5A CB on J2 pins 8/9, no dropping resistor needed).",
+      "manualRef": "01852-00 Issue AB: Sec 4.2 (p.7), Sec 5.4.2-5.4.3 (p.13), Sec 5.11 (pp.22-23), App B-D (pp.42, 44-45)",
+      "connectors": [
+        {
+          "id": "j1",
+          "label": "J1 Radio & Marker (HD44)",
+          "shortName": "J1 HD44",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on unit (Mates w/ Tray HD-44 Male Kit 120-891-2045)",
+          "notes": "Bottom/Radio 44-pin connector (GMA340-compatible): COM1/COM2, NAV1/NAV2, ADF, DME, AUX, Telephone, Unswitched 1-3, Pilot Mic/PTT, Passenger Stereo Phones, and Marker Beacon Antenna/Lamps. Ground all shields at audio panel only.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Marker Ant",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "75 MHz Marker Beacon Antenna center conductor (Sec 5.11 p.22, App C p.44)."
+            },
+            {
+              "number": "2",
+              "label": "Marker Ant Lo",
+              "awg": "coax",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "75 MHz Marker Beacon Antenna shield / low (App C p.44)."
+            },
+            {
+              "number": "3",
+              "label": "Tel Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Telephone Audio In Hi — Full-duplex cellular/satellite phone audio in (App C p.44)."
+            },
+            {
+              "number": "4",
+              "label": "Tel Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Telephone Audio Low return (App C p.44)."
+            },
+            {
+              "number": "5",
+              "label": "Tel Mic Audio",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Telephone Mic Audio Output to cellular/satellite transceiver (App C p.44)."
+            },
+            {
+              "number": "6",
+              "label": "Tel Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Telephone Mic Key Output (Sec 5.11 p.22)."
+            },
+            {
+              "number": "7",
+              "label": "ADF Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ADF Receiver Audio In Hi (App C p.44)."
+            },
+            {
+              "number": "8",
+              "label": "ADF Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "ADF Receiver Audio Low (App C p.44)."
+            },
+            {
+              "number": "9",
+              "label": "COM1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Audio In Hi — Connects to COM1 Audio Out (e.g. TY91 Pin 11, TX56 Pin 7; GMA340 pin-compatible, App C p.44)."
+            },
+            {
+              "number": "10",
+              "label": "COM1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Audio Low — Connects to COM1 Audio Lo (e.g. TY91 Pin 10, TX56 Pin 17, App C p.44)."
+            },
+            {
+              "number": "11",
+              "label": "COM1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Mic Audio Output — Connects to COM1 Mic In (e.g. TY91 Pin 23, TX56 Pin 18, App C p.44)."
+            },
+            {
+              "number": "12",
+              "label": "COM1 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 1 Mic Key Output (Active Low) — Connects to COM1 PTT1 (e.g. TY91 Pin 15, TX56 Pin 23, App C p.44)."
+            },
+            {
+              "number": "13",
+              "label": "COM2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Audio In Hi — Connects to COM2 Audio Out (App C p.44)."
+            },
+            {
+              "number": "14",
+              "label": "COM2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Audio Low — Connects to COM2 Audio Lo (App C p.44)."
+            },
+            {
+              "number": "15",
+              "label": "COM2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Mic Audio Output — Connects to COM2 Mic In (App C p.44)."
+            },
+            {
+              "number": "16",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (Sec 5.11 p.22)."
+            },
+            {
+              "number": "17",
+              "label": "NAV1 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav 1 Audio In Hi — Connects to NAV1 Audio Out (e.g. TX56 Nav Pin 4, App C p.44)."
+            },
+            {
+              "number": "18",
+              "label": "NAV1 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav 1 Audio Low — Connects to NAV1 Audio Lo (e.g. TX56 Nav Pin 5, App C p.44)."
+            },
+            {
+              "number": "19",
+              "label": "NAV2 Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav 2 Audio In Hi (App C p.44)."
+            },
+            {
+              "number": "20",
+              "label": "NAV2 Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Nav 2 Audio Low (App C p.44)."
+            },
+            {
+              "number": "21",
+              "label": "DME Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "DME Audio In Hi (App C p.44)."
+            },
+            {
+              "number": "22",
+              "label": "DME Audio Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "DME Audio Low (App C p.44)."
+            },
+            {
+              "number": "23",
+              "label": "Aux Audio Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Auxiliary Audio Input Hi (App C p.44)."
+            },
+            {
+              "number": "24",
+              "label": "COM Active Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "CNX80 Inhibit / COM Active Output — Logic low when COM or selected audio is active to prioritize warnings (Sec 5.11 p.22, App C Note 7 p.44)."
+            },
+            {
+              "number": "25",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App C Note 8 p.44)."
+            },
+            {
+              "number": "26",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App C Note 8 p.44)."
+            },
+            {
+              "number": "27",
+              "label": "COM2 Spk Load 1",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Speaker Load terminal 1 — Optional internal speaker load for legacy COM2 transceivers (App C Note 4 p.44)."
+            },
+            {
+              "number": "28",
+              "label": "COM2 Spk Load 2",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Speaker Load terminal 2 (App C Note 4 p.44)."
+            },
+            {
+              "number": "29",
+              "label": "Unswitched 3 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched Audio 3 Input Hi — Adjustable level unswitched audio alert input (return on Pin 32, App C Note 9 p.44)."
+            },
+            {
+              "number": "30",
+              "label": "COM2 Mic Key",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Com 2 Mic Key Output (Active Low) — Connects to COM2 PTT1 (App C p.44)."
+            },
+            {
+              "number": "31",
+              "label": "Unswitched 1 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched Audio 1 Input Hi — Always presented to speaker and crew headphones regardless of SPR or PTT (App C Note 6 p.44)."
+            },
+            {
+              "number": "32",
+              "label": "Unswitched 1 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched Audio 1 / 3 Low return (App C p.44)."
+            },
+            {
+              "number": "33",
+              "label": "Pilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Mic Audio Hi — Per Appendix C J1 Connector Interconnect (p.44; GMA340-compatible pin 33; note table typo in Sec 5.11 p.23)."
+            },
+            {
+              "number": "34",
+              "label": "Pilot Mic PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Mic PTT Input (Active Low; fail-safe to COM1, Sec 5.4.4 p.13, App C p.44)."
+            },
+            {
+              "number": "35",
+              "label": "Pilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Mic Low return (App C p.44)."
+            },
+            {
+              "number": "36",
+              "label": "Ext IM Lamp",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Inner Marker White Lamp Output (Sec 5.11 p.23, App C p.44)."
+            },
+            {
+              "number": "37",
+              "label": "Ext OM Lamp",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Outer Marker Blue Lamp Output (Sec 5.11 p.23, App C p.44)."
+            },
+            {
+              "number": "38",
+              "label": "Ext MM Lamp",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "External Middle Marker Amber Lamp Output (Sec 5.11 p.23, App C p.44)."
+            },
+            {
+              "number": "39",
+              "label": "MM Sense Out",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Middle Marker Sense Output — +4.5 +/- 1.0 VDC when valid middle marker received (Sec 5.8 p.19, App C p.44)."
+            },
+            {
+              "number": "40",
+              "label": "Pass Phones L",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger Headphone Left Output (stereo, App C p.44)."
+            },
+            {
+              "number": "41",
+              "label": "Pass Phones R",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger Headphone Right Output (stereo, App C p.44)."
+            },
+            {
+              "number": "42",
+              "label": "Pass Phones Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger Headphone Low return (App C p.44)."
+            },
+            {
+              "number": "43",
+              "label": "Unswitched 2 Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched Audio 2 Low return (App C p.44)."
+            },
+            {
+              "number": "44",
+              "label": "Unswitched 2 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched Audio 2 Input Hi — Selectable over cabin speaker (App C Note 10 p.44)."
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "label": "J2 Power & Intercom (HD44)",
+          "shortName": "J2 HD44",
+          "presetId": "hdsub-44",
+          "layout": "triple-dsub",
+          "gender": "female",
+          "side": "right",
+          "partNumber": "HD-44 Female on unit (Mates w/ Tray HD-44 Male Kit 120-891-2045)",
+          "notes": "Top/Intercom & Power 44-pin connector: 11-33 VDC Power (pins 8 & 9, 22 AWG, 5A CB), Airframe Ground (pins 10 & 11, 22 AWG), Pilot/Copilot Stereo Phones, Copilot & Passenger 1-4 Mics, Stereo Music 1/2, Speaker Out, Unswitched 4, Swap, and 14/28V Dimmer.",
+          "pins": [
+            {
+              "number": "1",
+              "label": "Pilot Phn Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Headphones Low return (App D p.45)."
+            },
+            {
+              "number": "2",
+              "label": "Copilot Phn Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Headphones Low return (App D p.45)."
+            },
+            {
+              "number": "3",
+              "label": "Copilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Headphones Left Output (stereo, App D p.45)."
+            },
+            {
+              "number": "4",
+              "label": "Copilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Headphones Right Output (stereo, App D p.45)."
+            },
+            {
+              "number": "5",
+              "label": "Dimmer Bus Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Dimmer Bus Low — 14V/28V Lighting Bus Low (App D p.45)."
+            },
+            {
+              "number": "6",
+              "label": "Dimmer 14H/28L",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "14/28V Dimmer Bus — For 14V lighting tie Pin 6+7 to Lights Hi & Pin 5 to Lo; for 28V lighting tie Pin 7 to Lights Hi & Pin 5+6 to Lo (App D p.45)."
+            },
+            {
+              "number": "7",
+              "label": "Dimmer 14/28 Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "14/28V Dimmer Bus Hi (22 AWG, App D p.45)."
+            },
+            {
+              "number": "8",
+              "label": "Aircraft PWR 1",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (11-33 VDC, no dropping resistor needed) — Wire BOTH J2 Pins 8 & 9 (22 AWG) through 5A circuit breaker (Sec 5.4.3 p.13, App D Note 3 p.45)."
+            },
+            {
+              "number": "9",
+              "label": "Aircraft PWR 2",
+              "awg": "22",
+              "breaker": "5A",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Power (11-33 VDC) — Parallel power input with J2 Pin 8 through 5A CB (22 AWG, Sec 5.4.3 p.13)."
+            },
+            {
+              "number": "10",
+              "label": "Airframe GND 1",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Ground — Wire BOTH J2 Pins 10 & 11 (22 AWG) to airframe ground (Sec 5.4.3 p.13, App D p.45)."
+            },
+            {
+              "number": "11",
+              "label": "Airframe GND 2",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Aircraft Ground — Parallel ground with J2 Pin 10 (22 AWG, Sec 5.4.3 p.13)."
+            },
+            {
+              "number": "12",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App D Note 6 p.45)."
+            },
+            {
+              "number": "13",
+              "label": "Mute Inhibit",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Mute Inhibit (Music 2 Mute) — Connect to Pin 14 or ground via SPST switch to inhibit music muting (Sec 5.7 p.19, App D p.45)."
+            },
+            {
+              "number": "14",
+              "label": "Mute Inhibit Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Mute Inhibit Low return (App D p.45)."
+            },
+            {
+              "number": "15",
+              "label": "Unswitched 4 Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Unswitched Audio 4 Input Hi — Connect Audio Low to pilot or copilot phone low, NOT music low (App D Note 8 p.45)."
+            },
+            {
+              "number": "16",
+              "label": "Pilot Phn L",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Headphones Left Output (stereo, App D p.45)."
+            },
+            {
+              "number": "17",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App D Note 6 p.45)."
+            },
+            {
+              "number": "18",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App D Note 6 p.45)."
+            },
+            {
+              "number": "19",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App D Note 6 p.45)."
+            },
+            {
+              "number": "20",
+              "label": "COM Swap",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Swap Switch Input — Momentary NO switch to ground/Pin 21 swaps COM1/COM2 transmit (App D p.45)."
+            },
+            {
+              "number": "21",
+              "label": "Swap Low",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Swap Low (or NC per App D Note 6, Sec 5.11 p.22)."
+            },
+            {
+              "number": "22",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App D Note 6 p.45)."
+            },
+            {
+              "number": "23",
+              "label": "Music 1 Left",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 1 Left Input (stereo, App D p.45)."
+            },
+            {
+              "number": "24",
+              "label": "Music 1 Right",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 1 Right Input (stereo, App D p.45)."
+            },
+            {
+              "number": "25",
+              "label": "Music 1 Low",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 1 Audio Low return (App D p.45)."
+            },
+            {
+              "number": "26",
+              "label": "Music 2 Left",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 2 Left Input (stereo, App D p.45)."
+            },
+            {
+              "number": "27",
+              "label": "Music 2 Right",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 2 Right Input (stereo, App D p.45)."
+            },
+            {
+              "number": "28",
+              "label": "Music 2 Low",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Music 2 Audio Low return (App D p.45)."
+            },
+            {
+              "number": "29",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App D Note 6 p.45)."
+            },
+            {
+              "number": "30",
+              "label": "No Connect",
+              "awg": "",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "No Connect (App D Note 6 p.45)."
+            },
+            {
+              "number": "31",
+              "label": "Pilot Phn R",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Pilot Headphones Right Output (stereo, App D p.45)."
+            },
+            {
+              "number": "32",
+              "label": "Copilot Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Mic Audio Hi (App D p.45)."
+            },
+            {
+              "number": "33",
+              "label": "Copilot PTT",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Mic PTT Input (Active Low, App D p.45)."
+            },
+            {
+              "number": "34",
+              "label": "Copilot Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Co-pilot Mic Low return (App D p.45)."
+            },
+            {
+              "number": "35",
+              "label": "Pass 1 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 1 Mic Audio Hi (App D p.45)."
+            },
+            {
+              "number": "36",
+              "label": "Pass 1 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 1 Mic Audio Low (App D p.45)."
+            },
+            {
+              "number": "37",
+              "label": "Pass 2 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 2 Mic Audio Hi (App D p.45)."
+            },
+            {
+              "number": "38",
+              "label": "Pass 2 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 2 Mic Audio Low (App D p.45)."
+            },
+            {
+              "number": "39",
+              "label": "Pass 3 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 3 Mic Audio Hi (App D p.45)."
+            },
+            {
+              "number": "40",
+              "label": "Pass 3 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 3 Mic Audio Low (App D p.45)."
+            },
+            {
+              "number": "41",
+              "label": "Pass 4 Mic Hi",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 4 Mic Audio Hi (App D p.45)."
+            },
+            {
+              "number": "42",
+              "label": "Pass 4 Mic Lo",
+              "awg": "24",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Passenger 4 Mic Audio Low (App D p.45)."
+            },
+            {
+              "number": "43",
+              "label": "Speaker Lo",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Cockpit Speaker Low return (App D p.45)."
+            },
+            {
+              "number": "44",
+              "label": "Speaker Hi",
+              "awg": "22",
+              "breaker": "",
+              "color": "",
+              "stripeColor": "",
+              "colorName": "",
+              "notes": "Cockpit Speaker Output Hi (App D p.45)."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
