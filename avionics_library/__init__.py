@@ -125,43 +125,108 @@ def _normalize_connector(raw_conn: Dict[str, Any], index: int) -> Dict[str, Any]
     }
 
 
-def _build_search_haystack(comp: Dict[str, Any], sys_meta: Dict[str, Any]) -> str:
-    tokens: List[str] = [
-        comp.get("id", ""),
-        comp.get("systemId", ""),
-        comp.get("name", ""),
-        comp.get("shortName", ""),
-        comp.get("subtitle", ""),
-        comp.get("category", ""),
-        comp.get("description", ""),
-        comp.get("manualRef", ""),
-        sys_meta.get("name", ""),
-        sys_meta.get("shortName", ""),
-        sys_meta.get("manufacturer", ""),
-    ]
+_NATURAL_CHUNK_RE = re.compile(r"(\d+)")
+
+
+def _natural_sort_key(text: str) -> Tuple[Tuple[int, Any], ...]:
+    parts = _NATURAL_CHUNK_RE.split(str(text or "").lower())
+    return tuple((0, int(p)) if p.isdigit() else (1, p) for p in parts if p)
+
+
+def _build_search_fields(comp: Dict[str, Any], sys_meta: Dict[str, Any]) -> Dict[str, str]:
+    name_str = " ".join(
+        t for t in (comp.get("name", ""), comp.get("shortName", "")) if t
+    ).lower()
+    identity_str = " ".join(
+        t
+        for t in (
+            comp.get("name", ""),
+            comp.get("shortName", ""),
+            comp.get("id", ""),
+            comp.get("systemId", ""),
+            sys_meta.get("name", ""),
+            sys_meta.get("shortName", ""),
+            sys_meta.get("manufacturer", ""),
+        )
+        if t
+    ).lower()
+    subtitle_str = " ".join(
+        t for t in (identity_str, comp.get("subtitle", ""), comp.get("category", "")) if t
+    ).lower()
+
+    pin_tokens: List[str] = []
+    note_tokens: List[str] = [comp.get("description", ""), comp.get("manualRef", "")]
     for conn in comp.get("connectors", []):
-        tokens.extend(
+        pin_tokens.extend(
             [
                 conn.get("id", ""),
                 conn.get("label", ""),
                 conn.get("shortName", ""),
                 conn.get("presetId", ""),
                 conn.get("partNumber", ""),
-                conn.get("notes", ""),
             ]
         )
+        if conn.get("notes"):
+            note_tokens.append(conn["notes"])
         for pin in conn.get("pins", []):
-            tokens.extend(
+            pin_tokens.extend(
                 [
                     pin.get("number", ""),
                     pin.get("label", ""),
                     pin.get("awg", ""),
                     pin.get("breaker", ""),
                     pin.get("colorName", ""),
-                    pin.get("notes", ""),
                 ]
             )
-    return " ".join(t for t in tokens if t).lower()
+            if pin.get("notes"):
+                note_tokens.append(pin["notes"])
+
+    pins_str = " ".join(t for t in pin_tokens if t).lower()
+    notes_str = " ".join(t for t in note_tokens if t).lower()
+    all_str = " ".join(t for t in (subtitle_str, pins_str, notes_str) if t)
+    return {
+        "name": name_str,
+        "short": str(comp.get("shortName") or "").lower(),
+        "identity": identity_str,
+        "subtitle": subtitle_str,
+        "pins": pins_str,
+        "all": all_str,
+    }
+
+
+def _terms_match_tier1(text: str, terms: Sequence[str]) -> bool:
+    for t in terms:
+        if len(t) <= 2:
+            if not re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", text):
+                return False
+        elif t not in text:
+            return False
+    return True
+
+
+def _score_component_query(fields: Dict[str, str], phrase: str, terms: Sequence[str]) -> int:
+    if not all(t in fields["all"] for t in terms):
+        return 0
+    name_str = fields["name"]
+    if phrase and phrase in name_str and _terms_match_tier1(name_str, terms):
+        score = 1000
+        if re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", name_str):
+            score += 100
+        if fields["short"] == phrase or fields["short"].startswith(phrase):
+            score += 40
+        elif phrase in fields["short"]:
+            idx = fields["short"].find(phrase)
+            score += max(5, 25 - idx)
+        return score
+    if _terms_match_tier1(name_str, terms):
+        return 920
+    if _terms_match_tier1(fields["identity"], terms):
+        return 850
+    if _terms_match_tier1(fields["subtitle"], terms):
+        return 700
+    if all(t in fields["pins"] for t in terms):
+        return 400
+    return 150
 
 
 def _system_sort_key(sys_meta: Dict[str, Any]) -> Tuple[int, int, str]:
@@ -175,7 +240,7 @@ def _load_library_uncached(library_dir: str, sig: Tuple[Tuple[str, int, int], ..
     systems: List[Dict[str, Any]] = []
     components: List[Dict[str, Any]] = []
     components_by_id: Dict[str, Dict[str, Any]] = {}
-    search_index: Dict[str, str] = {}
+    search_index: Dict[str, Dict[str, str]] = {}
 
     for fname, _, _ in sig:
         fpath = os.path.join(library_dir, fname)
@@ -277,7 +342,7 @@ def _load_library_uncached(library_dir: str, sig: Tuple[Tuple[str, int, int], ..
         for comp_obj in sys_components:
             components.append(comp_obj)
             components_by_id[comp_obj["id"]] = comp_obj
-            search_index[comp_obj["id"]] = _build_search_haystack(comp_obj, sys_meta)
+            search_index[comp_obj["id"]] = _build_search_fields(comp_obj, sys_meta)
 
     systems.sort(key=_system_sort_key)
     sys_order = {s["id"]: idx for idx, s in enumerate(systems)}
@@ -365,23 +430,42 @@ def get_library(
     """Return full system metadata list plus filtered avionics components."""
     state = _get_cached_state(library_dir)
     sys_filter = _parse_system_filter(systems)
-    terms = [t for t in str(query or "").strip().lower().split() if t]
+    raw_query = " ".join(str(query or "").strip().lower().split())
+    terms = raw_query.split() if raw_query else []
     search_index = state["searchIndex"]
 
-    matched: List[Dict[str, Any]] = []
-    for comp in state["components"]:
-        if sys_filter is not None and comp["systemId"].lower() not in sys_filter:
-            continue
-        if not include_secondary and not comp["isMain"]:
-            continue
-        if terms:
-            haystack = search_index.get(comp["id"], "")
-            if not all(term in haystack for term in terms):
+    if not terms:
+        matched: List[Dict[str, Any]] = []
+        for comp in state["components"]:
+            if sys_filter is not None and comp["systemId"].lower() not in sys_filter:
                 continue
-        if summary:
-            matched.append(_strip_component_pins(comp))
-        else:
-            matched.append(copy.deepcopy(comp))
+            if not include_secondary and not comp["isMain"]:
+                continue
+            matched.append(_strip_component_pins(comp) if summary else copy.deepcopy(comp))
+    else:
+        scored: List[Tuple[int, Dict[str, Any]]] = []
+        has_direct_match = False
+        for comp in state["components"]:
+            if sys_filter is not None and comp["systemId"].lower() not in sys_filter:
+                continue
+            if not include_secondary and not comp["isMain"]:
+                continue
+            fields = search_index.get(comp["id"])
+            if not fields:
+                continue
+            score = _score_component_query(fields, raw_query, terms)
+            if score <= 0:
+                continue
+            if score >= 700:
+                has_direct_match = True
+            scored.append((score, comp))
+        if has_direct_match:
+            scored = [(sc, c) for sc, c in scored if sc >= 500]
+        scored.sort(key=lambda item: (-item[0], _natural_sort_key(item[1]["name"])))
+        matched = [
+            _strip_component_pins(comp) if summary else copy.deepcopy(comp)
+            for _, comp in scored
+        ]
 
     return {
         "systems": [dict(s) for s in state["systems"]],

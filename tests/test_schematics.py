@@ -76,7 +76,7 @@ def test_svg_layer_ordering_wires_above_boxes_pins_above_wires():
 
 def test_flask_routes_logo_legal_and_catalog(tmp_path):
     mod = _load_module("simple_wiring_app", "app.py")
-    assert mod.APP_VERSION == "3.0.0"
+    assert mod.APP_VERSION == "3.1.0"
     test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path)})
     client = test_app.test_client()
 
@@ -85,7 +85,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_root.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert b"schematicSvg" in r_root.data
     assert b"Simple Wiring" in r_root.data
-    assert b"v3.0.0" in r_root.data
+    assert b"v3.1.0" in r_root.data
     assert b"authRegLoadSample" in r_root.data
     assert b"userConnectorList" in r_root.data
     assert b"connectorLibraryModal" in r_root.data
@@ -128,6 +128,9 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert b'href="/guide"' in r_root.data
     assert b'href="/privacy"' in r_root.data
     assert b'href="/terms"' in r_root.data
+    assert b"exportDrawingBtn" in r_root.data
+    assert b"sheetExportDrawingBtn" in r_root.data
+    assert b"drawingExportModal" in r_root.data
     assert b"exportSvgBtn" in r_root.data
     assert b"exportJsonBtn" in r_root.data
     assert b"exportCsvBtn" in r_root.data
@@ -145,7 +148,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_guide = client.get("/guide")
     assert r_guide.status_code == 200
-    assert b"v3.0.0" in r_guide.data
+    assert b"v3.1.0" in r_guide.data
     assert b"Simple Wiring \xe2\x80\x94 User Guide" in r_guide.data
     assert b"/guide/getting-started" in r_guide.data
     assert b"/guide/avionics-library" in r_guide.data
@@ -156,7 +159,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     r_guide_idx = client.get("/guide/search-index.json")
     assert r_guide_idx.status_code == 200
     idx_payload = r_guide_idx.get_json()
-    assert idx_payload["version"] == "3.0.0"
+    assert idx_payload["version"] == "3.1.0"
     idx_entries = idx_payload["entries"]
     idx_slugs = {e["slug"] for e in idx_entries}
     assert len(idx_slugs) == 17
@@ -180,12 +183,12 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
 
     r_terms = client.get("/terms")
     assert r_terms.status_code == 200
-    assert b"v3.0.0" in r_terms.data
+    assert b"v3.1.0" in r_terms.data
     assert b"CSV" in r_terms.data
 
     r_privacy = client.get("/privacy")
     assert r_privacy.status_code == 200
-    assert b"v3.0.0" in r_privacy.data
+    assert b"v3.1.0" in r_privacy.data
     assert b"CSV" in r_privacy.data
 
     r_logo = client.get("/static/logo.svg")
@@ -225,7 +228,7 @@ def test_flask_routes_logo_legal_and_catalog(tmp_path):
     assert r_health.status_code == 200
     assert r_health.get_json()["status"] == "ok"
     assert r_health.get_json()["service"] == "simple-wiring-web-tool"
-    assert r_health.get_json()["version"] == "3.0.0"
+    assert r_health.get_json()["version"] == "3.1.0"
 
     r_cat = client.get("/api/catalog")
     assert r_cat.status_code == 200
@@ -1556,16 +1559,58 @@ def test_project_settings_systems_persistence(tmp_path):
     assert r_starter.status_code == 201
     assert r_starter.get_json()["data"]["settings"] == {"systems": ["garmin-g3x"]}
 
-    # PUT /api/projects/<id> updates and persists settings.systems
+    # PUT /api/projects/<id> updates and persists settings.systems and settings.drawing
     updated_data = dict(created["data"])
-    updated_data["settings"] = {"systems": ["garmin-g3x", "garmin-g5", ""]}
+    updated_data["settings"] = {
+        "systems": ["garmin-g3x", "garmin-g5", ""],
+        "drawing": {
+            "title": "  Main Avionics Bus Schematic ",
+            "drawnBy": "Alex Builder",
+            "revision": "Rev B",
+            "drawingNumber": "SW-101",
+            "notes": "Garmin G3X Touch + G5 Standby",
+            "paperSize": "ansi-b",
+            "style": "manual-color",
+            "showZoneGrid": True,
+            "showTitleBlock": True,
+            "showLegend": True,
+            "showWireSpecs": True,
+            "showSchedule": False,
+            "ignoredExtra": 12345,
+        },
+    }
     r_put = client.put(
         f"/api/projects/{created['id']}",
         json={"name": "Mixed Avionics Panel", "data": updated_data},
     )
     assert r_put.status_code == 200
     reloaded = client.get(f"/api/projects/{created['id']}").get_json()
-    assert reloaded["data"]["settings"] == {"systems": ["garmin-g3x", "garmin-g5"]}
+    assert reloaded["data"]["settings"] == {
+        "systems": ["garmin-g3x", "garmin-g5"],
+        "drawing": {
+            "title": "Main Avionics Bus Schematic",
+            "drawnBy": "Alex Builder",
+            "revision": "Rev B",
+            "drawingNumber": "SW-101",
+            "notes": "Garmin G3X Touch + G5 Standby",
+            "paperSize": "ansi-b",
+            "style": "manual-color",
+            "showZoneGrid": True,
+            "showTitleBlock": True,
+            "showLegend": True,
+            "showWireSpecs": True,
+            "showSchedule": False,
+        },
+    }
+
+    # PUT /api/project also preserves settings.drawing cleanly
+    updated_data2 = dict(reloaded["data"])
+    updated_data2["settings"]["drawing"]["revision"] = "Rev C"
+    r_put_active = client.put("/api/project", json=updated_data2)
+    assert r_put_active.status_code == 200
+    reloaded_active = client.get("/api/project").get_json()
+    assert reloaded_active["settings"]["drawing"]["revision"] == "Rev C"
+    assert reloaded_active["settings"]["systems"] == ["garmin-g3x", "garmin-g5"]
 
     # Backward-compatible v1 project without settings loads cleanly with empty systems list
     legacy_payload = {
@@ -1680,6 +1725,26 @@ def test_repo_avionics_library_json_files_valid(tmp_path):
     payload = r_lib.get_json()
     assert len(payload["systems"]) == len(json_files)
     assert len(payload["components"]) == total_components
+
+    # Relevance-tiered search: direct identity matches rank #1 and suppress cross-ref noise
+    r_hdx = client.get("/api/library?q=HDX1100")
+    assert r_hdx.status_code == 200
+    hdx_ids = [c["id"] for c in r_hdx.get_json()["components"]]
+    assert hdx_ids[0] == "dynon-sv-hdx1100"
+    assert "dynon-sv-hdx800" not in hdx_ids
+
+    r_gps175 = client.get("/api/library?q=gps+175")
+    assert r_gps175.status_code == 200
+    gps175_ids = [c["id"] for c in r_gps175.get_json()["components"]]
+    assert gps175_ids[0] == "nav-gps-175"
+    assert "afsefis-af5600-5500-5400" not in gps175_ids
+    assert "g5-efi" not in gps175_ids
+
+    # Pinout / wire-signal searches without Tier 1 identity match still return matching components
+    r_can = client.get("/api/library?q=CAN+Hi")
+    assert r_can.status_code == 200
+    can_ids = {c["id"] for c in r_can.get_json()["components"]}
+    assert "g3x-gdu-460-465" in can_ids and "g5-efi" in can_ids
 
 
 def _build_canvas_box_from_lib(comp_id: str, box_id: str, x: float, y: float, stamp_ids: bool = True):
@@ -2694,3 +2759,78 @@ def test_autowire_elts_ack_artex_kannad_and_efis_gps_idempotency(tmp_path):
     assert len(by_id3["grp-elt-gps"]["wires"]) == 2
     existing3 = _plan_to_existing_sheet_wires(plan3)
     assert client.post("/api/autowire/plan", json={"boxes": boxes3, "wires": existing3}).get_json()["stats"]["totalWires"] == 0
+
+
+def test_autowire_cross_system_twin_lrus_and_ems_sensor_packs(tmp_path):
+    mod = _load_module("simple_wiring_app_aw_twins", "app.py")
+    test_app = mod.create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "DISABLE_RATE_LIMIT": True})
+    client = test_app.test_client()
+
+    # Naming clarity checks on twin SkyView & Garmin LRUs
+    afs_ems = client.get("/api/library/components/afsefis-sv-ems-220").get_json()
+    dyn_ems = client.get("/api/library/components/dynon-sv-ems-220").get_json()
+    g3x_gea = client.get("/api/library/components/g3x-gea-24").get_json()
+    axis_gea = client.get("/api/library/components/axis-gea-24").get_json()
+    assert afs_ems["shortName"].startswith("AFS SV-EMS-220")
+    assert "Dynon SkyView" in dyn_ems["subtitle"]
+    assert "Garmin G3X" in g3x_gea["subtitle"]
+    assert "Garmin AXIS" in axis_gea["subtitle"]
+
+    # 1. Exact user-reported pair: AFS SV-EMS-220 + Dynon EMSKIT-L4F (4-Cyl FI)
+    boxes1 = [
+        _build_canvas_box_from_lib("afsefis-sv-ems-220", "b-afs-ems", 100, 100),
+        _build_canvas_box_from_lib("dynon-pack-emskit-l4f", "b-l4f", 500, 100),
+    ]
+    plan1 = client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": []}).get_json()
+    assert plan1["ok"] is True
+    by_cat1 = {g["category"]: g for g in plan1["groups"]}
+    assert "sensors" in by_cat1
+    # Pressures (9) + Temps/Shunt/RPM (5) + CHT 1-4 (8) + EGT 1-4 (8) = 30 sensor wires
+    assert len(by_cat1["sensors"]["wires"]) == 30
+    existing1 = _plan_to_existing_sheet_wires(plan1)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes1, "wires": existing1}).get_json()["stats"]["totalWires"] == 0
+
+    # 2. Reverse cross-wiring: Dynon SV-EMS-220 + AFS 4-Cyl Lycoming/Cont Pack
+    boxes2 = [
+        _build_canvas_box_from_lib("dynon-sv-ems-220", "b-dyn-ems", 100, 100),
+        _build_canvas_box_from_lib("afsefis-pack-4cyl-lyc-cont", "b-afs-pack", 500, 100),
+    ]
+    plan2 = client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": []}).get_json()
+    by_cat2 = {g["category"]: g for g in plan2["groups"]}
+    assert len(by_cat2["sensors"]["wires"]) == 36
+    existing2 = _plan_to_existing_sheet_wires(plan2)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes2, "wires": existing2}).get_json()["stats"]["totalWires"] == 0
+
+    # 3. Mixed Dynon HDX + AFS SkyView twin modules (SV-NET Hub, ADAHRS + OAT, EMS + Heated Pitot, XPNDR)
+    boxes3 = [
+        _build_canvas_box_from_lib("dynon-sv-hdx1100", "b-hdx", 100, 100),
+        _build_canvas_box_from_lib("afsefis-sv-net-hub", "b-hub", 450, 100),
+        _build_canvas_box_from_lib("afsefis-sv-ems-220", "b-ems", 800, 100),
+        _build_canvas_box_from_lib("afsefis-sv-adahrs-200", "b-adahrs", 800, 450),
+        _build_canvas_box_from_lib("dynon-sv-oat-340", "b-oat", 1150, 450),
+        _build_canvas_box_from_lib("dynon-heated-aoa-pitot", "b-pitot", 1150, 100),
+        _build_canvas_box_from_lib("afsefis-sv-xpndr-261", "b-xpndr", 450, 450),
+    ]
+    plan3 = client.post("/api/autowire/plan", json={"boxes": boxes3, "wires": []}).get_json()
+    all_w3 = [w for g in plan3["groups"] for w in g["wires"]]
+    assert any(w["fromBoxId"] == "b-oat" and w["toBoxId"] == "b-adahrs" for w in all_w3)
+    assert any(w["fromBoxId"] == "b-pitot" and w["toBoxId"] == "b-ems" for w in all_w3)
+    assert any(w["fromBoxId"] == "b-hdx" and w["toBoxId"] == "b-xpndr" for w in all_w3)
+    existing3 = _plan_to_existing_sheet_wires(plan3)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes3, "wires": existing3}).get_json()["stats"]["totalWires"] == 0
+
+    # 4. Mixed Garmin AXIS + G3X + G5 twin modules (AXIS GEA 24 + G3X 4-Cyl Pack + G3X GSU 25 + G5 GTP 59)
+    boxes4 = [
+        _build_canvas_box_from_lib("axis-gdu-116bx", "b-gdu", 100, 100),
+        _build_canvas_box_from_lib("axis-gea-24", "b-gea", 450, 100),
+        _build_canvas_box_from_lib("g3x-pack-4cyl-lyc-cont", "b-g3x-pack", 800, 100),
+        _build_canvas_box_from_lib("g3x-gsu-25", "b-gsu", 450, 450),
+        _build_canvas_box_from_lib("g5-gtp59", "b-gtp", 800, 450),
+    ]
+    plan4 = client.post("/api/autowire/plan", json={"boxes": boxes4, "wires": []}).get_json()
+    by_cat4 = {g["category"]: g for g in plan4["groups"]}
+    assert "sensors" in by_cat4 and len(by_cat4["sensors"]["wires"]) >= 30
+    all_w4 = [w for g in plan4["groups"] for w in g["wires"]]
+    assert any(w["fromBoxId"] == "b-gtp" and w["toBoxId"] == "b-gsu" for w in all_w4)
+    existing4 = _plan_to_existing_sheet_wires(plan4)
+    assert client.post("/api/autowire/plan", json={"boxes": boxes4, "wires": existing4}).get_json()["stats"]["totalWires"] == 0

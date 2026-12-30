@@ -27,7 +27,7 @@ GUIDE_GROUPS: List[Dict[str, str]] = [
     {
         "id": "export-account",
         "title": "Sharing, Account & Reference",
-        "description": "SVG/JSON/CSV exports, read-only embeds, profile & limits, and complete keyboard & mouse shortcuts.",
+        "description": "Manual-style engineering drawing exports (PDF/SVG/PNG), SVG/JSON/CSV exports, read-only embeds, profile & limits, and complete keyboard & mouse shortcuts.",
     },
 ]
 
@@ -179,7 +179,7 @@ GUIDE_PAGES: List[Dict[str, Any]] = [
         "icon": "🔗",
         "title": "Exporting, Importing & Sharing",
         "short_title": "Exports & Sharing",
-        "summary": "Download SVG, JSON, 13-column CSV, and printable pinouts, import JSON, and publish live read-only viewer links and iframe embeds.",
+        "summary": "Export manual-style engineering drawings (ANSI/ISO PDF packets, vector SVG, high-res PNG with title blocks & legends), download SVG/JSON/CSV, import JSON, and publish live embeds.",
         "template": "guide/export-share.html",
     },
     {

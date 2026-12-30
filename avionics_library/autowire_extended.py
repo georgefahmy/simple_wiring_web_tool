@@ -749,8 +749,8 @@ def plan_afs_efis(
             sw: List[Dict[str, Any]] = []
             sg: List[Dict[str, Any]] = []
             ss: List[str] = []
-            # AF-GPS -> Serial 4 (d15-exp)
-            for gps in [b for b in rboxes if b.comp_id == "afsefis-af-gps"]:
+            # AF-GPS / SV-GPS -> Serial 4 (d15-exp)
+            for gps in [b for b in rboxes if b.comp_id in ("afsefis-af-gps", "dynon-sv-gps-2020", "dynon-sv-gps-250")]:
                 if builder.is_pin_free(gps.pin("pigtail-4w", "3")):
                     _add_bundle(
                         builder, sw, sg, ss, f"{gps.label} ↔ {pfd.label} Ser 4",
@@ -760,10 +760,10 @@ def plan_afs_efis(
                             (gps.pin("pigtail-4w", "3"), pfd.pin(exp_cid, "10"), "Ser 4 RX", COLOR_PURPLE, COLOR_GRAY, "22", False, False),
                             (pfd.pin(exp_cid, "2"), gps.pin("pigtail-4w", "4"), "Ser 4 TX", COLOR_ORANGE, COLOR_GRAY, "22", False, False),
                         ],
-                        twisted=True, notes="AFS AF-GPS to EFIS D15 Expansion Serial 4",
+                        twisted=True, notes="AFS AF-GPS / SV-GPS to EFIS D15 Expansion Serial 4",
                     )
             # SV-XPNDR -> Port 2 + loopbacks
-            for xp in [b for b in rboxes if b.comp_id == "afsefis-sv-xpndr-261"]:
+            for xp in [b for b in rboxes if b.comp_id in ("afsefis-sv-xpndr-261", "dynon-sv-xpndr-261-262-263")]:
                 _add_bundle(
                     builder, sw, sg, ss, f"{xp.label} ↔ {pfd.label} Port 2",
                     [
@@ -775,7 +775,7 @@ def plan_afs_efis(
                     notes="AFS SV-XPNDR-261 on PFD Serial Port 2 + mandatory loopbacks",
                 )
             # SV-ADSB -> Port 3
-            for adsb in [b for b in rboxes if b.comp_id == "afsefis-sv-adsb-472"]:
+            for adsb in [b for b in rboxes if b.comp_id in ("afsefis-sv-adsb-472", "dynon-sv-adsb-472")]:
                 _add_bundle(
                     builder, sw, sg, ss, f"{adsb.label} ↔ {pfd.label} Port 3",
                     [
@@ -785,7 +785,7 @@ def plan_afs_efis(
                     notes="AFS SV-ADSB-472 on PFD Serial Port 3",
                 )
             # TCW IBBS backup power
-            for ibbs in [b for b in rboxes if b.comp_id == "afsefis-tcw-ibbs"]:
+            for ibbs in [b for b in rboxes if b.comp_id in ("afsefis-tcw-ibbs", "acm-tcw-ibbs")]:
                 ib_pairs = [
                     (ibbs.pin("d15-ibbs", "12"), pfd.pin(exp_cid, "6"), "PFD Backup Pwr", COLOR_RED, "", "20", False, False),
                     (ibbs.pin("d15-ibbs", "1"), ibbs.pin("d15-ibbs", "9"), "IBBS Enable", COLOR_BLACK, "", "22", False, True),
@@ -820,7 +820,7 @@ def plan_afs_efis(
                         shielded=True, twisted=True, notes="AF-ARINC 429 output to AF-Pilot",
                     )
             # SV-Intercom-2S PFD Alert Audio
-            for ic in [b for b in rboxes if b.comp_id == "afsefis-sv-intercom-2s"]:
+            for ic in [b for b in rboxes if b.comp_id in ("afsefis-sv-intercom-2s", "dynon-sv-intercom-2s")]:
                 _add_bundle(
                     builder, sw, sg, ss, f"{pfd.label} Audio → {ic.label}",
                     [
@@ -2066,13 +2066,13 @@ def plan_experimental_accessories(
                 g3x_targets = [
                     (b, "p4602" if b.comp_id == "g3x-gdu-460-465" else ("p4502" if b.comp_id == "g3x-gdu-450-455" else "p4702"), "31")
                     for b in rboxes if b.comp_id in ("g3x-gdu-460-465", "g3x-gdu-450-455", "g3x-gdu-470")
-                ] + [(b, "j251", "8") for b in rboxes if b.comp_id == "g3x-gsu-25"] + [(b, "j241", "8") for b in rboxes if b.comp_id == "g3x-gea-24"]
+                ] + [(b, "j251", "8") for b in rboxes if b.comp_id in ("g3x-gsu-25", "axis-gsu-25")] + [(b, "j241", "8") for b in rboxes if b.comp_id in ("g3x-gea-24", "axis-gea-24")]
                 if g3x_targets:
                     ib_pairs = [
                         (ibbs.pin("d15-main", out_p), tb.pin(tc, tp), f"{tb.label} Pwr 2", COLOR_RED, "", "20", False, False)
                         for (tb, tc, tp), out_p in zip(g3x_targets, ("15", "14", "13", "12"))
                     ]
-                    gea24 = next((b for b in rboxes if b.comp_id == "g3x-gea-24"), None)
+                    gea24 = next((b for b in rboxes if b.comp_id in ("g3x-gea-24", "axis-gea-24")), None)
                     if gea24:
                         ib_pairs.append((ibbs.pin("d15-main", "2"), gea24.pin("j244", "28"), "IBBS Volts 2", COLOR_YELLOW, "", "22", False, False))
                     _add_bundle(builder, dw, dg, ds, f"{ibbs.label} → Garmin G3X Backup", ib_pairs, notes="TCW IBBS backup Power 2 to G3X LRUs")
@@ -2276,6 +2276,7 @@ _EMS_RPM_SLOTS: Dict[str, List[Tuple[str, str, Optional[str], str]]] = {
     "dynon-sv-ems-220": [("d37-ems", "32", None, "RPM Left"), ("d37-ems", "33", None, "RPM Right")],
     "dynon-sv-ems-221": [("d37-ems", "32", None, "RPM Left")],
     "afsefis-sv-ems-220": [("d37-ems", "32", None, "RPM Left"), ("d37-ems", "33", None, "RPM Right")],
+    "afsefis-sv-ems-221": [("d37-ems", "32", None, "RPM Left")],
     "afsefis-af5000-int-ems": [("d37-int-ems", "33", None, "Elec RPM")],
     "g3x-gea-24": [("j243", "8", "7", "RPM 1"), ("j243", "6", "5", "RPM 2")],
     "axis-gea-24": [("j243", "8", "7", "RPM 1"), ("j243", "6", "5", "RPM 2")],
@@ -2296,6 +2297,7 @@ _EMS_FUEL_FLOW_PINS: Dict[str, Tuple[str, str, bool]] = {
     "dynon-sv-ems-220": ("d37-ems", "14", False),
     "dynon-sv-ems-221": ("d37-ems", "14", False),
     "afsefis-sv-ems-220": ("d37-ems", "14", False),
+    "afsefis-sv-ems-221": ("d37-ems", "14", False),
     "afsefis-af5000-int-ems": ("d37-int-ems", "14", False),
     "g3x-gea-24": ("j243", "23", False),
     "axis-gea-24": ("j243", "23", False),
@@ -2415,7 +2417,7 @@ def plan_ignition_efi(
                 shielded=shielded, twisted=shielded,
                 notes="Electronic ignition square-wave tach output to EMS/GEA/EIS RPM input",
             ):
-                if ems.comp_id in ("dynon-sv-ems-220", "dynon-sv-ems-221", "afsefis-sv-ems-220"):
+                if ems.comp_id in ("dynon-sv-ems-220", "dynon-sv-ems-221", "afsefis-sv-ems-220", "afsefis-sv-ems-221"):
                     wired_dynon_std = True
                 if warn_24v:
                     wired_ea_24v = True
@@ -2634,7 +2636,7 @@ def plan_power_trim(
                 )
 
         # EarthX BMS Fault -> Dynon/AFS SV-EMS GP In or Garmin GEA 24/110 Discrete In
-        dynon_ems = next((b for b in rboxes if b.comp_id in ("dynon-sv-ems-220", "dynon-sv-ems-221", "afsefis-sv-ems-220")), None)
+        dynon_ems = next((b for b in rboxes if b.comp_id in ("dynon-sv-ems-220", "dynon-sv-ems-221", "afsefis-sv-ems-220", "afsefis-sv-ems-221")), None)
         gea24 = next((b for b in rboxes if b.comp_id in ("g3x-gea-24", "axis-gea-24")), None)
         gea110 = next((b for b in rboxes if b.comp_id == "axis-gea-110"), None)
         for batt in earthx_batts:
@@ -2684,7 +2686,7 @@ def plan_power_trim(
     ra_g405s = [b for b in rboxes if b.comp_id == "pt-ra-g405-g407"]
     ra_g205s = [b for b in rboxes if b.comp_id == "pt-ra-g205-g207"]
     vpxs = [b for b in rboxes if b.comp_id in ("vp-x-pro", "vp-x-sport")]
-    ap_panels = [b for b in rboxes if b.comp_id == "dynon-sv-ap-panel"]
+    ap_panels = [b for b in rboxes if b.comp_id in ("dynon-sv-ap-panel", "afsefis-sv-ap-panel")]
     safety_trims = [b for b in rboxes if b.comp_id == "acc-tcw-safety-trim"]
 
     if ra_servos or ra_pos12s or ra_inds:

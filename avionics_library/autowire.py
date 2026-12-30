@@ -112,6 +112,21 @@ SVNET_HUB_PORTS: Dict[str, List[str]] = {
 VPX_UNIT_IDS = frozenset({"vp-x-pro", "vp-x-sport"})
 ACM_MAIN_IDS = frozenset({"acm-ecb", "acm-fused"})
 
+# Cross-system SkyView twin LRU sets (Dynon HDX <-> AFS EFIS identical hardware)
+SV_EMS_220_IDS = frozenset({"dynon-sv-ems-220", "afsefis-sv-ems-220"})
+SV_EMS_221_IDS = frozenset({"dynon-sv-ems-221", "afsefis-sv-ems-221"})
+SV_EMS_ALL_IDS = SV_EMS_220_IDS | SV_EMS_221_IDS
+SV_ADAHRS_IDS = frozenset({"dynon-sv-adahrs-200", "afsefis-sv-adahrs-200"})
+SV_MAG_IDS = frozenset({"dynon-sv-mag-236", "afsefis-sv-mag-236"})
+SV_AP_PANEL_IDS = frozenset({"dynon-sv-ap-panel", "afsefis-sv-ap-panel"})
+SV_COM_PANEL_IDS = frozenset({"dynon-sv-com-panel", "afsefis-sv-com-panel"})
+SV_AP_SERVO_IDS = frozenset({"dynon-sv-ap-servo", "afsefis-sv-ap-servo"})
+SV_XPNDR_IDS = frozenset({"dynon-sv-xpndr-261-262-263", "afsefis-sv-xpndr-261"})
+SV_ADSB_IDS = frozenset({"dynon-sv-adsb-472", "afsefis-sv-adsb-472"})
+SV_GPS_PIGTAIL_IDS = frozenset({"dynon-sv-gps-2020", "dynon-sv-gps-250", "afsefis-af-gps"})
+SV_INTERCOM_IDS = frozenset({"dynon-sv-intercom-2s", "afsefis-sv-intercom-2s"})
+SV_ARINC_IDS = frozenset({"dynon-sv-arinc-429", "afsefis-sv-arinc-429"})
+
 SVNET_LRU_PORTS: Dict[str, Tuple[List[str], Tuple[str, ...]]] = {
     "dynon-sv-hdx1100": (["sv-net-1", "sv-net-2"], ("1", "2", "3", "4", "5", "6", "7", "8", "9")),
     "dynon-sv-hdx800": (["sv-net-1", "sv-net-2"], ("1", "2", "3", "4", "5", "6", "7", "8", "9")),
@@ -877,7 +892,7 @@ def _plan_dynon_svnet(builder: _PlanBuilder, rboxes: List[ResolvedBox], *, has_a
     def _hub_priority(b: ResolvedBox) -> Tuple[int, float, float, str]:
         if b.comp_id in ACM_MAIN_IDS:
             return (0, b.x, b.y, b.box_id)
-        if b.comp_id == "dynon-sv-net-hub":
+        if b.comp_id in ("dynon-sv-net-hub", "afsefis-sv-net-hub"):
             return (1, b.x, b.y, b.box_id)
         return (2, b.x, b.y, b.box_id)
 
@@ -889,7 +904,7 @@ def _plan_dynon_svnet(builder: _PlanBuilder, rboxes: List[ResolvedBox], *, has_a
         ports, pins = SVNET_LRU_PORTS[b.comp_id]
         if len(ports) >= 2:
             return (1, b.x, b.y, b.box_id)
-        if b.comp_id == "dynon-sv-ap-servo":
+        if b.comp_id in SV_AP_SERVO_IDS:
             return (3, b.x, b.y, b.box_id)
         return (2, b.x, b.y, b.box_id)
 
@@ -1187,7 +1202,7 @@ def _plan_dedicated_links(
 
     # 2b. SV-OAT-340 ↔ SV-ADAHRS-200 (fallback: SV-MAG-236)
     oats = [b for b in rboxes if b.comp_id == "dynon-sv-oat-340"]
-    oat_hosts = [b for b in rboxes if b.comp_id == "dynon-sv-adahrs-200"] + [
+    oat_hosts = [b for b in rboxes if b.comp_id in SV_ADAHRS_IDS] + [
         b for b in rboxes if b.comp_id == "dynon-sv-mag-236"
     ]
     for oat, host in zip(oats, oat_hosts):
@@ -1202,7 +1217,7 @@ def _plan_dedicated_links(
         )
 
     # 2c. SV-COM-PANEL ↔ Remote COM (760 / T25-T8 / 425)
-    com_panels = [b for b in rboxes if b.comp_id == "dynon-sv-com-panel"]
+    com_panels = [b for b in rboxes if b.comp_id in SV_COM_PANEL_IDS]
     dynon_coms = [b for b in rboxes if b.comp_id in ("dynon-sv-com-t25-t8", "dynon-sv-com-760", "dynon-sv-com-425")]
     for panel, radio in zip(com_panels, dynon_coms):
         if radio.comp_id == "dynon-sv-com-425":
@@ -1246,7 +1261,7 @@ def _plan_dedicated_links(
         )
 
     # 2d. SV-XPNDR mandatory harness loopbacks (1↔2, 12↔13)
-    for xpndr in [b for b in rboxes if b.comp_id == "dynon-sv-xpndr-261-262-263"]:
+    for xpndr in [b for b in rboxes if b.comp_id in SV_XPNDR_IDS]:
         _add_bundle(
             f"{xpndr.label} Harness Loopbacks",
             [
@@ -1268,7 +1283,7 @@ def _plan_dedicated_links(
                 notes="SV-BUTTON-LEVEL to HDX D37 (diode-isolate Pin 28 if multi-display)",
                 allow_shared_dst=True,
             )
-        sv_servos = [b for b in rboxes if b.comp_id == "dynon-sv-ap-servo"]
+        sv_servos = [b for b in rboxes if b.comp_id in SV_AP_SERVO_IDS]
         for btn in [b for b in rboxes if b.comp_id == "dynon-sv-button-disc"]:
             b_pairs = [(btn.pin("disc-4p", "2"), hdx_displays[0].pin("d37-main", "26"), "Dim PWM", COLOR_WHITE, "", "22")]
             if sv_servos:
@@ -1279,7 +1294,7 @@ def _plan_dedicated_links(
             if sv_servos:
                 b_pairs.append((btn.pin("yd-4p", "3"), sv_servos[-1].pin("sv-net-servo", "3"), "YD Disengage", COLOR_YELLOW, "", "22"))
             _add_bundle(f"{btn.label} ↔ SkyView", b_pairs, notes="SV-BUTTON-YD yaw damper disconnect button", allow_shared_dst=True)
-        sv_xpndrs = [b for b in rboxes if b.comp_id == "dynon-sv-xpndr-261-262-263"]
+        sv_xpndrs = [b for b in rboxes if b.comp_id in SV_XPNDR_IDS]
         for btn in [b for b in rboxes if b.comp_id == "dynon-sv-button-ident"]:
             b_pairs = [(btn.pin("ident-4p", "2"), hdx_displays[0].pin("d37-main", "26"), "Dim PWM", COLOR_WHITE, "", "22")]
             if sv_xpndrs:
@@ -1318,7 +1333,7 @@ def _plan_dedicated_links(
     # 2h. SV-AP-TRIMAMP ↔ SV-AP-PANEL (+ Display Trim Activity; skipped if ACM handles AP panel directly)
     if not has_acm:
         trimamps = [b for b in rboxes if b.comp_id == "dynon-sv-ap-trimamp"]
-        appanels = [b for b in rboxes if b.comp_id == "dynon-sv-ap-panel"]
+        appanels = [b for b in rboxes if b.comp_id in SV_AP_PANEL_IDS]
         for ta, ap in zip(trimamps, appanels):
             ta_pairs = [
                 (ta.pin("d15-trimamp", "4"), ap.pin("d15-trim", "7"), "Trim Motor 1A", COLOR_BLUE, "", "20"),
@@ -1338,7 +1353,7 @@ def _plan_dedicated_links(
 
     # 2i. Capacitance-to-Voltage Converter ↔ SV-EMS-220/221
     cap_convs = [b for b in rboxes if b.comp_id == "dynon-cap-fuel-converter"]
-    ems_units = [b for b in rboxes if b.comp_id in ("dynon-sv-ems-220", "dynon-sv-ems-221")]
+    ems_units = [b for b in rboxes if b.comp_id in SV_EMS_ALL_IDS]
     if cap_convs and ems_units:
         ems = ems_units[0]
         gp_pins = ["8", "22", "23", "31"]
@@ -1711,7 +1726,7 @@ def _plan_dedicated_links(
 
         # 5c. PPS ↔ EMS Current Shunts (Alternator & Battery, 1 mV/A @ 7.5V ref, twisted 22 AWG)
         if pps:
-            ems_dynon = [b for b in rboxes if b.comp_id in ("dynon-sv-ems-220", "dynon-sv-ems-221")]
+            ems_dynon = [b for b in rboxes if b.comp_id in SV_EMS_ALL_IDS]
             gea24s = [b for b in rboxes if b.comp_id in ("g3x-gea-24", "axis-gea-24")]
             gea110s_vp = [b for b in rboxes if b.comp_id == "axis-gea-110"]
             if ems_dynon:
@@ -1913,7 +1928,7 @@ def _plan_dedicated_links(
                     break
 
         # 6c. ACM xpndr-gps-adsb ↔ SV-XPNDR, SV-GPS / AF-GPS, SV-ADSB (Harness P/N 57500)
-        for xpndr in [b for b in rboxes if b.comp_id == "dynon-sv-xpndr-261-262-263"]:
+        for xpndr in [b for b in rboxes if b.comp_id in SV_XPNDR_IDS]:
             _add_bundle(
                 f"{acm.label} ↔ {xpndr.label}",
                 [
@@ -1927,7 +1942,7 @@ def _plan_dedicated_links(
             )
             break
 
-        acm_gps_candidates = [b for b in rboxes if b.comp_id in ("dynon-sv-gps-2020", "dynon-sv-gps-250", "acm-af-gps")]
+        acm_gps_candidates = [b for b in rboxes if b.comp_id in (SV_GPS_PIGTAIL_IDS | {"acm-af-gps"})]
         if acm_gps_candidates:
             gps = acm_gps_candidates[0]
             if gps.comp_id == "acm-af-gps":
@@ -1953,7 +1968,7 @@ def _plan_dedicated_links(
                     notes="ACM XPNDR-GPS-ADSB harness P/N 57500 to SV-GPS-2020/250",
                 )
 
-        for adsb in [b for b in rboxes if b.comp_id == "dynon-sv-adsb-472"]:
+        for adsb in [b for b in rboxes if b.comp_id in SV_ADSB_IDS]:
             _add_bundle(
                 f"{acm.label} ↔ {adsb.label}",
                 [
@@ -1967,7 +1982,7 @@ def _plan_dedicated_links(
             break
 
         # 6d. ACM backup-bat ↔ TCW IBBS or SV-BAT-320 (P/N 57260 / 57265)
-        ibbs_units = [b for b in rboxes if b.comp_id == "acm-tcw-ibbs"]
+        ibbs_units = [b for b in rboxes if b.comp_id in ("acm-tcw-ibbs", "afsefis-tcw-ibbs")]
         sv_bats = [b for b in rboxes if b.comp_id == "dynon-sv-bat-320"]
         if ibbs_units:
             ibbs = ibbs_units[0]
@@ -2000,7 +2015,7 @@ def _plan_dedicated_links(
                 )
 
         # 6e. ACM audio-panel ↔ SV-INTERCOM-2S & nav-com-1 ↔ SV-COM-425
-        for ic in [b for b in rboxes if b.comp_id == "dynon-sv-intercom-2s"]:
+        for ic in [b for b in rboxes if b.comp_id in SV_INTERCOM_IDS]:
             _add_bundle(
                 f"{acm.label} ↔ {ic.label}",
                 [
@@ -2041,7 +2056,7 @@ def _plan_dedicated_links(
             break
 
         # 6f. ACM ap-panel ↔ SV-AP-PANEL (1:1 pins 2..15)
-        for ap in [b for b in rboxes if b.comp_id == "dynon-sv-ap-panel"]:
+        for ap in [b for b in rboxes if b.comp_id in SV_AP_PANEL_IDS]:
             _add_bundle(
                 f"{acm.label} AP PANEL ↔ {ap.label}",
                 [
@@ -2053,7 +2068,7 @@ def _plan_dedicated_links(
             break
 
         # 6g. ACM ap-servos ↔ SV-AP-SERVO (1st Roll, 2nd Pitch, 3rd Yaw; P/N 57475)
-        ap_servos = [b for b in rboxes if b.comp_id == "dynon-sv-ap-servo"]
+        ap_servos = [b for b in rboxes if b.comp_id in SV_AP_SERVO_IDS]
         servo_maps = [
             ("Roll Servo", [("1", "7"), ("14", "2"), ("2", "1"), ("15", "6"), ("3", "8"), ("16", "4"), ("4", "3")]),
             ("Pitch Servo", [("5", "7"), ("18", "2"), ("6", "1"), ("19", "6"), ("7", "8"), ("20", "4"), ("8", "3")]),
@@ -2241,9 +2256,9 @@ def _plan_serial_links(builder: _PlanBuilder, rboxes: List[ResolvedBox], *, has_
                     return (pnum, rxp, txp)
             return None
 
-        # 1a. SV-GPS-2020 (preferred Serial 5) & SV-GPS-250 (Serial 5 if lone, else Serial 4/3)
+        # 1a. SV-GPS-2020 (preferred Serial 5) & SV-GPS-250 / AF-GPS (Serial 5 if lone, else Serial 4/3)
         gps_units = sorted(
-            [b for b in rboxes if b.comp_id in ("dynon-sv-gps-2020", "dynon-sv-gps-250")],
+            [b for b in rboxes if b.comp_id in SV_GPS_PIGTAIL_IDS],
             key=lambda b: (0 if b.comp_id == "dynon-sv-gps-2020" else 1, b.x, b.y),
         )
         for idx, gps in enumerate(gps_units):
@@ -2275,9 +2290,9 @@ def _plan_serial_links(builder: _PlanBuilder, rboxes: List[ResolvedBox], *, has_
         # 1b. SV-XPNDR, SV-ADSB-472, SV-AUDIO-6BTR, Encoder Converter on free Serial 1–4
         hdx_serial_periphs: List[Tuple[ResolvedBox, str, str, Optional[str], str]] = []
         for b in rboxes:
-            if b.comp_id == "dynon-sv-xpndr-261-262-263":
+            if b.comp_id in SV_XPNDR_IDS:
                 hdx_serial_periphs.append((b, "d25-xpndr", "5", "7", "Transponder RS-232"))
-            elif b.comp_id == "dynon-sv-adsb-472":
+            elif b.comp_id in SV_ADSB_IDS:
                 hdx_serial_periphs.append((b, "d9-adsb", "2", "3", "ADS-B In RS-232"))
             elif b.comp_id == "dynon-sv-audio-6btr":
                 hdx_serial_periphs.append((b, "j1-hd44", "26", "24", "Audio Panel RS-232"))
@@ -2564,7 +2579,7 @@ def _plan_serial_links(builder: _PlanBuilder, rboxes: List[ResolvedBox], *, has_
 
         # AXIS GEA 24 backup RS-232 ↔ AXIS GDU
         if axis_gdus:
-            for gea in [b for b in rboxes if b.comp_id == "axis-gea-24"]:
+            for gea in [b for b in rboxes if b.comp_id in ("axis-gea-24", "g3x-gea-24")]:
                 if not builder.is_pin_free(gea.pin("j241", "4")):
                     builder.skipped_existing += 3
                     continue
@@ -2648,16 +2663,16 @@ def _plan_arinc_429(builder: _PlanBuilder, rboxes: List[ResolvedBox]) -> None:
     summary_items: List[str] = []
 
     arinc_adapters = [
-        b for b in rboxes if b.comp_id in ("g3x-gad-29", "axis-gad-29", "g5-gad29b", "dynon-sv-arinc-429")
+        b for b in rboxes if b.comp_id in ("g3x-gad-29", "axis-gad-29", "g5-gad29b", "dynon-sv-arinc-429", "afsefis-sv-arinc-429")
     ]
     navigators = [b for b in rboxes if b.comp_id in ("g3x-gnx-375", "g3x-gnc-355-gps-175")]
     if not arinc_adapters or not navigators:
         return
 
     adapter = arinc_adapters[0]
-    a_cid = "d25-arinc" if adapter.comp_id == "dynon-sv-arinc-429" else "j292"
+    a_cid = "d25-arinc" if adapter.comp_id in SV_ARINC_IDS else "j292"
     # TX slots: (tx_a, tx_b), RX slots: (rx_a, rx_b)
-    if adapter.comp_id == "dynon-sv-arinc-429":
+    if adapter.comp_id in SV_ARINC_IDS:
         tx_slots = [("24", "12"), ("25", "13")]
         rx_slots = [("23", "11"), ("22", "10")]
     else:
@@ -2769,7 +2784,7 @@ def _plan_audio_links(builder: _PlanBuilder, rboxes: List[ResolvedBox], *, has_a
 
     # --- 1. Dynon HDX Audio ---
     hdx_displays = [b for b in rboxes if b.comp_id in HDX_DISPLAY_IDS]
-    intercoms = [b for b in rboxes if b.comp_id == "dynon-sv-intercom-2s"]
+    intercoms = [b for b in rboxes if b.comp_id in SV_INTERCOM_IDS]
     audio6btrs = [b for b in rboxes if b.comp_id == "dynon-sv-audio-6btr"]
     dynon_coms = [b for b in rboxes if b.comp_id in ("dynon-sv-com-t25-t8", "dynon-sv-com-760", "dynon-sv-com-425")]
 
@@ -3198,10 +3213,10 @@ def _plan_engine_sensors(builder: _PlanBuilder, rboxes: List[ResolvedBox]) -> No
         return len(indices)
 
     # =========================================================================
-    # 1. Dynon SkyView HDX Engine Sensor Packs & Individual Sensors
+    # 1. Dynon / AFS SkyView Engine Sensor Packs & Individual Sensors
     # =========================================================================
-    ems220 = next((b for b in rboxes if b.comp_id == "dynon-sv-ems-220"), None)
-    ems221 = next((b for b in rboxes if b.comp_id == "dynon-sv-ems-221"), None)
+    ems220 = next((b for b in rboxes if b.comp_id in SV_EMS_220_IDS), None)
+    ems221 = next((b for b in rboxes if b.comp_id in SV_EMS_221_IDS), None)
     dynon_ems = ems220 or ems221
 
     def _wire_dynon_tc_bank(

@@ -54,7 +54,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_FILENAME = "simple_wiring.db"
 LOG_FILENAME = "simple_wiring.log"
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
 TERMS_VERSION = "2026-12-13"
 MAX_PROJECTS_PER_USER = 50
 MAX_CONNECTOR_PRESETS_PER_USER = 100
@@ -161,12 +161,45 @@ def _normalize_system_ids(raw_systems: Any) -> List[str]:
     return out
 
 
+_DRAWING_STR_LIMITS: Dict[str, int] = {
+    "title": 120,
+    "drawnBy": 120,
+    "revision": 40,
+    "drawingNumber": 60,
+    "notes": 300,
+    "paperSize": 32,
+    "style": 32,
+    "scope": 32,
+}
+_DRAWING_BOOL_KEYS = frozenset({
+    "showZoneGrid",
+    "showTitleBlock",
+    "showLegend",
+    "showWireSpecs",
+    "showSchedule",
+})
+
+
+def _normalize_drawing_settings(raw_drawing: Any) -> Optional[Dict[str, Any]]:
+    """Normalize optional settings.drawing dict for engineering drawing export."""
+    if not isinstance(raw_drawing, dict):
+        return None
+    out: Dict[str, Any] = {}
+    for key, max_len in _DRAWING_STR_LIMITS.items():
+        if key in raw_drawing and isinstance(raw_drawing[key], str):
+            out[key] = raw_drawing[key].strip()[:max_len]
+    for key in _DRAWING_BOOL_KEYS:
+        if key in raw_drawing and isinstance(raw_drawing[key], bool):
+            out[key] = raw_drawing[key]
+    return out
+
+
 def _normalize_project_settings(
     payload: Dict[str, Any],
     override_systems: Any = None,
     ensure_present: bool = False,
 ) -> Dict[str, Any]:
-    """Return a shallow copy of project payload with normalized settings.systems."""
+    """Return a shallow copy of project payload with normalized settings.systems and settings.drawing."""
     out = dict(payload)
     has_settings = "settings" in out
     if not has_settings and override_systems is None and not ensure_present:
@@ -177,6 +210,12 @@ def _normalize_project_settings(
         settings["systems"] = _normalize_system_ids(override_systems)
     else:
         settings["systems"] = _normalize_system_ids(settings.get("systems"))
+    if "drawing" in settings:
+        norm_drawing = _normalize_drawing_settings(settings.get("drawing"))
+        if norm_drawing is not None:
+            settings["drawing"] = norm_drawing
+        else:
+            settings.pop("drawing", None)
     out["settings"] = settings
     return out
 

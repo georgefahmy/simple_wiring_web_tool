@@ -164,6 +164,12 @@
             selectedGroupIds: new Set(),
             expandedGroupIds: new Set(),
         },
+        drawingExport: {
+            previewSheetIdx: 0,
+            lastResult: null,
+            debounceTimer: null,
+        },
+        _drawingRenderOpts: null,
         roLastSelectionKey: "",
         pendingInitialSheetSlug: INITIAL_SHEET_SLUG,
         auth: { authRequired: true, authenticated: false, user: null },
@@ -244,6 +250,7 @@
         wireStubSlots: new Map(), // wireId -> { slotA, slotB }
         wireAutoLaneCoord: new Map(), // wireId -> exact grid-aligned lane coordinate (px)
         wireAutoRoutePts: new Map(), // wireId -> Array<{x,y}> optional auto-detour polyline
+        wireRouteCache: { sig: "", routes: new Map() }, // memoized box-avoiding A* routes per layout signature
         wireDomMap: new Map(), // wireId -> { group, hit, base, stripe, halo, braid, labelGroup }
         boxDomMap: new Map(), // boxId -> SVGGElement
         pinBoxDomMap: new Map(), // boxId -> SVGGElement in pinsLayer
@@ -1491,115 +1498,1382 @@
             });
         }
 
-        // Group parallel orthogonal wires into stable, crossing-minimizing, grid-aligned lanes.
-        // Manually routed wires stay counted in clusters so dragging one wire never shifts others.
+        // Box-avoiding orthogonal channel-grid (Hanan Grid) A* auto-router:
+        // Guarantees automatic orthogonal wires NEVER overlap any box on the sheet.
         state.wireAutoLaneCoord.clear();
         state.wireAutoRoutePts.clear();
-        if (page.autoDeconflictWires !== false) {
-            const cableBundles = detectFullyConnectedCableBundles(page);
-            const bundledWireIds = new Set();
-            for (const bundle of cableBundles) {
-                for (const item of bundle.autoWires) {
-                    bundledWireIds.add(item.wire.id);
-                }
-            }
-            const sameSideGroups = { top: [], bottom: [], left: [], right: [] };
-            const facingGroups = { H: [], V: [] };
-            for (const w of page.wires || []) {
-                if (bundledWireIds.has(w.id)) continue;
-                const a = resolveEndpointGeom(page, w.from);
-                const b = resolveEndpointGeom(page, w.to);
-                if (!a || !b) continue;
-                const sA = resolveEffectiveSide(a, b, false);
-                const sB = resolveEffectiveSide(b, a, false);
-                const horizA = sA === "left" || sA === "right";
-                const horizB = sB === "left" || sB === "right";
-                if (horizA !== horizB) continue;
-                const isManual = Boolean(
-                    (w.waypoints && w.waypoints.length > 0) ||
-                    (typeof w.midCoord === "number" && Number.isFinite(w.midCoord))
-                );
-                const sameSide = sA === sB;
-                if (sameSide && sameSideGroups[sA]) {
-                    let anchorCoord;
-                    const edgeA = endpointOuterEdge(a, sA);
-                    const edgeB = endpointOuterEdge(b, sA);
-                    if (sA === "right" || sA === "bottom") {
-                        anchorCoord = Math.max(edgeA, edgeB);
-                    } else {
-                        anchorCoord = Math.min(edgeA, edgeB);
-                    }
-                    const posA = horizA ? a.y : a.x;
-                    const posB = horizA ? b.y : b.x;
-                    const pMin = Math.min(posA, posB);
-                    const pMax = Math.max(posA, posB);
-                    const span = pMax - pMin;
-                    sameSideGroups[sA].push({
-                        wire: w, isManual, a, b, sA, sB, horizA, sameSide: true,
-                        span, anchorCoord, pMin, pMax,
-                    });
-                } else if (!sameSide) {
-                    const corridor = horizA ? (a.x + b.x) / 2 : (a.y + b.y) / 2;
-                    const swap = horizA ? (a.x > b.x) : (a.y > b.y);
-                    const first = swap ? b : a;
-                    const second = swap ? a : b;
-                    const c1 = horizA ? first.y : first.x;
-                    const c2 = horizA ? second.y : second.x;
-                    const slope = c2 - c1;
-                    const sortSum = c1 + c2;
-                    facingGroups[horizA ? "H" : "V"].push({
-                        wire: w, isManual, a, b, sA, sB, horizA, sameSide: false,
-                        corridor, slope, sortSum, c1, c2, lo: Math.min(c1, c2), hi: Math.max(c1, c2),
-                    });
-                }
-            }
+        routeAutoWiresAvoidingBoxes(page, connObstacles);
+    }
 
-            for (const entries of Object.values(sameSideGroups)) {
-                for (const items of clusterLinearEntries(entries, (it) => it.anchorCoord, 48)) {
-                    if (items.length <= 1) {
-                        const only = items[0];
-                        if (only && !only.isManual) {
-                            const out = (only.sA === "bottom" || only.sA === "right")
-                                ? Math.ceil((only.anchorCoord + 14) / GRID_SIZE) * GRID_SIZE
-                                : Math.floor((only.anchorCoord - 14) / GRID_SIZE) * GRID_SIZE;
-                            state.wireAutoLaneCoord.set(only.wire.id, out);
-                        }
-                        continue;
-                    }
-                    sortBucketForMinCrossings(items, true);
-                    const sA = items[0].sA;
-                    const outwardPos = sA === "bottom" || sA === "right";
-                    const extremeAnchor = outwardPos
-                        ? Math.max(...items.map((it) => it.anchorCoord))
-                        : Math.min(...items.map((it) => it.anchorCoord));
-                    const outBase = outwardPos
-                        ? Math.ceil((extremeAnchor + 14) / GRID_SIZE) * GRID_SIZE
-                        : Math.floor((extremeAnchor - 14) / GRID_SIZE) * GRID_SIZE;
-                    const dir = outwardPos ? 1 : -1;
-                    items.forEach((entry, idx) => {
-                        if (!entry.isManual) {
-                            state.wireAutoLaneCoord.set(entry.wire.id, outBase + dir * idx * GRID_SIZE);
-                        }
-                    });
-                }
+    // =========================================================================
+    // BOX-AVOIDING ORTHOGONAL CHANNEL-GRID (HANAN GRID) A* WIRE ROUTER (v3.1)
+    // =========================================================================
+    function buildPageRoutingSignature(page) {
+        const parts = [page.id || "", page.autoDeconflictWires !== false ? "1" : "0"];
+        for (const b of page.boxes || []) {
+            parts.push(`B:${b.id},${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)},${Math.round(b.height)},${b.layout || ""}`);
+            for (const c of b.connectors || []) {
+                parts.push(`C:${c.id},${c.side || ""},${c.offset ?? ""},${c.x ?? ""},${c.y ?? ""},${(c.pins || []).length}`);
             }
-
-            for (const entries of Object.values(facingGroups)) {
-                for (const items of clusterLinearEntries(entries, (it) => it.corridor, 48)) {
-                    if (items.length <= 1) continue;
-                    sortBucketForMinCrossings(items, false);
-                    const avgMid = items.reduce((s, it) => s + it.corridor, 0) / items.length;
-                    const baseCoord = Math.round(avgMid / GRID_SIZE) * GRID_SIZE;
-                    const centerIdx = Math.floor((items.length - 1) / 2);
-                    items.forEach((entry, idx) => {
-                        if (!entry.isManual) {
-                            state.wireAutoLaneCoord.set(entry.wire.id, baseCoord + (idx - centerIdx) * GRID_SIZE);
-                        }
-                    });
-                }
-            }
-            resolveGeometricWireOverlaps(page, connObstacles, cableBundles, bundledWireIds);
         }
+        for (const t of page.terminations || []) {
+            parts.push(`T:${t.id},${Math.round(t.x)},${Math.round(t.y)}`);
+        }
+        for (const w of page.wires || []) {
+            const wps = w.waypoints && w.waypoints.length > 0
+                ? w.waypoints.map((p) => `${Math.round(p.x)}:${Math.round(p.y)}`).join(",")
+                : "";
+            parts.push(`W:${w.id},${endpointKey(w.from)},${endpointKey(w.to)},${w.routing || ""},${wps},${w.midCoord ?? ""}`);
+        }
+        return parts.join("|");
+    }
+
+    function buildBoxObstacleData(page) {
+        const HARD_PAD = 2;
+        const SOFT_PAD = 18;
+        const rawList = [];
+
+        for (const box of page.boxes || []) {
+            let bx1 = box.x;
+            let by1 = box.y;
+            let bx2 = box.x + box.width;
+            let by2 = box.y + box.height;
+            const connLayouts = computeBoxConnectorsLayout(box);
+            for (const conn of box.connectors || []) {
+                const l = connLayouts.get(conn.id);
+                if (!l) continue;
+                if (l.cx < bx1) bx1 = l.cx;
+                if (l.cy < by1) by1 = l.cy;
+                if (l.cx + l.cw > bx2) bx2 = l.cx + l.cw;
+                if (l.cy + l.ch > by2) by2 = l.cy + l.ch;
+            }
+            rawList.push({
+                id: box.id,
+                box,
+                freeform: isFreeformBox(box),
+                raw: { x1: box.x, y1: box.y, x2: box.x + box.width, y2: box.y + box.height },
+                body: { x1: bx1, y1: by1, x2: bx2, y2: by2 },
+                hard: { x1: bx1 - HARD_PAD, y1: by1 - HARD_PAD, x2: bx2 + HARD_PAD, y2: by2 + HARD_PAD },
+                padded: { x1: bx1 - SOFT_PAD, y1: by1 - SOFT_PAD, x2: bx2 + SOFT_PAD, y2: by2 + SOFT_PAD },
+            });
+        }
+
+        // Adaptively clamp padding on faces where two boxes sit close together
+        // so a valid centered corridor track remains open strictly outside both raw boxes.
+        for (let i = 0; i < rawList.length; i++) {
+            const a = rawList[i];
+            for (let j = i + 1; j < rawList.length; j++) {
+                const b = rawList[j];
+                const yOverlap = a.body.y2 + SOFT_PAD > b.body.y1 && b.body.y2 + SOFT_PAD > a.body.y1;
+                if (yOverlap) {
+                    if (b.body.x1 >= a.body.x2) {
+                        const gap = b.body.x1 - a.body.x2;
+                        if (gap < 2 * HARD_PAD) {
+                            const hPad = Math.max(0, gap * 0.4);
+                            a.hard.x2 = Math.min(a.hard.x2, a.body.x2 + hPad);
+                            b.hard.x1 = Math.max(b.hard.x1, b.body.x1 - hPad);
+                        }
+                        if (gap < 2 * SOFT_PAD) {
+                            const sPad = Math.max(0.5, Math.min(SOFT_PAD, gap * 0.5 - 1));
+                            a.padded.x2 = Math.min(a.padded.x2, a.body.x2 + sPad);
+                            b.padded.x1 = Math.max(b.padded.x1, b.body.x1 - sPad);
+                        }
+                    } else if (a.body.x1 >= b.body.x2) {
+                        const gap = a.body.x1 - b.body.x2;
+                        if (gap < 2 * HARD_PAD) {
+                            const hPad = Math.max(0, gap * 0.4);
+                            b.hard.x2 = Math.min(b.hard.x2, b.body.x2 + hPad);
+                            a.hard.x1 = Math.max(a.hard.x1, a.body.x1 - hPad);
+                        }
+                        if (gap < 2 * SOFT_PAD) {
+                            const sPad = Math.max(0.5, Math.min(SOFT_PAD, gap * 0.5 - 1));
+                            b.padded.x2 = Math.min(b.padded.x2, b.body.x2 + sPad);
+                            a.padded.x1 = Math.max(a.padded.x1, a.body.x1 - sPad);
+                        }
+                    }
+                }
+                const xOverlap = a.body.x2 + SOFT_PAD > b.body.x1 && b.body.x2 + SOFT_PAD > a.body.x1;
+                if (xOverlap) {
+                    if (b.body.y1 >= a.body.y2) {
+                        const gap = b.body.y1 - a.body.y2;
+                        if (gap < 2 * HARD_PAD) {
+                            const hPad = Math.max(0, gap * 0.4);
+                            a.hard.y2 = Math.min(a.hard.y2, a.body.y2 + hPad);
+                            b.hard.y1 = Math.max(b.hard.y1, b.body.y1 - hPad);
+                        }
+                        if (gap < 2 * SOFT_PAD) {
+                            const sPad = Math.max(0.5, Math.min(SOFT_PAD, gap * 0.5 - 1));
+                            a.padded.y2 = Math.min(a.padded.y2, a.body.y2 + sPad);
+                            b.padded.y1 = Math.max(b.padded.y1, b.body.y1 - sPad);
+                        }
+                    } else if (a.body.y1 >= b.body.y2) {
+                        const gap = a.body.y1 - b.body.y2;
+                        if (gap < 2 * HARD_PAD) {
+                            const hPad = Math.max(0, gap * 0.4);
+                            b.hard.y2 = Math.min(b.hard.y2, b.body.y2 + hPad);
+                            a.hard.y1 = Math.max(a.hard.y1, a.body.y1 - hPad);
+                        }
+                        if (gap < 2 * SOFT_PAD) {
+                            const sPad = Math.max(0.5, Math.min(SOFT_PAD, gap * 0.5 - 1));
+                            b.padded.y2 = Math.min(b.padded.y2, b.body.y2 + sPad);
+                            a.padded.y1 = Math.max(a.padded.y1, a.body.y1 - sPad);
+                        }
+                    }
+                }
+            }
+        }
+        return rawList;
+    }
+
+    function dedupeSortedCoords(coords, eps = 1.0) {
+        if (!coords || coords.length === 0) return [];
+        const sorted = coords.filter(Number.isFinite).sort((a, b) => a - b);
+        const out = [sorted[0]];
+        for (let i = 1; i < sorted.length; i++) {
+            if (sorted[i] - out[out.length - 1] >= eps) {
+                out.push(sorted[i]);
+            }
+        }
+        return out;
+    }
+
+    function insertCoordsSorted(base, extras) {
+        const merged = base.slice();
+        for (const v of extras) {
+            if (!Number.isFinite(v)) continue;
+            let lo = 0;
+            let hi = merged.length;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (merged[mid] < v) lo = mid + 1;
+                else hi = mid;
+            }
+            if ((lo > 0 && Math.abs(merged[lo - 1] - v) < 0.25) || (lo < merged.length && Math.abs(merged[lo] - v) < 0.25)) {
+                continue;
+            }
+            merged.splice(lo, 0, v);
+        }
+        return merged;
+    }
+
+    function findClosestCoordIndex(arr, val) {
+        let lo = 0;
+        let hi = arr.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (arr[mid] < val) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo > 0 && Math.abs(arr[lo - 1] - val) < Math.abs(arr[lo] - val)) return lo - 1;
+        return lo;
+    }
+
+    function buildBaseHananGrid(obstacles, terminations) {
+        const xs = [];
+        const ys = [];
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+
+        for (const ob of obstacles) {
+            xs.push(ob.padded.x1, ob.padded.x2);
+            ys.push(ob.padded.y1, ob.padded.y2);
+            if (ob.padded.x1 < minX) minX = ob.padded.x1;
+            if (ob.padded.y1 < minY) minY = ob.padded.y1;
+            if (ob.padded.x2 > maxX) maxX = ob.padded.x2;
+            if (ob.padded.y2 > maxY) maxY = ob.padded.y2;
+        }
+        for (const t of terminations || []) {
+            if (Number.isFinite(t.x) && Number.isFinite(t.y)) {
+                if (t.x < minX) minX = t.x;
+                if (t.y < minY) minY = t.y;
+                if (t.x > maxX) maxX = t.x;
+                if (t.y > maxY) maxY = t.y;
+            }
+        }
+
+        // Centered corridor tracks between every pair of non-overlapping obstacle intervals
+        for (let i = 0; i < obstacles.length; i++) {
+            const a = obstacles[i];
+            for (let j = i + 1; j < obstacles.length; j++) {
+                const b = obstacles[j];
+                if (b.hard.x1 > a.hard.x2 + 2) {
+                    const midX = (a.hard.x2 + b.hard.x1) / 2;
+                    xs.push(midX);
+                } else if (a.hard.x1 > b.hard.x2 + 2) {
+                    const midX = (b.hard.x2 + a.hard.x1) / 2;
+                    xs.push(midX);
+                }
+                if (b.hard.y1 > a.hard.y2 + 2) {
+                    const midY = (a.hard.y2 + b.hard.y1) / 2;
+                    ys.push(midY);
+                } else if (a.hard.y1 > b.hard.y2 + 2) {
+                    const midY = (b.hard.y2 + a.hard.y1) / 2;
+                    ys.push(midY);
+                }
+            }
+        }
+
+        // Generous outer perimeter highway rings so an obstacle-free route ALWAYS exists
+        if (Number.isFinite(minX)) {
+            xs.push(minX - 120, minX - 72, minX - 36, maxX + 36, maxX + 72, maxX + 120);
+            ys.push(minY - 120, minY - 72, minY - 36, maxY + 36, maxY + 72, maxY + 120);
+        }
+
+        return {
+            baseXs: dedupeSortedCoords(xs, 1.5),
+            baseYs: dedupeSortedCoords(ys, 1.5),
+        };
+    }
+
+    function computeEndpointExitPort(ep, side, slot, obstacles, obById) {
+        if (!ep || !ep.box || !side) {
+            return { x: ep.x, y: ep.y };
+        }
+        const own = obById.get(ep.box.id);
+        if (!own) return stubPoint(ep, side, 18 + slot * 8);
+
+        const extraSlot = slot * 8;
+        if (side === "right") {
+            let ex = Math.max(own.padded.x2, own.body.x2 + 16, ep.x + 16) + extraSlot;
+            let nearest = Infinity;
+            for (const ob of obstacles) {
+                if (ob.id === own.id) continue;
+                if (ep.y > ob.hard.y1 && ep.y < ob.hard.y2 && ob.hard.x1 >= own.body.x2 - 2) {
+                    if (ob.hard.x1 < nearest) nearest = ob.hard.x1;
+                }
+            }
+            if (ex >= nearest - 1) {
+                const gap = nearest - own.body.x2;
+                ex = gap >= 2 ? own.body.x2 + gap * 0.5 : own.body.x2 + 2;
+            }
+            return { x: ex, y: ep.y };
+        }
+        if (side === "left") {
+            let ex = Math.min(own.padded.x1, own.body.x1 - 16, ep.x - 16) - extraSlot;
+            let nearest = -Infinity;
+            for (const ob of obstacles) {
+                if (ob.id === own.id) continue;
+                if (ep.y > ob.hard.y1 && ep.y < ob.hard.y2 && ob.hard.x2 <= own.body.x1 + 2) {
+                    if (ob.hard.x2 > nearest) nearest = ob.hard.x2;
+                }
+            }
+            if (ex <= nearest + 1) {
+                const gap = own.body.x1 - nearest;
+                ex = gap >= 2 ? own.body.x1 - gap * 0.5 : own.body.x1 - 2;
+            }
+            return { x: ex, y: ep.y };
+        }
+        if (side === "bottom") {
+            let ey = Math.max(own.padded.y2, own.body.y2 + 16, ep.y + 16) + extraSlot;
+            let nearest = Infinity;
+            for (const ob of obstacles) {
+                if (ob.id === own.id) continue;
+                if (ep.x > ob.hard.x1 && ep.x < ob.hard.x2 && ob.hard.y1 >= own.body.y2 - 2) {
+                    if (ob.hard.y1 < nearest) nearest = ob.hard.y1;
+                }
+            }
+            if (ey >= nearest - 1) {
+                const gap = nearest - own.body.y2;
+                ey = gap >= 2 ? own.body.y2 + gap * 0.5 : own.body.y2 + 2;
+            }
+            return { x: ep.x, y: ey };
+        }
+        if (side === "top") {
+            let ey = Math.min(own.padded.y1, own.body.y1 - 16, ep.y - 16) - extraSlot;
+            let nearest = -Infinity;
+            for (const ob of obstacles) {
+                if (ob.id === own.id) continue;
+                if (ep.x > ob.hard.x1 && ep.x < ob.hard.x2 && ob.hard.y2 <= own.body.y1 + 2) {
+                    if (ob.hard.y2 > nearest) nearest = ob.hard.y2;
+                }
+            }
+            if (ey <= nearest + 1) {
+                const gap = own.body.y1 - nearest;
+                ey = gap >= 2 ? own.body.y1 - gap * 0.5 : own.body.y1 - 2;
+            }
+            return { x: ep.x, y: ey };
+        }
+        return { x: ep.x, y: ep.y };
+    }
+
+    function horizSegHitsRect(y, xLo, xHi, r) {
+        return y > r.y1 + 0.01 && y < r.y2 - 0.01 && xHi > r.x1 + 0.01 && xLo < r.x2 - 0.01;
+    }
+
+    function vertSegHitsRect(x, yLo, yHi, r) {
+        return x > r.x1 + 0.01 && x < r.x2 - 0.01 && yHi > r.y1 + 0.01 && yLo < r.y2 - 0.01;
+    }
+
+    function pointStrictlyInRect(pt, r) {
+        return pt.x > r.x1 + 0.01 && pt.x < r.x2 - 0.01 && pt.y > r.y1 + 0.01 && pt.y < r.y2 - 0.01;
+    }
+
+    function segmentHitsAnyHardObstacle(p0, p1, obstacles, allowedHardIds) {
+        const dx = Math.abs(p1.x - p0.x);
+        const dy = Math.abs(p1.y - p0.y);
+        if (dx < 0.05 && dy < 0.05) return false;
+        if (dy <= dx) {
+            const y = (p0.y + p1.y) / 2;
+            const lo = Math.min(p0.x, p1.x);
+            const hi = Math.max(p0.x, p1.x);
+            for (const ob of obstacles) {
+                if (allowedHardIds && allowedHardIds.has(ob.id)) continue;
+                if (horizSegHitsRect(y, lo, hi, ob.hard)) return true;
+            }
+        } else {
+            const x = (p0.x + p1.x) / 2;
+            const lo = Math.min(p0.y, p1.y);
+            const hi = Math.max(p0.y, p1.y);
+            for (const ob of obstacles) {
+                if (allowedHardIds && allowedHardIds.has(ob.id)) continue;
+                if (vertSegHitsRect(x, lo, hi, ob.hard)) return true;
+            }
+        }
+        return false;
+    }
+
+    function segmentHitsAnyPaddedObstacle(p0, p1, obstacles) {
+        const dx = Math.abs(p1.x - p0.x);
+        const dy = Math.abs(p1.y - p0.y);
+        if (dx < 0.05 && dy < 0.05) return false;
+        if (dy <= dx) {
+            const y = (p0.y + p1.y) / 2;
+            const lo = Math.min(p0.x, p1.x);
+            const hi = Math.max(p0.x, p1.x);
+            for (const ob of obstacles) {
+                if (horizSegHitsRect(y, lo, hi, ob.padded)) return true;
+            }
+        } else {
+            const x = (p0.x + p1.x) / 2;
+            const lo = Math.min(p0.y, p1.y);
+            const hi = Math.max(p0.y, p1.y);
+            for (const ob of obstacles) {
+                if (vertSegHitsRect(x, lo, hi, ob.padded)) return true;
+            }
+        }
+        return false;
+    }
+
+    function simplifyOrthogonalPts(pts) {
+        if (!pts || pts.length < 2) return pts || [];
+        const clean = [{ x: pts[0].x, y: pts[0].y }];
+        for (let i = 1; i < pts.length; i++) {
+            const prev = clean[clean.length - 1];
+            if (Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y) > 0.35) {
+                clean.push({ x: pts[i].x, y: pts[i].y });
+            }
+        }
+        let changed = true;
+        while (changed && clean.length >= 3) {
+            changed = false;
+            for (let i = 1; i < clean.length - 1; i++) {
+                const p0 = clean[i - 1];
+                const p1 = clean[i];
+                const p2 = clean[i + 1];
+                if (
+                    (Math.abs(p0.x - p1.x) < 0.35 && Math.abs(p1.x - p2.x) < 0.35) ||
+                    (Math.abs(p0.y - p1.y) < 0.35 && Math.abs(p1.y - p2.y) < 0.35)
+                ) {
+                    clean.splice(i, 1);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return clean;
+    }
+
+    function routeSingleWireAStar(portA, portB, sideA, sideB, baseGrid, obstacles, occVert, occHoriz, useCongestion, costOpts = null) {
+        // Only relax a hard obstacle if an endpoint port itself was forcibly placed inside it (e.g. overlapping boxes)
+        const allowedHardIds = new Set();
+        for (const ob of obstacles) {
+            if (pointStrictlyInRect(portA, ob.hard) || pointStrictlyInRect(portB, ob.hard)) {
+                allowedHardIds.add(ob.id);
+            }
+        }
+
+        const extraXs = [portA.x, portB.x];
+        const extraYs = [portA.y, portB.y];
+        if (Math.abs(portA.x - portB.x) >= 20) {
+            const midX = Math.round(((portA.x + portB.x) / 2) / GRID_SIZE) * GRID_SIZE;
+            extraXs.push(midX);
+        }
+        if (Math.abs(portA.y - portB.y) >= 20) {
+            const midY = Math.round(((portA.y + portB.y) / 2) / GRID_SIZE) * GRID_SIZE;
+            extraYs.push(midY);
+        }
+
+        const xs = insertCoordsSorted(baseGrid.baseXs, extraXs);
+        const ys = insertCoordsSorted(baseGrid.baseYs, extraYs);
+        const Nx = xs.length;
+        const Ny = ys.length;
+        if (Nx === 0 || Ny === 0) return [portA, portB];
+
+        const sx = findClosestCoordIndex(xs, portA.x);
+        const sy = findClosestCoordIndex(ys, portA.y);
+        const gx = findClosestCoordIndex(xs, portB.x);
+        const gy = findClosestCoordIndex(ys, portB.y);
+        if (sx === gx && sy === gy) return [portA, portB];
+
+        const gxCoord = xs[gx];
+        const gyCoord = ys[gy];
+        const totalStates = Nx * Ny * 2;
+        const gScore = new Float64Array(totalStates);
+        gScore.fill(Infinity);
+        const parent = new Int32Array(totalStates);
+        parent.fill(-1);
+        const closed = new Uint8Array(totalStates);
+
+        // Compact binary min-heap on parallel arrays
+        const heapState = [];
+        const heapF = [];
+        const heapPush = (st, f) => {
+            let i = heapState.length;
+            heapState.push(st);
+            heapF.push(f);
+            while (i > 0) {
+                const p = (i - 1) >> 1;
+                if (heapF[p] <= f) break;
+                heapState[i] = heapState[p];
+                heapF[i] = heapF[p];
+                i = p;
+            }
+            heapState[i] = st;
+            heapF[i] = f;
+        };
+        const heapPop = () => {
+            const top = heapState[0];
+            const lastSt = heapState.pop();
+            const lastF = heapF.pop();
+            if (heapState.length > 0) {
+                let i = 0;
+                const n = heapState.length;
+                while (true) {
+                    const l = (i << 1) + 1;
+                    const r = l + 1;
+                    let sm = i;
+                    if (l < n && heapF[l] < lastF) sm = l;
+                    if (r < n && heapF[r] < (sm === i ? lastF : heapF[l])) sm = r;
+                    if (sm === i) break;
+                    heapState[i] = heapState[sm];
+                    heapF[i] = heapF[sm];
+                    i = sm;
+                }
+                heapState[i] = lastSt;
+                heapF[i] = lastF;
+            }
+            return top;
+        };
+
+        const BEND_PENALTY = costOpts?.bendPenalty ?? 165;
+        const PADDED_PENALTY = costOpts?.paddedPenalty ?? 220;
+        const OCC_PENALTY = costOpts?.occPenalty ?? 8;
+        const OCC_BAND = costOpts?.occBand ?? 5.5;
+        const CROSS_PENALTY = costOpts?.crossPenalty ?? 14;
+
+        const prefStartDir = (sideA === "left" || sideA === "right") ? 0 : ((sideA === "top" || sideA === "bottom") ? 1 : -1);
+        const h0 = Math.abs(xs[sx] - gxCoord) + Math.abs(ys[sy] - gyCoord);
+        for (let d = 0; d < 2; d++) {
+            const st = (sy * Nx + sx) * 2 + d;
+            const startCost = (prefStartDir !== -1 && d !== prefStartDir) ? 18 : 0;
+            gScore[st] = startCost;
+            heapPush(st, startCost + h0);
+        }
+
+        const edgeExtraCost = (isHoriz, fixedCoord, lo, hi) => {
+            let cost = 0;
+            for (const ob of obstacles) {
+                if (allowedHardIds.has(ob.id)) continue;
+                if (isHoriz) {
+                    if (horizSegHitsRect(fixedCoord, lo, hi, ob.hard)) return Infinity;
+                    if (horizSegHitsRect(fixedCoord, lo, hi, ob.padded)) cost += PADDED_PENALTY;
+                } else {
+                    if (vertSegHitsRect(fixedCoord, lo, hi, ob.hard)) return Infinity;
+                    if (vertSegHitsRect(fixedCoord, lo, hi, ob.padded)) cost += PADDED_PENALTY;
+                }
+            }
+            if (useCongestion && (OCC_PENALTY > 0 || CROSS_PENALTY > 0)) {
+                if (isHoriz) {
+                    if (OCC_PENALTY > 0) {
+                        for (const s of occHoriz) {
+                            const band = s.halfW ? (s.halfW + OCC_BAND) : OCC_BAND;
+                            if (Math.abs(s.coord - fixedCoord) < band && s.max > lo + 1 && s.min < hi - 1) {
+                                cost += OCC_PENALTY;
+                            }
+                        }
+                    }
+                    if (CROSS_PENALTY > 0) {
+                        for (const s of occVert) {
+                            if (s.coord > lo + 1 && s.coord < hi - 1 && fixedCoord > s.min + 1 && fixedCoord < s.max - 1) {
+                                cost += CROSS_PENALTY;
+                            }
+                        }
+                    }
+                } else {
+                    if (OCC_PENALTY > 0) {
+                        for (const s of occVert) {
+                            const band = s.halfW ? (s.halfW + OCC_BAND) : OCC_BAND;
+                            if (Math.abs(s.coord - fixedCoord) < band && s.max > lo + 1 && s.min < hi - 1) {
+                                cost += OCC_PENALTY;
+                            }
+                        }
+                    }
+                    if (CROSS_PENALTY > 0) {
+                        for (const s of occHoriz) {
+                            if (s.coord > lo + 1 && s.coord < hi - 1 && fixedCoord > s.min + 1 && fixedCoord < s.max - 1) {
+                                cost += CROSS_PENALTY;
+                            }
+                        }
+                    }
+                }
+            }
+            return cost;
+        };
+
+        const DIRS = [
+            [1, 0, 0],
+            [-1, 0, 0],
+            [0, 1, 1],
+            [0, -1, 1],
+        ];
+
+        let goalState = -1;
+        while (heapState.length > 0) {
+            const cur = heapPop();
+            if (closed[cur]) continue;
+            closed[cur] = 1;
+
+            const curDir = cur & 1;
+            const cell = cur >> 1;
+            const ix = cell % Nx;
+            const iy = (cell - ix) / Nx;
+            if (ix === gx && iy === gy) {
+                goalState = cur;
+                break;
+            }
+
+            const curG = gScore[cur];
+            const cx = xs[ix];
+            const cy = ys[iy];
+
+            for (let k = 0; k < 4; k++) {
+                const nix = ix + DIRS[k][0];
+                const niy = iy + DIRS[k][1];
+                if (nix < 0 || nix >= Nx || niy < 0 || niy >= Ny) continue;
+                const ndir = DIRS[k][2];
+                const nextSt = (niy * Nx + nix) * 2 + ndir;
+                if (closed[nextSt]) continue;
+
+                const nx = xs[nix];
+                const ny = ys[niy];
+                const dist = ndir === 0 ? Math.abs(nx - cx) : Math.abs(ny - cy);
+                if (dist < 0.01) continue;
+
+                const extra = ndir === 0
+                    ? edgeExtraCost(true, cy, Math.min(cx, nx), Math.max(cx, nx))
+                    : edgeExtraCost(false, cx, Math.min(cy, ny), Math.max(cy, ny));
+                if (!Number.isFinite(extra)) continue;
+
+                let stepCost = dist + extra + (ndir !== curDir ? BEND_PENALTY : 0);
+                if (nix === gx && niy === gy && sideB) {
+                    const prefEndDir = (sideB === "left" || sideB === "right") ? 0 : 1;
+                    if (ndir !== prefEndDir) stepCost += 18;
+                }
+
+                const candG = curG + stepCost;
+                if (candG < gScore[nextSt]) {
+                    gScore[nextSt] = candG;
+                    parent[nextSt] = cur;
+                    const h = Math.abs(nx - gxCoord) + Math.abs(ny - gyCoord);
+                    heapPush(nextSt, candG + h);
+                }
+            }
+        }
+
+        if (goalState === -1) {
+            const outerY = ys[0];
+            return [portA, { x: portA.x, y: outerY }, { x: portB.x, y: outerY }, portB];
+        }
+
+        const rev = [];
+        let cur = goalState;
+        while (cur !== -1) {
+            const cell = cur >> 1;
+            const ix = cell % Nx;
+            const iy = (cell - ix) / Nx;
+            rev.push({ x: xs[ix], y: ys[iy] });
+            cur = parent[cur];
+        }
+        rev.reverse();
+        return rev;
+    }
+
+    function isStubOutwardClear(pinEp, nextPt, side) {
+        if (!pinEp || !pinEp.box || !side) return true;
+        const b = pinEp.box;
+        if (side === "right") return Math.abs(nextPt.y - pinEp.y) < 0.5 && nextPt.x >= Math.max(pinEp.x, b.x + b.width) + 1;
+        if (side === "left") return Math.abs(nextPt.y - pinEp.y) < 0.5 && nextPt.x <= Math.min(pinEp.x, b.x) - 1;
+        if (side === "bottom") return Math.abs(nextPt.x - pinEp.x) < 0.5 && nextPt.y >= Math.max(pinEp.y, b.y + b.height) + 1;
+        if (side === "top") return Math.abs(nextPt.x - pinEp.x) < 0.5 && nextPt.y <= Math.min(pinEp.y, b.y) - 1;
+        return true;
+    }
+
+    function isWireStrictlyClearOfBoxes(poly, a, b, sideA, sideB, obstacles, allowedHardIds = null) {
+        if (!poly || poly.length < 2) return false;
+        if (poly.length >= 2) {
+            if (!isStubOutwardClear(a, poly[1], sideA)) return false;
+            if (!isStubOutwardClear(b, poly[poly.length - 2], sideB)) return false;
+        }
+        const allowBase = allowedHardIds ? new Set(allowedHardIds) : new Set();
+        const allowFirst = new Set(allowBase);
+        if (a && a.box) allowFirst.add(a.box.id);
+        const allowLast = new Set(allowBase);
+        if (b && b.box) allowLast.add(b.box.id);
+
+        for (let k = 0; k < poly.length - 1; k++) {
+            const allow = k === 0
+                ? allowFirst
+                : (k === poly.length - 2 ? allowLast : allowBase);
+            if (segmentHitsAnyHardObstacle(poly[k], poly[k + 1], obstacles, allow)) return false;
+        }
+        return !hasPolylineSelfIntersection(poly);
+    }
+
+    function inflateObstaclesForBundle(baseObstacles, extraMargin) {
+        const inflated = baseObstacles.map((ob) => ({
+            id: ob.id,
+            box: ob.box,
+            freeform: ob.freeform,
+            raw: ob.raw,
+            body: ob.body,
+            hard: {
+                x1: ob.hard.x1 - extraMargin,
+                y1: ob.hard.y1 - extraMargin,
+                x2: ob.hard.x2 + extraMargin,
+                y2: ob.hard.y2 + extraMargin,
+            },
+            padded: {
+                x1: ob.padded.x1 - extraMargin,
+                y1: ob.padded.y1 - extraMargin,
+                x2: ob.padded.x2 + extraMargin,
+                y2: ob.padded.y2 + extraMargin,
+            },
+        }));
+        return inflated;
+    }
+
+    function buildBundleHananGrid(inflatedObs, baseObstacles, terminations, extraMargin) {
+        const xs = [];
+        const ys = [];
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+
+        for (const ob of inflatedObs) {
+            xs.push(ob.hard.x1 - 4, ob.hard.x2 + 4, ob.padded.x1, ob.padded.x2);
+            ys.push(ob.hard.y1 - 4, ob.hard.y2 + 4, ob.padded.y1, ob.padded.y2);
+            if (ob.padded.x1 < minX) minX = ob.padded.x1;
+            if (ob.padded.y1 < minY) minY = ob.padded.y1;
+            if (ob.padded.x2 > maxX) maxX = ob.padded.x2;
+            if (ob.padded.y2 > maxY) maxY = ob.padded.y2;
+        }
+        for (const t of terminations || []) {
+            if (Number.isFinite(t.x) && Number.isFinite(t.y)) {
+                if (t.x < minX) minX = t.x;
+                if (t.y < minY) minY = t.y;
+                if (t.x > maxX) maxX = t.x;
+                if (t.y > maxY) maxY = t.y;
+            }
+        }
+        for (let i = 0; i < baseObstacles.length; i++) {
+            const a = baseObstacles[i];
+            for (let j = i + 1; j < baseObstacles.length; j++) {
+                const b = baseObstacles[j];
+                if (b.hard.x1 > a.hard.x2 + 2) xs.push((a.hard.x2 + b.hard.x1) / 2);
+                else if (a.hard.x1 > b.hard.x2 + 2) xs.push((b.hard.x2 + a.hard.x1) / 2);
+                if (b.hard.y1 > a.hard.y2 + 2) ys.push((a.hard.y2 + b.hard.y1) / 2);
+                else if (a.hard.y1 > b.hard.y2 + 2) ys.push((b.hard.y2 + a.hard.y1) / 2);
+            }
+        }
+        if (Number.isFinite(minX)) {
+            const r1 = 28 + extraMargin;
+            const r2 = 72 + extraMargin;
+            const r3 = 124 + extraMargin;
+            xs.push(minX - r3, minX - r2, minX - r1, maxX + r1, maxX + r2, maxX + r3);
+            ys.push(minY - r3, minY - r2, minY - r1, maxY + r1, maxY + r2, maxY + r3);
+        }
+        return {
+            baseXs: dedupeSortedCoords(xs, 1.5),
+            baseYs: dedupeSortedCoords(ys, 1.5),
+        };
+    }
+
+    function computeBundleCenterExitPort(items, isStart, side, bundleHalfW, baseObstacles, obById) {
+        const eps = items.map((it) => (isStart ? it.a : it.b));
+        const avgX = eps.reduce((s, p) => s + p.x, 0) / eps.length;
+        const avgY = eps.reduce((s, p) => s + p.y, 0) / eps.length;
+        const firstEp = eps[0];
+        if (!firstEp || !firstEp.box || !side) return { x: avgX, y: avgY };
+        const own = obById.get(firstEp.box.id);
+        if (!own) return stubPoint({ x: avgX, y: avgY }, side, 18 + bundleHalfW);
+
+        const padClear = Math.max(14, 12 + bundleHalfW);
+        const minPerp = (side === "left" || side === "right")
+            ? Math.min(...eps.map((p) => p.y))
+            : Math.min(...eps.map((p) => p.x));
+        const maxPerp = (side === "left" || side === "right")
+            ? Math.max(...eps.map((p) => p.y))
+            : Math.max(...eps.map((p) => p.x));
+
+        if (side === "right") {
+            let ex = own.body.x2 + padClear;
+            let nearest = Infinity;
+            for (const ob of baseObstacles) {
+                if (ob.id === own.id) continue;
+                if (maxPerp > ob.hard.y1 && minPerp < ob.hard.y2 && ob.hard.x1 >= own.body.x2 - 2) {
+                    if (ob.hard.x1 < nearest) nearest = ob.hard.x1;
+                }
+            }
+            if (ex + bundleHalfW >= nearest - 2) {
+                const gap = nearest - own.body.x2;
+                ex = gap >= 4 ? own.body.x2 + gap * 0.5 : own.body.x2 + 2;
+            }
+            return { x: ex, y: avgY };
+        }
+        if (side === "left") {
+            let ex = own.body.x1 - padClear;
+            let nearest = -Infinity;
+            for (const ob of baseObstacles) {
+                if (ob.id === own.id) continue;
+                if (maxPerp > ob.hard.y1 && minPerp < ob.hard.y2 && ob.hard.x2 <= own.body.x1 + 2) {
+                    if (ob.hard.x2 > nearest) nearest = ob.hard.x2;
+                }
+            }
+            if (ex - bundleHalfW <= nearest + 2) {
+                const gap = own.body.x1 - nearest;
+                ex = gap >= 4 ? own.body.x1 - gap * 0.5 : own.body.x1 - 2;
+            }
+            return { x: ex, y: avgY };
+        }
+        if (side === "bottom") {
+            let ey = own.body.y2 + padClear;
+            let nearest = Infinity;
+            for (const ob of baseObstacles) {
+                if (ob.id === own.id) continue;
+                if (maxPerp > ob.hard.x1 && minPerp < ob.hard.x2 && ob.hard.y1 >= own.body.y2 - 2) {
+                    if (ob.hard.y1 < nearest) nearest = ob.hard.y1;
+                }
+            }
+            if (ey + bundleHalfW >= nearest - 2) {
+                const gap = nearest - own.body.y2;
+                ey = gap >= 4 ? own.body.y2 + gap * 0.5 : own.body.y2 + 2;
+            }
+            return { x: avgX, y: ey };
+        }
+        if (side === "top") {
+            let ey = own.body.y1 - padClear;
+            let nearest = -Infinity;
+            for (const ob of baseObstacles) {
+                if (ob.id === own.id) continue;
+                if (maxPerp > ob.hard.x1 && minPerp < ob.hard.x2 && ob.hard.y2 <= own.body.y1 + 2) {
+                    if (ob.hard.y2 > nearest) nearest = ob.hard.y2;
+                }
+            }
+            if (ey - bundleHalfW <= nearest + 2) {
+                const gap = own.body.y1 - nearest;
+                ey = gap >= 4 ? own.body.y1 - gap * 0.5 : own.body.y1 - 2;
+            }
+            return { x: avgX, y: ey };
+        }
+        return { x: avgX, y: avgY };
+    }
+
+    function countOrthoPolylinePairCrossings(polyA, polyB) {
+        let count = 0;
+        for (let i = 0; i < polyA.length - 1; i++) {
+            const a0 = polyA[i];
+            const a1 = polyA[i + 1];
+            const aHoriz = Math.abs(a1.y - a0.y) <= 0.5 && Math.abs(a1.x - a0.x) > 1;
+            const aVert = Math.abs(a1.x - a0.x) <= 0.5 && Math.abs(a1.y - a0.y) > 1;
+            if (!aHoriz && !aVert) continue;
+            for (let j = 0; j < polyB.length - 1; j++) {
+                const b0 = polyB[j];
+                const b1 = polyB[j + 1];
+                const bHoriz = Math.abs(b1.y - b0.y) <= 0.5 && Math.abs(b1.x - b0.x) > 1;
+                const bVert = Math.abs(b1.x - b0.x) <= 0.5 && Math.abs(b1.y - b0.y) > 1;
+                if (aHoriz && bVert) {
+                    const y = a0.y;
+                    const x = b0.x;
+                    if (
+                        x > Math.min(a0.x, a1.x) + 0.5 && x < Math.max(a0.x, a1.x) - 0.5 &&
+                        y > Math.min(b0.y, b1.y) + 0.5 && y < Math.max(b0.y, b1.y) - 0.5
+                    ) {
+                        count += 1;
+                    }
+                } else if (aVert && bHoriz) {
+                    const x = a0.x;
+                    const y = b0.y;
+                    if (
+                        x > Math.min(b0.x, b1.x) + 0.5 && x < Math.max(b0.x, b1.x) - 0.5 &&
+                        y > Math.min(a0.y, a1.y) + 0.5 && y < Math.max(a0.y, a1.y) - 0.5
+                    ) {
+                        count += 1;
+                    }
+                }
+            }
+        }
+        return count;
+    }
+
+    function buildParallelRibbonForPolarity(items, centerline, sideA, sideB, laneGap, polarity) {
+        const cleanC = simplifyOrthogonalPts(centerline);
+        const M = cleanC.length - 1;
+        const K = items.length;
+        const horizA = sideA === "left" || sideA === "right";
+        const horizB = sideB === "left" || sideB === "right";
+
+        // Precompute segment orientation & consistent left-hand unit normals (-ty, tx)
+        const segs = [];
+        for (let s = 0; s < M; s++) {
+            const p0 = cleanC[s];
+            const p1 = cleanC[s + 1];
+            const dx = p1.x - p0.x;
+            const dy = p1.y - p0.y;
+            const isHoriz = Math.abs(dy) <= Math.abs(dx);
+            const tx = isHoriz ? (dx >= 0 ? 1 : -1) : 0;
+            const ty = isHoriz ? 0 : (dy >= 0 ? 1 : -1);
+            // Left-hand 90° normal (-ty, tx)
+            const nx = -ty;
+            const ny = tx;
+            segs.push({
+                isHoriz,
+                baseCoord: isHoriz ? p0.y : p0.x,
+                normalSign: isHoriz ? ny : nx,
+                p0,
+                p1,
+            });
+        }
+
+        const results = [];
+        for (let i = 0; i < K; i++) {
+            const item = items[i];
+            const { a, b } = item;
+            const d = polarity * (i - (K - 1) / 2) * laneGap;
+            let pts;
+
+            if (M <= 1) {
+                if (horizA && horizB) {
+                    if (Math.abs(a.y - b.y) < 0.5) {
+                        pts = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
+                    } else {
+                        const midX = (M === 1 ? (cleanC[0].x + cleanC[1].x) / 2 : (a.x + b.x) / 2) + d;
+                        pts = [{ x: a.x, y: a.y }, { x: midX, y: a.y }, { x: midX, y: b.y }, { x: b.x, y: b.y }];
+                    }
+                } else if (!horizA && !horizB) {
+                    if (Math.abs(a.x - b.x) < 0.5) {
+                        pts = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
+                    } else {
+                        const midY = (M === 1 ? (cleanC[0].y + cleanC[1].y) / 2 : (a.y + b.y) / 2) + d;
+                        pts = [{ x: a.x, y: a.y }, { x: a.x, y: midY }, { x: b.x, y: midY }, { x: b.x, y: b.y }];
+                    }
+                } else {
+                    pts = horizA
+                        ? [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }]
+                        : [{ x: a.x, y: a.y }, { x: a.x, y: b.y }, { x: b.x, y: b.y }];
+                }
+            } else {
+                const firstSeg = segs[0];
+                const lastSeg = segs[M - 1];
+                const lineCoord = (sIdx) => segs[sIdx].baseCoord + d * segs[sIdx].normalSign;
+
+                if (M === 2 && horizA === firstSeg.isHoriz && horizB === lastSeg.isHoriz) {
+                    pts = horizA
+                        ? [{ x: a.x, y: a.y }, { x: b.x, y: a.y }, { x: b.x, y: b.y }]
+                        : [{ x: a.x, y: a.y }, { x: a.x, y: b.y }, { x: b.x, y: b.y }];
+                } else {
+                    const startSegIdx = horizA === firstSeg.isHoriz ? 1 : 0;
+                    const endSegIdx = horizB === lastSeg.isHoriz ? M - 2 : M - 1;
+
+                    if (startSegIdx > endSegIdx) {
+                        // Degenerate 2-segment fallback
+                        const midX = (a.x + b.x) / 2 + d;
+                        const midY = (a.y + b.y) / 2 + d;
+                        pts = horizA
+                            ? [{ x: a.x, y: a.y }, { x: midX, y: a.y }, { x: midX, y: b.y }, { x: b.x, y: b.y }]
+                            : [{ x: a.x, y: a.y }, { x: a.x, y: midY }, { x: b.x, y: midY }, { x: b.x, y: b.y }];
+                    } else {
+                        pts = [{ x: a.x, y: a.y }];
+                        // Join pin A directly onto offset line of startSegIdx
+                        const cStart = lineCoord(startSegIdx);
+                        pts.push(
+                            segs[startSegIdx].isHoriz
+                                ? { x: a.x, y: cStart }
+                                : { x: cStart, y: a.y }
+                        );
+                        // Miter every 90° corner between consecutive active ribbon segments
+                        for (let s = startSegIdx; s < endSegIdx; s++) {
+                            const c0 = lineCoord(s);
+                            const c1 = lineCoord(s + 1);
+                            pts.push(
+                                segs[s].isHoriz
+                                    ? { x: c1, y: c0 }
+                                    : { x: c0, y: c1 }
+                            );
+                        }
+                        // Exit offset line of endSegIdx directly into pin B
+                        const cEnd = lineCoord(endSegIdx);
+                        pts.push(
+                            segs[endSegIdx].isHoriz
+                                ? { x: b.x, y: cEnd }
+                                : { x: cEnd, y: b.y }
+                        );
+                        pts.push({ x: b.x, y: b.y });
+                    }
+                }
+            }
+            results.push(simplifyOrthogonalPts(pts));
+        }
+        return results;
+    }
+
+    function routeHarnessBundle(bundle, baseObstacles, obById, terminations, occVert, occHoriz, bundleOccVert, bundleOccHoriz, useDeconflict) {
+        const { items, sideA, sideB } = bundle;
+        const K = items.length;
+        const horizA = sideA === "left" || sideA === "right";
+        // Sort wires strictly by physical exit coordinate on connA for monotonic non-crossing ribbon order
+        const sorted = items.slice().sort((u, v) => {
+            const pU = horizA ? u.a.y : u.a.x;
+            const pV = horizA ? v.a.y : v.a.x;
+            if (Math.abs(pU - pV) > 0.5) return pU - pV;
+            const qU = horizA ? u.b.y : u.b.x;
+            const qV = horizA ? v.b.y : v.b.x;
+            return (qU - qV) || String(u.wire.id).localeCompare(String(v.wire.id));
+        });
+
+        const preferredGap = K >= 5 ? 8 : 10;
+        const candidateGaps = preferredGap === 8 ? [8, 6, 5] : [10, 8, 6, 5];
+        let bestSolution = null;
+
+        const evaluateCenterlineCandidate = (centerline, laneGap, bundleHalfW) => {
+            for (const polarity of [1, -1]) {
+                const polys = buildParallelRibbonForPolarity(sorted, centerline, sideA, sideB, laneGap, polarity);
+                let boxHits = 0;
+                let totalLen = 0;
+                for (let i = 0; i < K; i++) {
+                    const it = sorted[i];
+                    if (!isWireStrictlyClearOfBoxes(polys[i], it.a, it.b, sideA, sideB, baseObstacles)) {
+                        boxHits += 1;
+                    }
+                    for (let p = 0; p < polys[i].length - 1; p++) {
+                        totalLen += Math.abs(polys[i][p + 1].x - polys[i][p].x) + Math.abs(polys[i][p + 1].y - polys[i][p].y);
+                    }
+                }
+                let crossings = 0;
+                for (let i = 0; i < K; i++) {
+                    for (let j = i + 1; j < K; j++) {
+                        crossings += countOrthoPolylinePairCrossings(polys[i], polys[j]);
+                    }
+                }
+                const cand = { sorted, polys, centerline, bundleHalfW, boxHits, crossings, totalLen };
+                if (
+                    !bestSolution ||
+                    cand.boxHits < bestSolution.boxHits ||
+                    (cand.boxHits === bestSolution.boxHits && cand.crossings < bestSolution.crossings) ||
+                    (cand.boxHits === bestSolution.boxHits && cand.crossings === bestSolution.crossings && cand.totalLen < bestSolution.totalLen)
+                ) {
+                    bestSolution = cand;
+                }
+            }
+        };
+
+        // Direct facing-connector check: if connA and connB directly face each other across a clean gap
+        // with no blocking box in between, test a direct centered parallel ribbon before detouring outside.
+        const boxA = sorted[0]?.a?.box ? obById.get(sorted[0].a.box.id) : null;
+        const boxB = sorted[0]?.b?.box ? obById.get(sorted[0].b.box.id) : null;
+        if (boxA && boxB && boxA.id !== boxB.id) {
+            const avgYA = sorted.reduce((s, it) => s + it.a.y, 0) / K;
+            const avgYB = sorted.reduce((s, it) => s + it.b.y, 0) / K;
+            const avgXA = sorted.reduce((s, it) => s + it.a.x, 0) / K;
+            const avgXB = sorted.reduce((s, it) => s + it.b.x, 0) / K;
+            if ((sideA === "right" && sideB === "left" && boxB.body.x1 > boxA.body.x2 + 16) ||
+                (sideA === "left" && sideB === "right" && boxA.body.x1 > boxB.body.x2 + 16)) {
+                const gap = sideA === "right" ? (boxB.body.x1 - boxA.body.x2) : (boxA.body.x1 - boxB.body.x2);
+                const directGap = Math.max(5, Math.min(preferredGap, Math.floor((gap - 12) / Math.max(1, K - 1))));
+                const midX = sideA === "right" ? (boxA.body.x2 + boxB.body.x1) / 2 : (boxB.body.x2 + boxA.body.x1) / 2;
+                const directCL = Math.abs(avgYA - avgYB) < 1
+                    ? [{ x: sideA === "right" ? boxA.body.x2 + 4 : boxA.body.x1 - 4, y: avgYA }, { x: sideB === "left" ? boxB.body.x1 - 4 : boxB.body.x2 + 4, y: avgYB }]
+                    : [{ x: sideA === "right" ? boxA.body.x2 + 4 : boxA.body.x1 - 4, y: avgYA }, { x: midX, y: avgYA }, { x: midX, y: avgYB }, { x: sideB === "left" ? boxB.body.x1 - 4 : boxB.body.x2 + 4, y: avgYB }];
+                evaluateCenterlineCandidate(directCL, directGap, ((K - 1) * directGap) / 2);
+            } else if ((sideA === "bottom" && sideB === "top" && boxB.body.y1 > boxA.body.y2 + 16) ||
+                       (sideA === "top" && sideB === "bottom" && boxA.body.y1 > boxB.body.y2 + 16)) {
+                const gap = sideA === "bottom" ? (boxB.body.y1 - boxA.body.y2) : (boxA.body.y1 - boxB.body.y2);
+                const directGap = Math.max(5, Math.min(preferredGap, Math.floor((gap - 12) / Math.max(1, K - 1))));
+                const midY = sideA === "bottom" ? (boxA.body.y2 + boxB.body.y1) / 2 : (boxB.body.y2 + boxA.body.y1) / 2;
+                const directCL = Math.abs(avgXA - avgXB) < 1
+                    ? [{ x: avgXA, y: sideA === "bottom" ? boxA.body.y2 + 4 : boxA.body.y1 - 4 }, { x: avgXB, y: sideB === "top" ? boxB.body.y1 - 4 : boxB.body.y2 + 4 }]
+                    : [{ x: avgXA, y: sideA === "bottom" ? boxA.body.y2 + 4 : boxA.body.y1 - 4 }, { x: avgXA, y: midY }, { x: avgXB, y: midY }, { x: avgXB, y: sideB === "top" ? boxB.body.y1 - 4 : boxB.body.y2 + 4 }];
+                evaluateCenterlineCandidate(directCL, directGap, ((K - 1) * directGap) / 2);
+            }
+        }
+
+        if (!bestSolution || bestSolution.boxHits > 0) {
+            for (const laneGap of candidateGaps) {
+                const bundleHalfW = ((K - 1) * laneGap) / 2;
+                const inflateMargin = bundleHalfW + 4;
+                const inflatedObs = inflateObstaclesForBundle(baseObstacles, inflateMargin);
+                const bundleGrid = buildBundleHananGrid(inflatedObs, baseObstacles, terminations, inflateMargin);
+                const centerPortA = computeBundleCenterExitPort(sorted, true, sideA, bundleHalfW, baseObstacles, obById);
+                const centerPortB = computeBundleCenterExitPort(sorted, false, sideB, bundleHalfW, baseObstacles, obById);
+
+                // Route ONE canonical centerline for the entire harness bundle with strong bend penalty
+                const centerline = routeSingleWireAStar(
+                    centerPortA,
+                    centerPortB,
+                    sideA,
+                    sideB,
+                    bundleGrid,
+                    inflatedObs,
+                    bundleOccVert,
+                    bundleOccHoriz,
+                    useDeconflict,
+                    {
+                        bendPenalty: 165,
+                        paddedPenalty: 180,
+                        occPenalty: 65,
+                        occBand: bundleHalfW + 10,
+                        crossPenalty: 25,
+                    }
+                );
+
+                evaluateCenterlineCandidate(centerline, laneGap, bundleHalfW);
+                if (bestSolution && bestSolution.boxHits === 0) break;
+            }
+        }
+
+        // Reserve the bundle's full strip footprint so subsequent bundles run parallel beside it
+        if (bestSolution && bestSolution.centerline) {
+            for (const s of extractCleanSegments(bestSolution.centerline)) {
+                const entry = { ...s, halfW: bestSolution.bundleHalfW };
+                if (s.axis === "V") bundleOccVert.push(entry);
+                else bundleOccHoriz.push(entry);
+            }
+        }
+
+        return bestSolution;
+    }
+
+    function packSharedCorridorTracks(singleRouted, obstacles, fixedOccVert, fixedOccHoriz) {
+        if (!singleRouted || singleRouted.length < 2) return;
+
+        // Collect all interior segments of single wires
+        const segEntries = [];
+        for (const entry of singleRouted) {
+            const poly = entry.pts;
+            if (!poly || poly.length < 4) continue;
+            for (let i = 1; i < poly.length - 2; i++) {
+                const p0 = poly[i];
+                const p1 = poly[i + 1];
+                const isHoriz = Math.abs(p1.y - p0.y) <= 0.5 && Math.abs(p1.x - p0.x) > 4;
+                const isVert = Math.abs(p1.x - p0.x) <= 0.5 && Math.abs(p1.y - p0.y) > 4;
+                if (!isHoriz && !isVert) continue;
+                const axis = isHoriz ? "H" : "V";
+                const coord = isHoriz ? p0.y : p0.x;
+                const min = isHoriz ? Math.min(p0.x, p1.x) : Math.min(p0.y, p1.y);
+                const max = isHoriz ? Math.max(p0.x, p1.x) : Math.max(p0.y, p1.y);
+                const sortKey = isHoriz
+                    ? (entry.a.x + entry.b.x) * 0.5
+                    : (entry.a.y + entry.b.y) * 0.5;
+                segEntries.push({ entry, segIdx: i, axis, coord, min, max, sortKey });
+            }
+        }
+
+        for (const axis of ["H", "V"]) {
+            const list = segEntries.filter((e) => e.axis === axis).sort((u, v) => u.coord - v.coord);
+            const used = new Array(list.length).fill(false);
+
+            for (let i = 0; i < list.length; i++) {
+                if (used[i]) continue;
+                const cluster = [list[i]];
+                used[i] = true;
+                for (let j = i + 1; j < list.length; j++) {
+                    if (used[j]) continue;
+                    const ref = cluster[cluster.length - 1];
+                    if (Math.abs(list[j].coord - ref.coord) <= 6) {
+                        const overlapsAny = cluster.some((c) => list[j].max > c.min + 2 && list[j].min < c.max - 2);
+                        if (overlapsAny) {
+                            cluster.push(list[j]);
+                            used[j] = true;
+                        }
+                    }
+                }
+                if (cluster.length <= 1) continue;
+
+                // Sort deterministically by perpendicular coordinate to minimize crossings
+                cluster.sort((u, v) => (u.sortKey - v.sortKey) || String(u.entry.wire.id).localeCompare(String(v.entry.wire.id)));
+
+                const spanMin = Math.min(...cluster.map((c) => c.min));
+                const spanMax = Math.max(...cluster.map((c) => c.max));
+                const centerCoord = cluster.reduce((s, c) => s + c.coord, 0) / cluster.length;
+
+                // Determine safe free gutter strictly outside all box hard obstacles
+                let gutterMin = -Infinity;
+                let gutterMax = Infinity;
+                for (const ob of obstacles) {
+                    if (axis === "H") {
+                        if (ob.hard.x2 > spanMin + 1 && ob.hard.x1 < spanMax - 1) {
+                            if (ob.hard.y2 <= centerCoord + 1 && ob.hard.y2 > gutterMin) gutterMin = ob.hard.y2;
+                            if (ob.hard.y1 >= centerCoord - 1 && ob.hard.y1 < gutterMax) gutterMax = ob.hard.y1;
+                        }
+                    } else {
+                        if (ob.hard.y2 > spanMin + 1 && ob.hard.y1 < spanMax - 1) {
+                            if (ob.hard.x2 <= centerCoord + 1 && ob.hard.x2 > gutterMin) gutterMin = ob.hard.x2;
+                            if (ob.hard.x1 >= centerCoord - 1 && ob.hard.x1 < gutterMax) gutterMax = ob.hard.x1;
+                        }
+                    }
+                }
+
+                const M = cluster.length;
+                let gap = M >= 5 ? 8 : 10;
+                const availW = (Number.isFinite(gutterMin) && Number.isFinite(gutterMax))
+                    ? Math.max(0, (gutterMax - gutterMin) - 8)
+                    : Infinity;
+                if (Number.isFinite(availW) && (M - 1) * gap > availW) {
+                    gap = Math.max(4, Math.floor(availW / Math.max(1, M - 1)));
+                }
+                const halfSpan = ((M - 1) * gap) / 2;
+                let baseCenter = centerCoord;
+                if (Number.isFinite(gutterMin) && baseCenter - halfSpan < gutterMin + 4) {
+                    baseCenter = gutterMin + 4 + halfSpan;
+                }
+                if (Number.isFinite(gutterMax) && baseCenter + halfSpan > gutterMax - 4) {
+                    baseCenter = gutterMax - 4 - halfSpan;
+                }
+
+                const fixedOcc = axis === "H" ? fixedOccHoriz : fixedOccVert;
+
+                cluster.forEach((item, idx) => {
+                    const targetCoord = baseCenter + (idx - (M - 1) / 2) * gap;
+                    if (Math.abs(targetCoord - item.coord) < 0.5) return;
+                    if (hasSegmentOverlap(fixedOcc, targetCoord, item.min, item.max)) return;
+                    const e = item.entry;
+                    const cand = e.pts.map((p) => ({ x: p.x, y: p.y }));
+                    if (item.segIdx >= cand.length - 2) return;
+                    if (axis === "H") {
+                        cand[item.segIdx].y = targetCoord;
+                        cand[item.segIdx + 1].y = targetCoord;
+                    } else {
+                        cand[item.segIdx].x = targetCoord;
+                        cand[item.segIdx + 1].x = targetCoord;
+                    }
+                    if (isWireStrictlyClearOfBoxes(cand, e.a, e.b, e.sideA, e.sideB, obstacles, e.allowedHardIds)) {
+                        e.pts = cand;
+                    }
+                });
+            }
+        }
+    }
+
+    function routeAutoWiresAvoidingBoxes(page, _connObstacles = []) {
+        const wires = page.wires || [];
+        if (wires.length === 0) {
+            state.wireRouteCache = { sig: "", routes: new Map() };
+            return;
+        }
+
+        const sig = buildPageRoutingSignature(page);
+        if (state.wireRouteCache.sig === sig && state.wireRouteCache.routes.size > 0) {
+            for (const [wid, pts] of state.wireRouteCache.routes.entries()) {
+                state.wireAutoRoutePts.set(wid, pts);
+            }
+            return;
+        }
+
+        const obstacles = buildBoxObstacleData(page);
+        const obById = new Map(obstacles.map((ob) => [ob.id, ob]));
+        const terminations = page.terminations || [];
+        const baseGrid = buildBaseHananGrid(obstacles, terminations);
+        const useDeconflict = page.autoDeconflictWires !== false;
+        const occVert = [];
+        const occHoriz = [];
+        const bundleOccVert = [];
+        const bundleOccHoriz = [];
+
+        const registerPts = (pts) => {
+            for (const s of extractCleanSegments(pts)) {
+                if (s.axis === "V") occVert.push(s);
+                else occHoriz.push(s);
+            }
+        };
+
+        // Partition auto wires into Connector-Pair Harness Bundles (>= 2 wires) and Single/Fan-Out wires
+        const pairMap = new Map();
+        const singleItems = [];
+
+        for (const w of wires) {
+            if (w.routing === "straight" || w.routing === "curved") continue;
+            const a = resolveEndpointGeom(page, w.from);
+            const b = resolveEndpointGeom(page, w.to);
+            if (!a || !b) continue;
+            const isManual = Boolean(
+                (w.waypoints && w.waypoints.length > 0) ||
+                (typeof w.midCoord === "number" && Number.isFinite(w.midCoord))
+            );
+            if (isManual) {
+                const geom = computeWireGeometry(page, w);
+                if (geom && geom.cleanPts) registerPts(geom.cleanPts);
+                continue;
+            }
+
+            const isPinA = w.from && w.from.type === "pin" && a.box && a.conn;
+            const isPinB = w.to && w.to.type === "pin" && b.box && b.conn;
+            const ckA = isPinA ? `${w.from.boxId}::${w.from.connectorId}` : "";
+            const ckB = isPinB ? `${w.to.boxId}::${w.to.connectorId}` : "";
+
+            if (isPinA && isPinB && ckA !== ckB) {
+                const flip = ckA > ckB;
+                const pairKey = flip ? `${ckB}<>${ckA}` : `${ckA}<>${ckB}`;
+                const ep1 = flip ? b : a;
+                const ep2 = flip ? a : b;
+                const side1 = resolveEffectiveSide(ep1, ep2, false);
+                const side2 = resolveEffectiveSide(ep2, ep1, false);
+                if (!pairMap.has(pairKey)) {
+                    pairMap.set(pairKey, { pairKey, sideA: side1, sideB: side2, items: [] });
+                }
+                pairMap.get(pairKey).items.push({
+                    wire: w,
+                    a: ep1,
+                    b: ep2,
+                    sideA: side1,
+                    sideB: side2,
+                    reversed: flip,
+                });
+            } else {
+                const sideA = resolveEffectiveSide(a, b, false);
+                const sideB = resolveEffectiveSide(b, a, false);
+                singleItems.push({ wire: w, a, b, sideA, sideB });
+            }
+        }
+
+        const bundles = [];
+        for (const grp of pairMap.values()) {
+            if (grp.items.length >= 2) {
+                const avgDist = grp.items.reduce(
+                    (s, it) => s + Math.abs(it.a.x - it.b.x) + Math.abs(it.a.y - it.b.y),
+                    0
+                ) / grp.items.length;
+                bundles.push({ ...grp, avgDist });
+            } else {
+                const only = grp.items[0];
+                singleItems.push({
+                    wire: only.wire,
+                    a: only.reversed ? only.b : only.a,
+                    b: only.reversed ? only.a : only.b,
+                    sideA: only.reversed ? only.sideB : only.sideA,
+                    sideB: only.reversed ? only.sideA : only.sideB,
+                });
+            }
+        }
+
+        // Route larger/shorter harness bundles first so primary buses claim clean direct corridors
+        bundles.sort((u, v) =>
+            (v.items.length - u.items.length) ||
+            (u.avgDist - v.avgDist) ||
+            u.pairKey.localeCompare(v.pairKey)
+        );
+
+        const nextCache = new Map();
+
+        const routeSingleWireFallback = (wire, a, b, sideA, sideB) => {
+            const slots = state.wireStubSlots.get(wire.id) || { slotA: 0, slotB: 0 };
+            const portA = computeEndpointExitPort(a, sideA, slots.slotA, obstacles, obById);
+            const portB = computeEndpointExitPort(b, sideB, slots.slotB, obstacles, obById);
+            const hasStubA = Boolean(a.box && sideA && Math.hypot(portA.x - a.x, portA.y - a.y) > 0.35);
+            const hasStubB = Boolean(b.box && sideB && Math.hypot(portB.x - b.x, portB.y - b.y) > 0.35);
+            const gridPts = routeSingleWireAStar(
+                portA,
+                portB,
+                sideA,
+                sideB,
+                baseGrid,
+                obstacles,
+                occVert,
+                occHoriz,
+                useDeconflict,
+                { bendPenalty: 165, paddedPenalty: 220, occPenalty: 8, crossPenalty: 14 }
+            );
+            const rawFull = [];
+            if (hasStubA) rawFull.push({ x: a.x, y: a.y });
+            for (const p of gridPts) rawFull.push(p);
+            if (hasStubB) rawFull.push({ x: b.x, y: b.y });
+            const allowedHardIds = new Set();
+            for (const ob of obstacles) {
+                if (pointStrictlyInRect(portA, ob.hard) || pointStrictlyInRect(portB, ob.hard)) {
+                    allowedHardIds.add(ob.id);
+                }
+            }
+            return { pts: simplifyOrthogonalPts(rawFull), allowedHardIds };
+        };
+
+        // 1. Bundle-First Parallel Ribbon Routing
+        for (const bundle of bundles) {
+            const sol = routeHarnessBundle(
+                bundle,
+                obstacles,
+                obById,
+                terminations,
+                occVert,
+                occHoriz,
+                bundleOccVert,
+                bundleOccHoriz,
+                useDeconflict
+            );
+            if (!sol) continue;
+            for (let i = 0; i < sol.sorted.length; i++) {
+                const it = sol.sorted[i];
+                let pts = sol.polys[i];
+                // Strict zero-box-overlap safeguard: fall back individually ONLY if cramped layout clips a box
+                if (!isWireStrictlyClearOfBoxes(pts, it.a, it.b, bundle.sideA, bundle.sideB, obstacles)) {
+                    pts = routeSingleWireFallback(it.wire, it.a, it.b, bundle.sideA, bundle.sideB).pts;
+                }
+                if (it.reversed) pts = pts.slice().reverse();
+                state.wireAutoRoutePts.set(it.wire.id, pts);
+                nextCache.set(it.wire.id, pts);
+                registerPts(pts);
+            }
+        }
+
+        // 2. Clean Minimum-Bend Routing for Remaining Single / Fan-Out Wires
+        singleItems.sort((u, v) => {
+            const dU = Math.abs(u.a.x - u.b.x) + Math.abs(u.a.y - u.b.y);
+            const dV = Math.abs(v.a.x - v.b.x) + Math.abs(v.a.y - v.b.y);
+            return (dU - dV) || (Math.min(u.a.y, u.b.y) - Math.min(v.a.y, v.b.y)) || String(u.wire.id).localeCompare(String(v.wire.id));
+        });
+
+        const fixedOccVert = occVert.slice();
+        const fixedOccHoriz = occHoriz.slice();
+        const singleRouted = [];
+        for (const item of singleItems) {
+            const { wire, a, b, sideA, sideB } = item;
+            const res = routeSingleWireFallback(wire, a, b, sideA, sideB);
+            singleRouted.push({ wire, a, b, sideA, sideB, pts: res.pts, allowedHardIds: res.allowedHardIds });
+        }
+
+        // 3. Deterministic Corridor-Track Packer for shared single-wire corridors
+        if (useDeconflict && singleRouted.length >= 2) {
+            packSharedCorridorTracks(singleRouted, obstacles, fixedOccVert, fixedOccHoriz);
+        }
+
+        for (const entry of singleRouted) {
+            const finalPts = simplifyOrthogonalPts(entry.pts);
+            state.wireAutoRoutePts.set(entry.wire.id, finalPts);
+            nextCache.set(entry.wire.id, finalPts);
+            registerPts(finalPts);
+        }
+
+        state.wireRouteCache = { sig, routes: nextCache };
     }
 
     function extractCleanSegments(cleanPts) {
@@ -2605,6 +3879,29 @@
     }
 
     function computeCompactWireLabel(page, wire, maxChars) {
+        if (state._drawingRenderOpts && state._drawingRenderOpts.showWireSpecs) {
+            const spec = formatAviationWireSpec(wire);
+            const custom = wire.customLabel && wire.customLabel.trim() ? wire.customLabel.trim() : "";
+            let combined = "";
+            if (spec && custom) {
+                const upCustom = custom.toUpperCase();
+                const upSpec = spec.toUpperCase();
+                combined = upCustom.includes(upSpec) ? custom : `${spec} · ${custom}`;
+            } else if (spec) {
+                combined = spec;
+            } else if (custom) {
+                combined = custom;
+            } else {
+                const epA = resolveEndpointGeom(page, wire.from);
+                const epB = resolveEndpointGeom(page, wire.to);
+                combined = `${formatEndpointLabel(epA, true)} ↔ ${formatEndpointLabel(epB, true)}`;
+            }
+            const effectiveMax = Math.max(maxChars, 22);
+            if (combined.length > effectiveMax) {
+                return `${combined.slice(0, Math.max(2, effectiveMax - 1)).trimEnd()}…`;
+            }
+            return combined;
+        }
         const text = wire.customLabel && wire.customLabel.trim()
             ? wire.customLabel.trim()
             : (() => {
@@ -2632,6 +3929,12 @@
     }
 
     function isWireLabelVisible(page, wire) {
+        if (state._drawingRenderOpts) {
+            if (state._drawingRenderOpts.showWireSpecs) {
+                return wire.showLabel !== false;
+            }
+            return Boolean(page.showAllWireLabels) && wire.showLabel !== false;
+        }
         if (!page.showAllWireLabels) return false;
         if (wire.showLabel === false) return false;
         if (wire.showLabel === true) return true;
@@ -3935,7 +5238,9 @@
                     bottom: placement.y + lh / 2 + 2,
                 });
             }
-            const labelFill = document.body.classList.contains("dark-mode") ? "#f1f5f9" : "#0f172a";
+            const labelFill = state._drawingRenderOpts
+                ? "#0f172a"
+                : (document.body.classList.contains("dark-mode") ? "#f1f5f9" : "#0f172a");
             labelNode = svgEl("g", {
                 class: `cad-wire-label-group ${isSel ? "selected" : ""} ${isDimmed ? "dimmed" : ""}`,
                 "data-wire-id": wire.id,
@@ -4602,10 +5907,10 @@
         recomputePagePinIndex(page);
         const boxRects = computeBoxLabelRects(page);
         for (const wire of page.wires || []) {
-            if (!filterFn(wire)) continue;
             const dom = state.wireDomMap.get(wire.id);
             const geom = computeWireGeometry(page, wire);
             if (!dom || !geom) continue;
+            if (!filterFn(wire) && dom.base && dom.base.getAttribute("d") === geom.d) continue;
             applyWireGeomToDom(page, wire, dom, geom, boxRects);
         }
         if ((page.wireGroups || []).length > 0) {
@@ -4743,35 +6048,66 @@
         ]);
     }
 
-    function componentMatchesSearchTerms(comp, terms) {
-        if (!terms || terms.length === 0) return true;
-        const parts = [
-            comp.name,
-            comp.shortName,
-            comp.subtitle,
-            comp.category,
-            comp.description,
-            comp.manualRef,
-            comp.systemName,
-            comp.systemShortName,
-            comp.systemId,
-        ];
+    function scoreAvionicsComponentQuery(comp, sys, query) {
+        const rawQuery = String(query || "").trim().toLowerCase();
+        if (!rawQuery) return 0;
+        const terms = rawQuery.split(/\s+/).filter(Boolean);
+        if (terms.length === 0) return 0;
+
+        const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const wordBoundaryRe = new RegExp(`(^|[^a-z0-9])${escapeRe(rawQuery)}($|[^a-z0-9])`, "i");
+        const tokenMatchesIdentity = (str, tok) => {
+            if (tok.length <= 2) {
+                return new RegExp(`(^|[^a-z0-9])${escapeRe(tok)}($|[^a-z0-9])`, "i").test(str);
+            }
+            return str.includes(tok);
+        };
+
+        const nameStr = `${comp.name || ""} ${comp.shortName || ""}`.toLowerCase();
+        if (nameStr.includes(rawQuery)) {
+            return wordBoundaryRe.test(nameStr) ? 1100 : 1000;
+        }
+
+        const brandStr = getComponentBrand(comp, sys).toLowerCase();
+        const idBrandStr = `${nameStr} ${brandStr} ${comp.id || ""}`.toLowerCase();
+        if (terms.every((t) => tokenMatchesIdentity(idBrandStr, t))) {
+            return wordBoundaryRe.test(idBrandStr) ? 950 : 850;
+        }
+
+        const identityStr = `${idBrandStr} ${comp.subtitle || ""} ${comp.category || ""} ${comp.systemName || ""} ${comp.systemShortName || ""}`.toLowerCase();
+        if (terms.every((t) => tokenMatchesIdentity(identityStr, t))) {
+            return 700;
+        }
+
+        const connPinParts = [];
+        const notesParts = [comp.description, comp.manualRef];
         for (const conn of comp.connectors || []) {
-            parts.push(conn.label, conn.shortName, conn.partNumber, conn.notes);
+            connPinParts.push(conn.label, conn.shortName, conn.partNumber);
+            if (conn.notes) notesParts.push(conn.notes);
             for (const pin of conn.pins || []) {
-                parts.push(pin.number, pin.label, pin.colorName, pin.notes);
+                connPinParts.push(pin.number, pin.label, pin.colorName);
+                if (pin.notes) notesParts.push(pin.notes);
             }
         }
-        const haystack = parts.filter(Boolean).join(" ").toLowerCase();
-        return terms.every((t) => haystack.includes(t));
+        const connPinStr = connPinParts.filter(Boolean).join(" ").toLowerCase();
+        if (terms.every((t) => connPinStr.includes(t))) {
+            return 400;
+        }
+
+        const fullHaystack = `${identityStr} ${connPinStr} ${notesParts.filter(Boolean).join(" ").toLowerCase()}`;
+        if (terms.every((t) => fullHaystack.includes(t))) {
+            return 150;
+        }
+        return 0;
     }
 
-    function filterAvionicsComponents({ query = "", systemIds = null, brand = null, sysById = null, includeSecondary = true, category = "all" } = {}) {
+    function filterAvionicsComponents({ query = "", systemIds = null, brand = null, sysById = null, includeSecondary = true, category = "all", scoresOut = null } = {}) {
         const all = state.avionicsLibrary.allComponents || [];
         const sysSet = Array.isArray(systemIds) ? new Set(systemIds) : null;
         const brandFilter = brand && brand !== "all" && brand !== "active" ? brand : null;
-        const terms = String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-        return all.filter((comp) => {
+        const rawQuery = String(query || "").trim();
+
+        const prefiltered = all.filter((comp) => {
             if (sysSet && !sysSet.has(comp.systemId)) return false;
             if (brandFilter) {
                 const sys = sysById ? sysById.get(comp.systemId) : null;
@@ -4779,8 +6115,31 @@
             }
             if (!includeSecondary && !comp.isMain) return false;
             if (category && category !== "all" && comp.category !== category) return false;
-            return componentMatchesSearchTerms(comp, terms);
+            return true;
         });
+
+        if (!rawQuery) return prefiltered;
+
+        const scored = [];
+        let hasDirectMatch = false;
+        for (const comp of prefiltered) {
+            const sys = sysById ? sysById.get(comp.systemId) : null;
+            const score = scoreAvionicsComponentQuery(comp, sys, rawQuery);
+            if (score > 0) {
+                if (score >= 700) hasDirectMatch = true;
+                scored.push({ comp, score });
+            }
+        }
+
+        const finalItems = hasDirectMatch
+            ? scored.filter((item) => item.score >= 500)
+            : scored;
+
+        finalItems.sort((a, b) => (b.score - a.score) || naturalCompare(a.comp.name, b.comp.name));
+        if (scoresOut instanceof Map) {
+            for (const item of finalItems) scoresOut.set(item.comp.id, item.score);
+        }
+        return finalItems.map((item) => item.comp);
     }
 
     function componentHasWireColors(comp) {
@@ -4793,8 +6152,10 @@
         const connCount = comp.connectorCount ?? (comp.connectors?.length || 0);
         const pinCount = comp.pinCount ?? (comp.connectors || []).reduce((s, c) => s + (c.pins?.length || 0), 0);
         const hasColors = componentHasWireColors(comp);
+        const sysLabel = comp.systemName || comp.systemShortName || comp.systemId || "";
         const tooltipParts = [
             comp.name,
+            sysLabel ? `System: ${sysLabel}` : "",
             comp.subtitle || "",
             `${connCount} connector${connCount === 1 ? "" : "s"} · ${pinCount} pins`,
             hasColors ? "Includes wire harness colors" : "",
@@ -4892,14 +6253,21 @@
         return sys?.manufacturer || comp?.systemShortName || comp?.systemName || comp?.systemId || "Other";
     }
 
+    function naturalCompare(a, b) {
+        return String(a || "").localeCompare(String(b || ""), undefined, {
+            numeric: true,
+            sensitivity: "base",
+        });
+    }
+
     function compareCategoryLabels(a, b) {
         const oa = BATCH_CATEGORY_ORDER[a] ?? 50;
         const ob = BATCH_CATEGORY_ORDER[b] ?? 50;
         if (oa !== ob) return oa - ob;
-        return String(a).localeCompare(String(b));
+        return naturalCompare(a, b);
     }
 
-    function groupAvionicsComponents(comps, mode, sysById) {
+    function groupAvionicsComponents(comps, mode, sysById, { sortBy = "name", scores = null } = {}) {
         const map = new Map();
         for (const comp of comps || []) {
             const key = mode === "category"
@@ -4908,10 +6276,34 @@
             if (!map.has(key)) map.set(key, []);
             map.get(key).push(comp);
         }
+        const useScores = scores instanceof Map && scores.size > 0;
+        const baseItemCompare = sortBy === "shortName"
+            ? (a, b) => naturalCompare(a.shortName || a.name, b.shortName || b.name) || naturalCompare(a.name, b.name) || naturalCompare(a.id, b.id)
+            : (a, b) => naturalCompare(a.name, b.name) || naturalCompare(a.id, b.id);
+        const itemCompare = useScores
+            ? (a, b) => ((scores.get(b.id) || 0) - (scores.get(a.id) || 0)) || baseItemCompare(a, b)
+            : baseItemCompare;
+
+        const maxScoreForGroup = (key) => {
+            let best = 0;
+            for (const c of map.get(key) || []) {
+                const sc = scores.get(c.id) || 0;
+                if (sc > best) best = sc;
+            }
+            return best;
+        };
+
+        const baseKeyCompare = (a, b) =>
+            mode === "category" ? compareCategoryLabels(a, b) : naturalCompare(a, b);
         const keys = Array.from(map.keys()).sort((a, b) =>
-            mode === "category" ? compareCategoryLabels(a, b) : a.localeCompare(b)
+            useScores
+                ? (maxScoreForGroup(b) - maxScoreForGroup(a)) || baseKeyCompare(a, b)
+                : baseKeyCompare(a, b)
         );
-        return keys.map((title) => ({ title, comps: map.get(title) }));
+        return keys.map((title) => ({
+            title,
+            comps: map.get(title).slice().sort(itemCompare),
+        }));
     }
 
     function syncGroupToggleButtons(containerId, attrName, activeValue) {
@@ -4995,7 +6387,8 @@
 
         // Case 1: User typed a search query — search across ALL systems (selected + unselected, main + secondary)
         if (query) {
-            const matches = filterAvionicsComponents({ query, systemIds: null, includeSecondary: true });
+            const searchScores = new Map();
+            const matches = filterAvionicsComponents({ query, systemIds: null, includeSecondary: true, sysById, scoresOut: searchScores });
             if (groupBarEl) groupBarEl.hidden = matches.length === 0;
             if (matches.length === 0) {
                 listEl.replaceChildren(
@@ -5009,13 +6402,14 @@
             }
             const activeSet = new Set(activeIds);
             const sorted = matches.slice().sort((a, b) => {
+                const sd = (searchScores.get(b.id) || 0) - (searchScores.get(a.id) || 0);
+                if (sd !== 0) return sd;
                 const aIn = activeSet.has(a.systemId) ? 0 : 1;
                 const bIn = activeSet.has(b.systemId) ? 0 : 1;
                 if (aIn !== bIn) return aIn - bIn;
-                if (Boolean(a.isMain) !== Boolean(b.isMain)) return a.isMain ? -1 : 1;
-                return (a.shortName || a.name).localeCompare(b.shortName || b.name);
+                return naturalCompare(a.shortName || a.name, b.shortName || b.name);
             });
-            const grouped = groupAvionicsComponents(sorted.slice(0, 80), paletteGroupMode, sysById);
+            const grouped = groupAvionicsComponents(sorted.slice(0, 80), paletteGroupMode, sysById, { sortBy: "shortName", scores: searchScores });
             const searchNodes = [];
             for (const grp of grouped) {
                 searchNodes.push(
@@ -5077,7 +6471,7 @@
 
         if (groupBarEl) groupBarEl.hidden = false;
         const nodes = [];
-        const grouped = groupAvionicsComponents(visibleComponents, paletteGroupMode, sysById);
+        const grouped = groupAvionicsComponents(visibleComponents, paletteGroupMode, sysById, { sortBy: "shortName" });
         for (const grp of grouped) {
             nodes.push(
                 domEl("div", { className: "cad-avionics-group-hdr" }, [
@@ -5705,7 +7099,7 @@
             }
             if (comp.category) catSet.add(comp.category);
         }
-        const allBrands = Array.from(brandSet).sort((a, b) => a.localeCompare(b));
+        const allBrands = Array.from(brandSet).sort(naturalCompare);
         const allCategories = Array.from(catSet).sort(compareCategoryLabels);
 
         // Normalize filters against available options
@@ -5888,6 +7282,7 @@
             return;
         }
 
+        const browserScores = new Map();
         const filtered = filterAvionicsComponents({
             query: bm.query,
             systemIds: filterSysIds,
@@ -5895,6 +7290,7 @@
             sysById,
             includeSecondary: !bm.mainOnly,
             category: bm.categoryFilter,
+            scoresOut: browserScores,
         });
 
         if (filtered.length === 0) {
@@ -5908,11 +7304,14 @@
             return;
         }
 
-        const selectedComp = filtered.find((c) => c.id === bm.selectedComponentId) || filtered[0];
-        bm.selectedComponentId = selectedComp.id;
-
         const prevListScroll = listEl.scrollTop;
-        const groupedSections = groupAvionicsComponents(filtered, groupMode, sysById);
+        const hasQuery = Boolean((bm.query || "").trim());
+        const groupedSections = groupAvionicsComponents(filtered, groupMode, sysById, {
+            sortBy: "name",
+            scores: hasQuery ? browserScores : null,
+        });
+        const selectedComp = filtered.find((c) => c.id === bm.selectedComponentId) || groupedSections[0]?.comps[0] || filtered[0];
+        bm.selectedComponentId = selectedComp.id;
 
         const buildBrowserRow = (comp) => {
             const isAct = comp.id === selectedComp.id;
@@ -8321,6 +9720,7 @@
             w.midCoord = null;
             w.waypoints = [];
         }
+        state.wireRouteCache = { sig: "", routes: new Map() };
         renderAll();
         const hud = document.getElementById("hoverHud");
         if (hud) {
@@ -12857,6 +14257,11 @@
                     closeWhatsNewModal({ markSeen: true });
                     return;
                 }
+                const drawingExportModal = document.getElementById("drawingExportModal");
+                if (drawingExportModal && !drawingExportModal.hidden) {
+                    closeDrawingExportModal();
+                    return;
+                }
                 const autoWireModal = document.getElementById("autoWireModal");
                 if (autoWireModal && !autoWireModal.hidden) {
                     closeAutoWireModal();
@@ -14647,6 +16052,1592 @@
         URL.revokeObjectURL(url);
     }
 
+    // =========================================================================
+    // MANUAL-STYLE ENGINEERING DRAWING EXPORT (SVG / PRINT-PDF / HIGH-RES PNG)
+    // =========================================================================
+    const DRAWING_PAPER_SIZES = {
+        "ansi-b": {
+            id: "ansi-b",
+            label: 'ANSI B (11×17")',
+            sizeCode: "B",
+            w: 1700,
+            h: 1100,
+            svgW: "17in",
+            svgH: "11in",
+            cssSize: "17in 11in",
+            zoneCols: 8,
+            zoneRows: 4,
+        },
+        letter: {
+            id: "letter",
+            label: 'US Letter (8.5×11")',
+            sizeCode: "A",
+            w: 1100,
+            h: 850,
+            svgW: "11in",
+            svgH: "8.5in",
+            cssSize: "11in 8.5in",
+            zoneCols: 6,
+            zoneRows: 4,
+        },
+        "ansi-c": {
+            id: "ansi-c",
+            label: 'ANSI C (17×22")',
+            sizeCode: "C",
+            w: 2200,
+            h: 1700,
+            svgW: "22in",
+            svgH: "17in",
+            cssSize: "22in 17in",
+            zoneCols: 8,
+            zoneRows: 4,
+        },
+        "iso-a3": {
+            id: "iso-a3",
+            label: "ISO A3 (420×297mm)",
+            sizeCode: "A3",
+            w: 1654,
+            h: 1169,
+            svgW: "420mm",
+            svgH: "297mm",
+            cssSize: "420mm 297mm",
+            zoneCols: 8,
+            zoneRows: 4,
+        },
+        "iso-a4": {
+            id: "iso-a4",
+            label: "ISO A4 (297×210mm)",
+            sizeCode: "A4",
+            w: 1169,
+            h: 827,
+            svgW: "297mm",
+            svgH: "210mm",
+            cssSize: "297mm 210mm",
+            zoneCols: 6,
+            zoneRows: 4,
+        },
+    };
+
+    const AVIATION_COLOR_PALETTE = [
+        { code: "RED", name: "Red", rgb: [239, 68, 68], hex: "#ef4444" },
+        { code: "BLK", name: "Black", rgb: [30, 41, 59], hex: "#1e293b" },
+        { code: "WHT", name: "White", rgb: [241, 245, 249], hex: "#f1f5f9" },
+        { code: "BLU", name: "Blue", rgb: [37, 99, 235], hex: "#2563eb" },
+        { code: "GRN", name: "Green", rgb: [22, 163, 74], hex: "#16a34a" },
+        { code: "YEL", name: "Yellow", rgb: [234, 179, 8], hex: "#eab308" },
+        { code: "ORN", name: "Orange", rgb: [249, 115, 22], hex: "#f97316" },
+        { code: "VIO", name: "Violet", rgb: [147, 51, 234], hex: "#9333ea" },
+        { code: "BRN", name: "Brown", rgb: [146, 64, 14], hex: "#92400e" },
+        { code: "PNK", name: "Pink", rgb: [236, 72, 153], hex: "#ec4899" },
+        { code: "GRY", name: "Gray", rgb: [100, 116, 139], hex: "#64748b" },
+        { code: "TAN", name: "Tan", rgb: [217, 119, 6], hex: "#d97706" },
+        { code: "CYN", name: "Cyan", rgb: [6, 182, 212], hex: "#06b6d4" },
+    ];
+
+    const AVIATION_EXACT_HEX_CODES = {
+        "#ef4444": "RED", "#dc2626": "RED", "#b91c1c": "RED", "#f87171": "RED",
+        "#1e293b": "BLK", "#0f172a": "BLK", "#000000": "BLK", "#111827": "BLK", "#1f2937": "BLK",
+        "#ffffff": "WHT", "#f8fafc": "WHT", "#f1f5f9": "WHT", "#e2e8f0": "WHT", "#cbd5e1": "WHT", "#94a3b8": "WHT",
+        "#2563eb": "BLU", "#3b82f6": "BLU", "#1d4ed8": "BLU", "#0284c7": "BLU", "#0ea5e9": "BLU", "#38bdf8": "BLU", "#1e40af": "BLU",
+        "#16a34a": "GRN", "#22c55e": "GRN", "#15803d": "GRN", "#10b981": "GRN", "#059669": "GRN", "#4ade80": "GRN",
+        "#eab308": "YEL", "#facc15": "YEL", "#ca8a04": "YEL", "#fde047": "YEL", "#f59e0b": "YEL",
+        "#f97316": "ORN", "#ea580c": "ORN", "#fb923c": "ORN", "#c2410c": "ORN",
+        "#9333ea": "VIO", "#7c3aed": "VIO", "#a855f7": "VIO", "#6d28d9": "VIO", "#8b5cf6": "VIO",
+        "#92400e": "BRN", "#78350f": "BRN", "#a16207": "BRN", "#854d0e": "BRN",
+        "#ec4899": "PNK", "#f472b6": "PNK", "#db2777": "PNK",
+        "#64748b": "GRY", "#475569": "GRY", "#6b7280": "GRY", "#334155": "GRY", "#9ca3af": "GRY",
+        "#d97706": "TAN", "#b45309": "TAN", "#d4a373": "TAN",
+        "#06b6d4": "CYN", "#0891b2": "CYN", "#14b8a6": "CYN", "#22d3ee": "CYN",
+    };
+
+    function parseHexRgb(hex) {
+        const clean = normalizeHexColor(hex);
+        if (!clean || clean.length !== 7) return null;
+        return [
+            parseInt(clean.slice(1, 3), 16),
+            parseInt(clean.slice(3, 5), 16),
+            parseInt(clean.slice(5, 7), 16),
+        ];
+    }
+
+    function isLightWireColor(hex) {
+        const rgb = parseHexRgb(hex);
+        if (!rgb) return false;
+        const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+        return lum > 0.72;
+    }
+
+    function getAviationColorInfo(hex) {
+        const clean = normalizeHexColor(hex);
+        if (!clean) return null;
+        const exactCode = AVIATION_EXACT_HEX_CODES[clean];
+        if (exactCode) {
+            const match = AVIATION_COLOR_PALETTE.find((c) => c.code === exactCode);
+            if (match) return { code: match.code, name: match.name, hex: clean };
+        }
+        const rgb = parseHexRgb(clean);
+        if (!rgb) return { code: clean.toUpperCase(), name: clean, hex: clean };
+        let best = AVIATION_COLOR_PALETTE[0];
+        let bestDist = Infinity;
+        for (const item of AVIATION_COLOR_PALETTE) {
+            const dr = rgb[0] - item.rgb[0];
+            const dg = rgb[1] - item.rgb[1];
+            const db = rgb[2] - item.rgb[2];
+            const d = dr * dr + dg * dg + db * db;
+            if (d < bestDist) {
+                bestDist = d;
+                best = item;
+            }
+        }
+        return { code: best.code, name: best.name, hex: clean };
+    }
+
+    function getAviationWireColorCode(colorHex, stripeHex) {
+        const base = getAviationColorInfo(colorHex);
+        if (!base) return "";
+        const stripe = getAviationColorInfo(stripeHex);
+        if (stripe && stripe.code !== base.code) {
+            return `${base.code}/${stripe.code}`;
+        }
+        return base.code;
+    }
+
+    function getAviationWireColorName(colorHex, stripeHex) {
+        const base = getAviationColorInfo(colorHex);
+        if (!base) return "";
+        const stripe = getAviationColorInfo(stripeHex);
+        if (stripe && stripe.code !== base.code) {
+            return `${base.name}/${stripe.name}`;
+        }
+        return base.name;
+    }
+
+    function formatAviationWireSpec(wire) {
+        if (!wire) return "";
+        const awg = String(wire.awg || "").trim();
+        const code = getAviationWireColorCode(wire.color, wire.stripeColor);
+        if (awg && code) return `${awg} ${code}`;
+        if (awg) return `${awg} AWG`;
+        return code;
+    }
+
+    function truncateEngText(text, maxChars) {
+        const s = String(text || "").trim();
+        if (!s || maxChars <= 2 || s.length <= maxChars) return s;
+        return `${s.slice(0, maxChars - 1).trimEnd()}…`;
+    }
+
+    function getDrawingSettingsDefaults() {
+        const saved = (state.project && state.project.settings && typeof state.project.settings.drawing === "object")
+            ? (state.project.settings.drawing || {})
+            : {};
+        const activeSysIds = getProjectSystems();
+        const sysMap = new Map(getAvailableAvionicsSystems().map((s) => [s.id, s]));
+        const defaultNotes = activeSysIds
+            .map((id) => sysMap.get(id)?.shortName || sysMap.get(id)?.name || "")
+            .filter(Boolean)
+            .join(" · ");
+
+        return {
+            paperSize: DRAWING_PAPER_SIZES[saved.paperSize] ? saved.paperSize : "ansi-b",
+            style: saved.style === "monochrome" ? "monochrome" : "color",
+            scope: "current",
+            showZoneGrid: saved.showZoneGrid !== false,
+            showTitleBlock: saved.showTitleBlock !== false,
+            showLegend: saved.showLegend !== false,
+            showWireSpecs: saved.showWireSpecs !== false,
+            showSchedule: saved.showSchedule !== false,
+            title: typeof saved.title === "string" && saved.title.trim()
+                ? saved.title
+                : (state.project?.name || "Avionics Wiring Schematic"),
+            drawnBy: typeof saved.drawnBy === "string"
+                ? saved.drawnBy
+                : (state.auth?.user?.displayName || ""),
+            revision: typeof saved.revision === "string" && saved.revision.trim()
+                ? saved.revision
+                : "Rev A",
+            drawingNumber: typeof saved.drawingNumber === "string" && saved.drawingNumber.trim()
+                ? saved.drawingNumber
+                : "SW-001",
+            notes: typeof saved.notes === "string"
+                ? saved.notes
+                : defaultNotes,
+        };
+    }
+
+    function saveDrawingSettingsToProject(opts) {
+        if (!state.project || !canEdit()) return;
+        if (!state.project.settings || typeof state.project.settings !== "object") {
+            state.project.settings = { systems: [] };
+        }
+        const next = {
+            paperSize: opts.paperSize,
+            style: opts.style,
+            title: opts.title,
+            drawnBy: opts.drawnBy,
+            revision: opts.revision,
+            drawingNumber: opts.drawingNumber,
+            notes: opts.notes,
+        };
+        const prev = state.project.settings.drawing || {};
+        const changed = Object.keys(next).some((k) => prev[k] !== next[k]);
+        if (!changed) return;
+        state.project.settings.drawing = next;
+        markDirty(true);
+    }
+
+    function collectSheetWireColorLegendItems(page) {
+        const seen = new Map();
+        for (const wire of page.wires || []) {
+            const c = normalizeHexColor(wire.color);
+            if (!c) continue;
+            const s = normalizeHexColor(wire.stripeColor);
+            const key = `${c}|${s || ""}`;
+            if (!seen.has(key)) {
+                const code = getAviationWireColorCode(c, s);
+                const name = getAviationWireColorName(c, s);
+                seen.set(key, { color: c, stripeColor: s, code, name, count: 0 });
+            }
+            seen.get(key).count += 1;
+        }
+        const items = Array.from(seen.values()).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+        if (items.length > 0) return items;
+        // Clean standard reference entries when sheet has no wires yet
+        return [
+            { color: "#ef4444", stripeColor: "", code: "RED", name: "Power / +V", count: 0 },
+            { color: "#1e293b", stripeColor: "", code: "BLK", name: "Ground", count: 0 },
+            { color: "#f1f5f9", stripeColor: "#2563eb", code: "WHT/BLU", name: "Data / CAN", count: 0 },
+            { color: "#16a34a", stripeColor: "", code: "GRN", name: "Signal", count: 0 },
+            { color: "#eab308", stripeColor: "", code: "YEL", name: "Sensor", count: 0 },
+            { color: "#f97316", stripeColor: "", code: "ORN", name: "Control", count: 0 },
+        ];
+    }
+
+    function collectSheetScheduleRows(page) {
+        const rows = [];
+        for (const box of page.boxes || []) {
+            const conns = box.connectors || [];
+            const connLabels = conns
+                .map((c) => (c.label || "").trim())
+                .filter(Boolean);
+            const breakers = [];
+            const seenB = new Set();
+            let pinCount = 0;
+            for (const c of conns) {
+                const pins = c.pins || [];
+                pinCount += pins.length;
+                for (const p of pins) {
+                    const brk = String(p.breaker || "").trim();
+                    if (brk && !seenB.has(brk.toUpperCase())) {
+                        seenB.add(brk.toUpperCase());
+                        breakers.push(brk);
+                    }
+                }
+            }
+            rows.push({
+                name: (box.label || "Box").trim(),
+                subtitle: (box.subtitle || "").trim(),
+                connectors: connLabels.length > 0 ? connLabels.join(", ") : `${conns.length} conn`,
+                breakers: breakers.length > 0 ? breakers.join(", ") : "—",
+                pinCount,
+            });
+        }
+        return rows;
+    }
+
+    function computeGeometricPageBounds(page) {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        const addPt = (x, y) => {
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+        };
+        for (const b of page.boxes || []) {
+            addPt(b.x - 16, b.y - 24);
+            addPt(b.x + b.width + 16, b.y + b.height + 24);
+        }
+        for (const t of page.terminations || []) {
+            addPt(t.x - 65, t.y - 24);
+            addPt(t.x + 65, t.y + 30);
+        }
+        for (const n of page.notes || []) {
+            const lines = String(n.text || "").split(/\r?\n/);
+            const maxLen = Math.max(10, ...lines.map((l) => l.length));
+            const w = Math.min(900, Math.max(140, Math.round(maxLen * 6.5 + 24)));
+            const h = Math.max(32, lines.length * 16 + 16);
+            addPt(n.x, n.y);
+            addPt(n.x + w, n.y + h);
+        }
+        for (const w of page.wires || []) {
+            const dom = state.wireDomMap.get(w.id);
+            for (const pt of dom?.cleanPts || []) {
+                addPt(pt.x - 12, pt.y - 12);
+                addPt(pt.x + 12, pt.y + 12);
+            }
+        }
+        if (!Number.isFinite(minX)) return null;
+        return { x: minX, y: minY, width: Math.max(40, maxX - minX), height: Math.max(40, maxY - minY) };
+    }
+
+    function captureCleanSchematicLayers(page, opts, sheetPrefix) {
+        const saved = {
+            selection: state.selection,
+            multiSelectedIds: new Set(state.multiSelectedIds),
+            dimUnselectedWires: state.dimUnselectedWires,
+            searchHits: new Set(state.searchHits),
+            pendingAutoConnect: state.pendingAutoConnect,
+            expandedConnectorId: state.expandedConnectorId,
+            activePageId: state.activePageId,
+            hoveredWireId: state.hoveredWireId,
+        };
+
+        const layerIds = [
+            "notesLayer",
+            "boxesLayer",
+            "wiresLayer",
+            "wireGroupsLayer",
+            "pinsLayer",
+            "terminationsLayer",
+            "wireLabelsLayer",
+        ];
+
+        const contentGroup = svgEl("g", { class: "eng-schematic-layers" });
+        let bbox = null;
+
+        try {
+            state.selection = null;
+            state.multiSelectedIds = new Set();
+            state.dimUnselectedWires = false;
+            state.searchHits = new Set();
+            state.pendingAutoConnect = null;
+            state.expandedConnectorId = null;
+            state.hoveredWireId = null;
+            state._drawingRenderOpts = {
+                style: opts.style,
+                showWireSpecs: Boolean(opts.showWireSpecs),
+            };
+
+            pruneWireGroups(page);
+            recomputePagePinIndex(page);
+            renderNotesLayer(page);
+            renderBoxesLayer(page);
+            renderWiresLayer(page);
+            renderWireGroupsLayer(page);
+            renderPinsLayer(page);
+            renderTerminationsLayer(page);
+
+            // Compute exact union bbox across rendered layers (ignoring invisible hit layers)
+            let uMinX = Infinity;
+            let uMinY = Infinity;
+            let uMaxX = -Infinity;
+            let uMaxY = -Infinity;
+            for (const lid of layerIds) {
+                const el = document.getElementById(lid);
+                if (!el || el.childNodes.length === 0) continue;
+                try {
+                    const b = el.getBBox();
+                    if (b && Number.isFinite(b.x) && Number.isFinite(b.y) && (b.width > 0 || b.height > 0)) {
+                        if (b.x < uMinX) uMinX = b.x;
+                        if (b.y < uMinY) uMinY = b.y;
+                        if (b.x + b.width > uMaxX) uMaxX = b.x + b.width;
+                        if (b.y + b.height > uMaxY) uMaxY = b.y + b.height;
+                    }
+                } catch (_) {}
+            }
+            const geomBbox = computeGeometricPageBounds(page);
+            if (Number.isFinite(uMinX) && uMaxX > uMinX && uMaxY > uMinY) {
+                bbox = {
+                    x: geomBbox ? Math.min(uMinX, geomBbox.x) : uMinX,
+                    y: geomBbox ? Math.min(uMinY, geomBbox.y) : uMinY,
+                    width: 0,
+                    height: 0,
+                };
+                const right = geomBbox ? Math.max(uMaxX, geomBbox.x + geomBbox.width) : uMaxX;
+                const bottom = geomBbox ? Math.max(uMaxY, geomBbox.y + geomBbox.height) : uMaxY;
+                bbox.width = Math.max(60, right - bbox.x);
+                bbox.height = Math.max(60, bottom - bbox.y);
+            } else {
+                bbox = geomBbox;
+            }
+
+            // Clone and sanitize each layer into contentGroup
+            for (const lid of layerIds) {
+                const src = document.getElementById(lid);
+                if (!src) continue;
+                const clone = src.cloneNode(true);
+                clone.removeAttribute("id");
+                contentGroup.appendChild(clone);
+            }
+        } finally {
+            state._drawingRenderOpts = null;
+            state.selection = saved.selection;
+            state.multiSelectedIds = saved.multiSelectedIds;
+            state.dimUnselectedWires = saved.dimUnselectedWires;
+            state.searchHits = saved.searchHits;
+            state.pendingAutoConnect = saved.pendingAutoConnect;
+            state.expandedConnectorId = saved.expandedConnectorId;
+            state.activePageId = saved.activePageId;
+            state.hoveredWireId = saved.hoveredWireId;
+            const cur = activePage();
+            if (cur) {
+                renderAll({ skipInspector: true, skipComponentsView: true });
+            }
+        }
+
+        // Remove interactive-only hit paths & lock icons
+        contentGroup.querySelectorAll(".cad-wire-hit, .cad-wire-halo, .cad-pin-hit").forEach((n) => n.remove());
+        contentGroup.querySelectorAll("text").forEach((t) => {
+            if (t.textContent === "🔒") t.remove();
+        });
+
+        // Namespace SVG mask IDs so multi-sheet print documents never collide
+        const maskIdMap = new Map();
+        contentGroup.querySelectorAll("mask[id]").forEach((m, idx) => {
+            const oldId = m.getAttribute("id");
+            const newId = `${sheetPrefix}-m${idx}`;
+            maskIdMap.set(oldId, newId);
+            m.setAttribute("id", newId);
+        });
+        if (maskIdMap.size > 0) {
+            contentGroup.querySelectorAll("[mask]").forEach((el) => {
+                const raw = el.getAttribute("mask") || "";
+                const m = raw.match(/^url\(#(.+)\)$/);
+                if (m && maskIdMap.has(m[1])) {
+                    el.setAttribute("mask", `url(#${maskIdMap.get(m[1])})`);
+                }
+            });
+        }
+
+        // Sanitize ANY var(--...) CSS custom properties so exported SVG is 100% standalone
+        const sanitizeCssVar = (val) => {
+            if (!val || !val.includes("var(")) return val;
+            return val
+                .replace(/var\(--surface-alt\)/g, "#f8fafc")
+                .replace(/var\(--surface\)/g, "#ffffff")
+                .replace(/var\(--text\)/g, "#0f172a")
+                .replace(/var\(--muted\)/g, "#475569")
+                .replace(/var\(--border\)/g, "#334155")
+                .replace(/var\(--accent\)/g, "#0284c7")
+                .replace(/var\([^)]+\)/g, "#ffffff");
+        };
+        contentGroup.querySelectorAll("*").forEach((el) => {
+            for (const attr of ["fill", "stroke", "style"]) {
+                const v = el.getAttribute(attr);
+                if (v && v.includes("var(")) {
+                    el.setAttribute(attr, sanitizeCssVar(v));
+                }
+            }
+            // Strip interactive inline pointer-events
+            const st = el.getAttribute("style");
+            if (st && st.includes("pointer-events")) {
+                const cleaned = st.replace(/pointer-events\s*:\s*[^;]+;?/gi, "").trim();
+                if (cleaned) el.setAttribute("style", cleaned);
+                else el.removeAttribute("style");
+            }
+        });
+
+        const isMono = opts.style === "monochrome";
+
+        // Style wires for manual print clarity (light-wire casing in Color; crisp B&W ink + stripe dashes in Monochrome)
+        contentGroup.querySelectorAll("g.cad-wire-group").forEach((wg) => {
+            const paths = Array.from(wg.querySelectorAll("path.cad-wire-path"));
+            if (paths.length === 0) return;
+            // Identify optional braid (opacity < 0.6), base wire, optional stripe (stroke-dasharray & not braid)
+            let braidPath = null;
+            const nonBraid = [];
+            for (const p of paths) {
+                const op = parseFloat(p.getAttribute("stroke-opacity") || "1");
+                if (op < 0.6) braidPath = p;
+                else nonBraid.push(p);
+            }
+            const basePath = nonBraid[0] || null;
+            const stripePath = nonBraid.length > 1 ? nonBraid[1] : null;
+
+            if (isMono) {
+                if (braidPath) {
+                    braidPath.setAttribute("stroke", "#94a3b8");
+                    braidPath.setAttribute("stroke-opacity", "0.45");
+                }
+                if (basePath) {
+                    basePath.setAttribute("stroke", "#0f172a");
+                    basePath.setAttribute("stroke-width", stripePath ? "2.6" : "2.0");
+                }
+                if (stripePath) {
+                    stripePath.setAttribute("stroke", "#ffffff");
+                    stripePath.setAttribute("stroke-width", "1.15");
+                    stripePath.setAttribute("stroke-dasharray", "4 5");
+                }
+            } else if (basePath) {
+                const baseColor = basePath.getAttribute("stroke") || "";
+                if (isLightWireColor(baseColor)) {
+                    const casing = svgEl("path", {
+                        class: "cad-wire-path eng-wire-casing",
+                        d: basePath.getAttribute("d") || "",
+                        fill: "none",
+                        stroke: "#334155",
+                        "stroke-width": "3.4",
+                    });
+                    wg.insertBefore(casing, basePath);
+                }
+            }
+        });
+
+        if (isMono) {
+            // Monochrome box headers: light technical slate band + bold black divider rule
+            contentGroup.querySelectorAll("path[data-box-header]").forEach((hdr) => {
+                hdr.setAttribute("fill", "#f1f5f9");
+                hdr.setAttribute("stroke", "#0f172a");
+                hdr.setAttribute("stroke-width", "1.2");
+            });
+            contentGroup.querySelectorAll(".cad-box-title, .cad-box-subtitle").forEach((txt) => {
+                txt.setAttribute("stroke", "#f1f5f9");
+            });
+            // Monochrome terminations & connector key dots
+            contentGroup.querySelectorAll(".cad-term-shape").forEach((el) => {
+                const tag = el.tagName.toLowerCase();
+                el.setAttribute("stroke", "#0f172a");
+                if (tag === "circle") el.setAttribute("fill", "#0f172a");
+                else if (tag === "rect") el.setAttribute("fill", "#ffffff");
+            });
+            contentGroup.querySelectorAll("circle[fill='#ef4444']").forEach((dot) => {
+                dot.setAttribute("fill", "#0f172a");
+            });
+        }
+
+        return { contentGroup, bbox };
+    }
+
+    function buildEngineeringDrawingCss(isMono) {
+        const fontSans = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+        const fontMono = '"SFMono-Regular", Menlo, Consolas, monospace';
+        return [
+            `.eng-paper{fill:#ffffff;}`,
+            `.eng-trim-border{fill:none;stroke:#94a3b8;stroke-width:0.8;}`,
+            `.eng-inner-border{fill:none;stroke:#0f172a;stroke-width:2.1;}`,
+            `.eng-zone-tick{stroke:#334155;stroke-width:0.9;}`,
+            `.eng-zone-label{fill:#0f172a;font-family:${fontMono};font-size:11px;font-weight:700;text-anchor:middle;dominant-baseline:central;}`,
+            `.eng-reg-arrow{fill:#0f172a;}`,
+            `.eng-panel-bg{fill:#ffffff;stroke:#0f172a;stroke-width:1.6;}`,
+            `.eng-panel-hdr{fill:${isMono ? "#f1f5f9" : "#0f172a"};stroke:#0f172a;stroke-width:1.1;}`,
+            `.eng-panel-hdr-txt{fill:${isMono ? "#0f172a" : "#ffffff"};font-family:${fontMono};font-size:8.5px;font-weight:700;letter-spacing:0.08em;}`,
+            `.eng-grid-line{stroke:#334155;stroke-width:0.75;}`,
+            `.eng-grid-line-light{stroke:#cbd5e1;stroke-width:0.65;}`,
+            `.eng-tb-label{fill:#475569;font-family:${fontMono};font-size:6.6px;font-weight:700;letter-spacing:0.05em;}`,
+            `.eng-tb-val{fill:#0f172a;font-family:${fontSans};font-size:9.5px;font-weight:700;}`,
+            `.eng-tb-val-mono{fill:#0f172a;font-family:${fontMono};font-size:9.5px;font-weight:700;}`,
+            `.eng-tb-title{fill:#0f172a;font-family:${fontSans};font-size:13.5px;font-weight:800;}`,
+            `.eng-tb-sheet{fill:#334155;font-family:${fontSans};font-size:9.2px;font-weight:700;}`,
+            `.eng-tb-verify{fill:#334155;font-family:${fontMono};font-size:6.3px;font-weight:700;letter-spacing:0.04em;text-anchor:middle;}`,
+            `.eng-leg-subhdr{fill:#334155;font-family:${fontMono};font-size:7px;font-weight:700;letter-spacing:0.05em;}`,
+            `.eng-leg-code{fill:#0f172a;font-family:${fontMono};font-size:7.6px;font-weight:700;}`,
+            `.eng-leg-name{fill:#475569;font-family:${fontSans};font-size:7.5px;font-weight:500;}`,
+            `.eng-sched-th{fill:#0f172a;font-family:${fontMono};font-size:7px;font-weight:700;letter-spacing:0.04em;}`,
+            `.eng-sched-td{fill:#0f172a;font-family:${fontSans};font-size:7.8px;font-weight:600;}`,
+            `.eng-sched-td-muted{fill:#334155;font-family:${fontMono};font-size:7.2px;font-weight:500;}`,
+            `.eng-empty-watermark{fill:#94a3b8;font-family:${fontMono};font-size:18px;font-weight:700;letter-spacing:0.12em;text-anchor:middle;}`,
+            // Manual-grade schematic layer rules (100% self-contained, zero var(--...))
+            `.cad-box-body{fill:#ffffff;stroke:#0f172a;stroke-width:1.75;}`,
+            `.cad-box-title{fill:${isMono ? "#0f172a" : "#ffffff"};font-family:${fontSans};font-size:12px;font-weight:700;paint-order:stroke;stroke-width:3px;stroke-linejoin:round;}`,
+            `.cad-box-subtitle{fill:${isMono ? "#334155" : "rgba(255,255,255,0.88)"};font-family:${fontSans};font-size:9.3px;font-weight:500;paint-order:stroke;stroke-width:3px;stroke-linejoin:round;}`,
+            `.cad-conn-body{fill:${isMono ? "#ffffff" : "#f1f5f9"};stroke:#0f172a;stroke-width:1.25;}`,
+            `.cad-conn-label{fill:#0f172a;font-family:${fontSans};font-size:9.5px;font-weight:700;paint-order:stroke;stroke:#ffffff;stroke-width:3.5px;stroke-linejoin:round;}`,
+            `.cad-pin-circle{fill:#ffffff;stroke:#0f172a;stroke-width:1.4;}`,
+            `.cad-pin-circle.has-wire{fill:${isMono ? "#e2e8f0" : "#dbeafe"};stroke:${isMono ? "#0f172a" : "#0369a1"};stroke-width:1.55;}`,
+            `.cad-pin-num{fill:#0f172a;font-family:${fontMono};font-size:7.5px;font-weight:700;}`,
+            `.cad-pin-inline-lbl{fill:#334155;font-family:${fontSans};font-size:8px;font-weight:600;paint-order:stroke;stroke:#ffffff;stroke-width:3.8px;stroke-linejoin:round;}`,
+            `.cad-pin-inline-num{fill:#0f172a;font-weight:700;}`,
+            `.cad-pin-leader{fill:none;stroke:#475569;stroke-width:0.9;stroke-linecap:round;stroke-linejoin:round;opacity:0.58;}`,
+            `.cad-pin-leader.has-wire{stroke:${isMono ? "#0f172a" : "#0369a1"};opacity:0.75;}`,
+            `.cad-pin-leader-dot{fill:#475569;opacity:0.65;}`,
+            `.cad-pin-leader-dot.has-wire{fill:${isMono ? "#0f172a" : "#0369a1"};opacity:0.9;}`,
+            `.cad-wire-path{fill:none;stroke-linecap:round;stroke-linejoin:round;}`,
+            `.cad-wire-group-ring{fill:rgba(148,163,184,0.1);stroke:#334155;stroke-width:1.35;}`,
+            `.cad-wire-group-ring.shielded{fill:rgba(148,163,184,0.12);stroke:#0f172a;stroke-width:1.65;stroke-dasharray:4 2.5;}`,
+            `.cad-wire-group-drain{fill:none;stroke:#0f172a;stroke-width:1.35;stroke-dasharray:3 2;}`,
+            `.cad-wire-group-gnd{stroke:#0f172a;stroke-width:1.5;stroke-linecap:round;}`,
+            `.cad-wire-group-badge-bg{fill:#ffffff;stroke:#334155;stroke-width:0.9;}`,
+            `.cad-wire-group-badge-txt{fill:#0f172a;font-family:${fontMono};font-size:8.2px;font-weight:700;}`,
+            `.cad-wire-label-bg{fill:#ffffff;stroke:#64748b;stroke-width:0.85;}`,
+            `.cad-wire-label-txt{fill:#0f172a;font-family:${fontMono};font-size:8.5px;font-weight:700;}`,
+            `.cad-term-label{fill:#0f172a;font-family:${fontSans};font-size:10px;font-weight:700;paint-order:stroke;stroke:#ffffff;stroke-width:3px;stroke-linejoin:round;}`,
+            `.cad-note-body{fill:${isMono ? "#ffffff" : "#fefce8"};stroke:#334155;stroke-width:1.15;stroke-dasharray:4 2;}`,
+            `.cad-note-text{fill:#0f172a;font-family:${fontSans};font-size:10.5px;font-weight:500;}`,
+        ].join("");
+    }
+
+    function appendEngineeringZoneBorder(svg, paper, margin, uiScale) {
+        const W = paper.w;
+        const H = paper.h;
+        const ix1 = margin;
+        const iy1 = margin;
+        const ix2 = W - margin;
+        const iy2 = H - margin;
+        const g = svgEl("g", { class: "eng-frame-layer" });
+
+        // Outer trim line & bold inner border
+        g.appendChild(svgEl("rect", { class: "eng-trim-border", x: 1, y: 1, width: W - 2, height: H - 2 }));
+        g.appendChild(svgEl("rect", { class: "eng-inner-border", x: ix1, y: iy1, width: ix2 - ix1, height: iy2 - iy1 }));
+
+        // Column zones (1..N left-to-right on top & bottom)
+        const cols = paper.zoneCols || 8;
+        const colW = (ix2 - ix1) / cols;
+        const tickLen = Math.round(12 * uiScale);
+        for (let c = 0; c < cols; c++) {
+            const cx = ix1 + (c + 0.5) * colW;
+            const num = String(c + 1);
+            g.appendChild(svgEl("text", {
+                class: "eng-zone-label",
+                x: cx.toFixed(1),
+                y: (iy1 / 2).toFixed(1),
+                style: `font-size:${(11 * uiScale).toFixed(1)}px;`,
+            }, [document.createTextNode(num)]));
+            g.appendChild(svgEl("text", {
+                class: "eng-zone-label",
+                x: cx.toFixed(1),
+                y: (iy2 + margin / 2).toFixed(1),
+                style: `font-size:${(11 * uiScale).toFixed(1)}px;`,
+            }, [document.createTextNode(num)]));
+            if (c > 0) {
+                const tx = (ix1 + c * colW).toFixed(1);
+                g.appendChild(svgEl("line", { class: "eng-zone-tick", x1: tx, y1: 1, x2: tx, y2: iy1 }));
+                g.appendChild(svgEl("line", { class: "eng-zone-tick", x1: tx, y1: iy2, x2: tx, y2: H - 1 }));
+            }
+        }
+
+        // Row zones (D, C, B, A top-to-bottom on left & right)
+        const rowLetters = ["D", "C", "B", "A"];
+        const rows = rowLetters.length;
+        const rowH = (iy2 - iy1) / rows;
+        for (let r = 0; r < rows; r++) {
+            const cy = iy1 + (r + 0.5) * rowH;
+            const ltr = rowLetters[r];
+            g.appendChild(svgEl("text", {
+                class: "eng-zone-label",
+                x: (ix1 / 2).toFixed(1),
+                y: cy.toFixed(1),
+                style: `font-size:${(11 * uiScale).toFixed(1)}px;`,
+            }, [document.createTextNode(ltr)]));
+            g.appendChild(svgEl("text", {
+                class: "eng-zone-label",
+                x: (ix2 + margin / 2).toFixed(1),
+                y: cy.toFixed(1),
+                style: `font-size:${(11 * uiScale).toFixed(1)}px;`,
+            }, [document.createTextNode(ltr)]));
+            if (r > 0) {
+                const ty = (iy1 + r * rowH).toFixed(1);
+                g.appendChild(svgEl("line", { class: "eng-zone-tick", x1: 1, y1: ty, x2: ix1, y2: ty }));
+                g.appendChild(svgEl("line", { class: "eng-zone-tick", x1: ix2, y1: ty, x2: W - 1, y2: ty }));
+            }
+        }
+
+        // Center registration arrows pointing inward (ASME Y14.1 standard)
+        const midX = (ix1 + ix2) / 2;
+        const midY = (iy1 + iy2) / 2;
+        const aw = 4.5 * uiScale;
+        const ah = Math.min(tickLen, margin * 0.42);
+        // Top arrow
+        g.appendChild(svgEl("polygon", {
+            class: "eng-reg-arrow",
+            points: `${midX.toFixed(1)},${iy1.toFixed(1)} ${(midX - aw).toFixed(1)},${(iy1 - ah).toFixed(1)} ${(midX + aw).toFixed(1)},${(iy1 - ah).toFixed(1)}`,
+        }));
+        // Bottom arrow
+        g.appendChild(svgEl("polygon", {
+            class: "eng-reg-arrow",
+            points: `${midX.toFixed(1)},${iy2.toFixed(1)} ${(midX - aw).toFixed(1)},${(iy2 + ah).toFixed(1)} ${(midX + aw).toFixed(1)},${(iy2 + ah).toFixed(1)}`,
+        }));
+        // Left arrow
+        g.appendChild(svgEl("polygon", {
+            class: "eng-reg-arrow",
+            points: `${ix1.toFixed(1)},${midY.toFixed(1)} ${(ix1 - ah).toFixed(1)},${(midY - aw).toFixed(1)} ${(ix1 - ah).toFixed(1)},${(midY + aw).toFixed(1)}`,
+        }));
+        // Right arrow
+        g.appendChild(svgEl("polygon", {
+            class: "eng-reg-arrow",
+            points: `${ix2.toFixed(1)},${midY.toFixed(1)} ${(ix2 + ah).toFixed(1)},${(midY - aw).toFixed(1)} ${(ix2 + ah).toFixed(1)},${(midY + aw).toFixed(1)}`,
+        }));
+
+        svg.appendChild(g);
+    }
+
+    function appendEngineeringTitleBlock(svg, rect, page, sheetIndex, totalSheets, paper, opts, uiScale) {
+        const { x, y, w, h } = rect;
+        const g = svgEl("g", { class: "eng-title-block" });
+        const s = (n) => Number((n * uiScale).toFixed(1));
+        const padX = s(8);
+
+        g.appendChild(svgEl("rect", { class: "eng-panel-bg", x, y, width: w, height: h }));
+
+        // Row heights summing to h
+        const hdrH = Math.round(h * 0.13);
+        const titleH = Math.round(h * 0.28);
+        const notesH = Math.round(h * 0.18);
+        const meta1H = Math.round(h * 0.16);
+        const meta2H = Math.round(h * 0.16);
+        const verifyH = h - hdrH - titleH - notesH - meta1H - meta2H;
+
+        // 1. Header bar
+        g.appendChild(svgEl("rect", { class: "eng-panel-hdr", x, y, width: w, height: hdrH }));
+        g.appendChild(svgEl("text", {
+            class: "eng-panel-hdr-txt",
+            x: x + padX,
+            y: y + hdrH * 0.68,
+            style: `font-size:${s(8.2)}px;`,
+        }, [document.createTextNode("SIMPLE WIRING · AVIATION ELECTRICAL SCHEMATIC")]));
+
+        // 2. Drawing Title + Sheet Title
+        const yTitle = y + hdrH;
+        g.appendChild(svgEl("line", { class: "eng-grid-line", x1: x, y1: yTitle + titleH, x2: x + w, y2: yTitle + titleH }));
+        const maxTitleChars = Math.max(18, Math.floor((w - padX * 2) / (7.6 * uiScale)));
+        const maxSheetChars = Math.max(22, Math.floor((w - padX * 2) / (5.8 * uiScale)));
+        g.appendChild(svgEl("text", {
+            class: "eng-tb-title",
+            x: x + padX,
+            y: yTitle + titleH * 0.48,
+            style: `font-size:${s(13.2)}px;`,
+        }, [document.createTextNode(truncateEngText(opts.title || "Avionics Wiring Schematic", maxTitleChars))]));
+        g.appendChild(svgEl("text", {
+            class: "eng-tb-sheet",
+            x: x + padX,
+            y: yTitle + titleH * 0.84,
+            style: `font-size:${s(9.2)}px;`,
+        }, [document.createTextNode(truncateEngText(`SHEET: ${page.name || `Sheet ${sheetIndex + 1}`}`, maxSheetChars))]));
+
+        // 3. Aircraft / Systems / Notes
+        const yNotes = yTitle + titleH;
+        g.appendChild(svgEl("line", { class: "eng-grid-line", x1: x, y1: yNotes + notesH, x2: x + w, y2: yNotes + notesH }));
+        g.appendChild(svgEl("text", {
+            class: "eng-tb-label",
+            x: x + padX,
+            y: yNotes + s(9.5),
+            style: `font-size:${s(6.5)}px;`,
+        }, [document.createTextNode("SYSTEMS / AIRCRAFT NOTES")]));
+        const maxNotesChars = Math.max(24, Math.floor((w - padX * 2) / (5.4 * uiScale)));
+        g.appendChild(svgEl("text", {
+            class: "eng-tb-val",
+            x: x + padX,
+            y: yNotes + notesH - s(5.5),
+            style: `font-size:${s(8.8)}px;`,
+        }, [document.createTextNode(truncateEngText(opts.notes || "Experimental / Custom Configuration", maxNotesChars))]));
+
+        // 4. Metadata Row 1: DRAWN BY | DATE | REV | SCALE
+        const yM1 = yNotes + notesH;
+        g.appendChild(svgEl("line", { class: "eng-grid-line", x1: x, y1: yM1 + meta1H, x2: x + w, y2: yM1 + meta1H }));
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const m1Cols = [
+            { label: "DRAWN BY", val: opts.drawnBy || "—", frac: 0.40, mono: false },
+            { label: "DATE", val: todayIso, frac: 0.26, mono: true },
+            { label: "REV", val: opts.revision || "Rev A", frac: 0.18, mono: true },
+            { label: "SCALE", val: "NTS", frac: 0.16, mono: true },
+        ];
+        let cx = x;
+        m1Cols.forEach((col, idx) => {
+            const cw = col.frac * w;
+            if (idx > 0) {
+                g.appendChild(svgEl("line", { class: "eng-grid-line", x1: cx, y1: yM1, x2: cx, y2: yM1 + meta1H }));
+            }
+            const maxChars = Math.max(5, Math.floor((cw - padX * 1.4) / (5.6 * uiScale)));
+            g.appendChild(svgEl("text", {
+                class: "eng-tb-label",
+                x: cx + padX * 0.75,
+                y: yM1 + s(8.5),
+                style: `font-size:${s(6.3)}px;`,
+            }, [document.createTextNode(col.label)]));
+            g.appendChild(svgEl("text", {
+                class: col.mono ? "eng-tb-val-mono" : "eng-tb-val",
+                x: cx + padX * 0.75,
+                y: yM1 + meta1H - s(4.5),
+                style: `font-size:${s(8.8)}px;`,
+            }, [document.createTextNode(truncateEngText(col.val, maxChars))]));
+            cx += cw;
+        });
+
+        // 5. Metadata Row 2: DWG NO. | SIZE | SHEET X OF Y
+        const yM2 = yM1 + meta1H;
+        g.appendChild(svgEl("line", { class: "eng-grid-line", x1: x, y1: yM2 + meta2H, x2: x + w, y2: yM2 + meta2H }));
+        const m2Cols = [
+            { label: "DWG NO.", val: opts.drawingNumber || "SW-001", frac: 0.48 },
+            { label: "SIZE", val: paper.sizeCode || "B", frac: 0.16 },
+            { label: "SHEET", val: `SHEET ${sheetIndex + 1} OF ${totalSheets}`, frac: 0.36 },
+        ];
+        cx = x;
+        m2Cols.forEach((col, idx) => {
+            const cw = col.frac * w;
+            if (idx > 0) {
+                g.appendChild(svgEl("line", { class: "eng-grid-line", x1: cx, y1: yM2, x2: cx, y2: yM2 + meta2H }));
+            }
+            const maxChars = Math.max(4, Math.floor((cw - padX * 1.4) / (5.6 * uiScale)));
+            g.appendChild(svgEl("text", {
+                class: "eng-tb-label",
+                x: cx + padX * 0.75,
+                y: yM2 + s(8.5),
+                style: `font-size:${s(6.3)}px;`,
+            }, [document.createTextNode(col.label)]));
+            g.appendChild(svgEl("text", {
+                class: "eng-tb-val-mono",
+                x: cx + padX * 0.75,
+                y: yM2 + meta2H - s(4.5),
+                style: `font-size:${s(8.8)}px;`,
+            }, [document.createTextNode(truncateEngText(col.val, maxChars))]));
+            cx += cw;
+        });
+
+        // 6. Verification bar
+        const yV = yM2 + meta2H;
+        g.appendChild(svgEl("rect", {
+            x: x + 0.8,
+            y: yV,
+            width: w - 1.6,
+            height: verifyH - 0.8,
+            fill: "#f8fafc",
+        }));
+        g.appendChild(svgEl("text", {
+            class: "eng-tb-verify",
+            x: x + w / 2,
+            y: yV + verifyH * 0.66,
+            style: `font-size:${s(6.1)}px;`,
+        }, [document.createTextNode("VERIFY ALL PINOUTS AGAINST OFFICIAL MANUFACTURER MANUALS")]));
+
+        svg.appendChild(g);
+    }
+
+    function appendEngineeringLegend(svg, rect, page, isMono, uiScale) {
+        const { x, y, w, h } = rect;
+        const g = svgEl("g", { class: "eng-legend-block" });
+        const s = (n) => Number((n * uiScale).toFixed(1));
+        const hdrH = Math.round(h * 0.13);
+
+        g.appendChild(svgEl("rect", { class: "eng-panel-bg", x, y, width: w, height: h }));
+        g.appendChild(svgEl("rect", { class: "eng-panel-hdr", x, y, width: w, height: hdrH }));
+        g.appendChild(svgEl("text", {
+            class: "eng-panel-hdr-txt",
+            x: x + s(8),
+            y: y + hdrH * 0.68,
+            style: `font-size:${s(8.2)}px;`,
+        }, [document.createTextNode("WIRE COLOR & SYMBOL LEGEND")]));
+
+        const bodyY = y + hdrH;
+        const bodyH = h - hdrH;
+        const splitX = x + Math.round(w * 0.62);
+        g.appendChild(svgEl("line", { class: "eng-grid-line", x1: splitX, y1: bodyY, x2: splitX, y2: y + h }));
+
+        // Left: Wire Color Codes (2 neat sub-columns, up to 10 items)
+        g.appendChild(svgEl("text", {
+            class: "eng-leg-subhdr",
+            x: x + s(7),
+            y: bodyY + s(11),
+            style: `font-size:${s(6.8)}px;`,
+        }, [document.createTextNode("WIRE COLOR CODES")]));
+
+        const colorItems = collectSheetWireColorLegendItems(page).slice(0, 10);
+        const leftW = splitX - x;
+        const useTwoCols = leftW >= 210 * uiScale && colorItems.length > 5;
+        const colsCount = useTwoCols ? 2 : 1;
+        const maxPerCol = useTwoCols ? 5 : Math.min(6, colorItems.length);
+        const colW = (leftW - s(14)) / colsCount;
+        const rowTop = bodyY + s(21);
+        const rowStep = Math.min(s(22), (bodyH - s(24)) / Math.max(1, maxPerCol));
+        const swatchW = s(22);
+
+        colorItems.slice(0, colsCount * maxPerCol).forEach((item, idx) => {
+            const colIdx = Math.floor(idx / maxPerCol);
+            const rowIdx = idx % maxPerCol;
+            const ix = x + s(7) + colIdx * colW;
+            const iy = rowTop + rowIdx * rowStep;
+
+            // Swatch line
+            const lineY = iy + s(3);
+            if (isMono) {
+                g.appendChild(svgEl("line", {
+                    x1: ix, y1: lineY, x2: ix + swatchW, y2: lineY,
+                    stroke: "#0f172a",
+                    "stroke-width": item.stripeColor ? s(2.8) : s(2.0),
+                    "stroke-linecap": "round",
+                }));
+                if (item.stripeColor) {
+                    g.appendChild(svgEl("line", {
+                        x1: ix + s(2), y1: lineY, x2: ix + swatchW - s(2), y2: lineY,
+                        stroke: "#ffffff",
+                        "stroke-width": s(1.1),
+                        "stroke-dasharray": `${s(3.5)} ${s(4)}`,
+                    }));
+                }
+            } else {
+                if (isLightWireColor(item.color)) {
+                    g.appendChild(svgEl("line", {
+                        x1: ix, y1: lineY, x2: ix + swatchW, y2: lineY,
+                        stroke: "#334155",
+                        "stroke-width": s(3.8),
+                        "stroke-linecap": "round",
+                    }));
+                }
+                g.appendChild(svgEl("line", {
+                    x1: ix, y1: lineY, x2: ix + swatchW, y2: lineY,
+                    stroke: item.color,
+                    "stroke-width": s(2.4),
+                    "stroke-linecap": "round",
+                }));
+                if (item.stripeColor) {
+                    g.appendChild(svgEl("line", {
+                        x1: ix, y1: lineY, x2: ix + swatchW, y2: lineY,
+                        stroke: item.stripeColor,
+                        "stroke-width": s(2.1),
+                        "stroke-dasharray": `${s(5)} ${s(5)}`,
+                    }));
+                }
+            }
+
+            const codeX = ix + swatchW + s(5);
+            const availLabelW = colW - swatchW - s(10);
+            const labelStr = availLabelW >= 96 * uiScale ? `${item.code} ${item.name}` : item.code;
+            const maxC = Math.max(7, Math.floor(availLabelW / (4.8 * uiScale)));
+            g.appendChild(svgEl("text", {
+                class: "eng-leg-code",
+                x: codeX,
+                y: iy + s(5.5),
+                style: `font-size:${s(7.4)}px;`,
+            }, [document.createTextNode(truncateEngText(labelStr, maxC))]));
+        });
+
+        // Right: Standard Schematic Symbols
+        const symX = splitX + s(7);
+        g.appendChild(svgEl("text", {
+            class: "eng-leg-subhdr",
+            x: symX,
+            y: bodyY + s(11),
+            style: `font-size:${s(6.8)}px;`,
+        }, [document.createTextNode("SYMBOLS")]));
+
+        const symItems = [
+            { kind: "shield", label: "Shielded Cable" },
+            { kind: "stripe", label: "Striped / Pair" },
+            { kind: "gnd", label: "Airframe Ground" },
+            { kind: "power", label: "Power Bus (+V)" },
+            { kind: "splice", label: "Wire Splice" },
+            { kind: "nc", label: "No Connect (NC)" },
+        ];
+        const symStep = Math.min(s(20), (bodyH - s(20)) / symItems.length);
+        const symTop = bodyY + s(21);
+        const iconW = s(22);
+
+        symItems.forEach((sym, idx) => {
+            const sy = symTop + idx * symStep;
+            const cy = sy + s(2.5);
+            if (sym.kind === "shield") {
+                g.appendChild(svgEl("line", { x1: symX, y1: cy, x2: symX + iconW, y2: cy, stroke: "#0f172a", "stroke-width": s(1.3) }));
+                g.appendChild(svgEl("ellipse", {
+                    cx: symX + iconW / 2, cy, rx: s(4), ry: s(5.5),
+                    fill: "none", stroke: "#0f172a", "stroke-width": s(1.1), "stroke-dasharray": `${s(2.5)} ${s(1.5)}`,
+                }));
+            } else if (sym.kind === "stripe") {
+                g.appendChild(svgEl("line", { x1: symX, y1: cy, x2: symX + iconW, y2: cy, stroke: isMono ? "#0f172a" : "#2563eb", "stroke-width": s(2.2) }));
+                g.appendChild(svgEl("line", {
+                    x1: symX, y1: cy, x2: symX + iconW, y2: cy,
+                    stroke: "#ffffff", "stroke-width": s(1.1), "stroke-dasharray": `${s(3.5)} ${s(4)}`,
+                }));
+            } else if (sym.kind === "gnd") {
+                const gx = symX + iconW / 2;
+                g.appendChild(svgEl("path", {
+                    d: `M ${gx} ${cy - s(5)} L ${gx} ${cy} M ${gx - s(6)} ${cy} L ${gx + s(6)} ${cy} M ${gx - s(4)} ${cy + s(2.5)} L ${gx + s(4)} ${cy + s(2.5)} M ${gx - s(2)} ${cy + s(5)} L ${gx + s(2)} ${cy + s(5)}`,
+                    stroke: "#0f172a", "stroke-width": s(1.3), fill: "none", "stroke-linecap": "round",
+                }));
+            } else if (sym.kind === "power") {
+                g.appendChild(svgEl("rect", {
+                    x: symX + s(1), y: cy - s(4.5), width: iconW - s(2), height: s(9), rx: s(4.5),
+                    fill: "#ffffff", stroke: isMono ? "#0f172a" : "#ef4444", "stroke-width": s(1.2),
+                }));
+                g.appendChild(svgEl("text", {
+                    x: symX + iconW / 2, y: cy + s(2.3),
+                    "text-anchor": "middle",
+                    style: `fill:#0f172a;font-family:"SFMono-Regular",Menlo,monospace;font-size:${s(6.2)}px;font-weight:700;`,
+                }, [document.createTextNode("+V")]));
+            } else if (sym.kind === "splice") {
+                g.appendChild(svgEl("line", { x1: symX, y1: cy, x2: symX + iconW, y2: cy, stroke: "#0f172a", "stroke-width": s(1.3) }));
+                g.appendChild(svgEl("circle", {
+                    cx: symX + iconW / 2, cy, r: s(3.2),
+                    fill: isMono ? "#0f172a" : "#f59e0b", stroke: "#0f172a", "stroke-width": s(1.0),
+                }));
+            } else if (sym.kind === "nc") {
+                g.appendChild(svgEl("rect", {
+                    x: symX + s(1), y: cy - s(4.5), width: iconW - s(2), height: s(9), rx: s(4.5),
+                    fill: "#ffffff", stroke: "#475569", "stroke-width": s(1.1),
+                }));
+                g.appendChild(svgEl("text", {
+                    x: symX + iconW / 2, y: cy + s(2.3),
+                    "text-anchor": "middle",
+                    style: `fill:#0f172a;font-family:"SFMono-Regular",Menlo,monospace;font-size:${s(6.2)}px;font-weight:700;`,
+                }, [document.createTextNode("NC")]));
+            }
+            const maxSymChars = Math.max(8, Math.floor((x + w - (symX + iconW + s(8))) / (4.5 * uiScale)));
+            g.appendChild(svgEl("text", {
+                class: "eng-leg-name",
+                x: symX + iconW + s(5),
+                y: sy + s(5.2),
+                style: `font-size:${s(7.4)}px;`,
+            }, [document.createTextNode(truncateEngText(sym.label, maxSymChars))]));
+        });
+
+        svg.appendChild(g);
+    }
+
+    function appendEngineeringSchedule(svg, rect, rows, uiScale) {
+        if (!rows || rows.length === 0) return;
+        const { x, y, w, h } = rect;
+        const g = svgEl("g", { class: "eng-schedule-block" });
+        const s = (n) => Number((n * uiScale).toFixed(1));
+        const hdrH = Math.round(h * 0.13);
+        const colHdrH = Math.round(s(16));
+
+        g.appendChild(svgEl("rect", { class: "eng-panel-bg", x, y, width: w, height: h }));
+        g.appendChild(svgEl("rect", { class: "eng-panel-hdr", x, y, width: w, height: hdrH }));
+        g.appendChild(svgEl("text", {
+            class: "eng-panel-hdr-txt",
+            x: x + s(8),
+            y: y + hdrH * 0.68,
+            style: `font-size:${s(8.2)}px;`,
+        }, [document.createTextNode(`COMPONENT & BREAKER SCHEDULE (${rows.length})`)]));
+
+        const thY = y + hdrH;
+        g.appendChild(svgEl("rect", { x: x + 0.8, y: thY, width: w - 1.6, height: colHdrH, fill: "#f8fafc" }));
+        g.appendChild(svgEl("line", { class: "eng-grid-line", x1: x, y1: thY + colHdrH, x2: x + w, y2: thY + colHdrH }));
+
+        const showPinsCol = w >= 420 * uiScale;
+        const cols = showPinsCol
+            ? [
+                { key: "name", label: "COMPONENT", frac: 0.34, muted: false },
+                { key: "connectors", label: "CONNECTORS", frac: 0.34, muted: true },
+                { key: "pinCount", label: "PINS", frac: 0.09, muted: true },
+                { key: "breakers", label: "BREAKERS / FUSES", frac: 0.23, muted: true },
+            ]
+            : [
+                { key: "name", label: "COMPONENT", frac: 0.40, muted: false },
+                { key: "connectors", label: "CONNECTORS", frac: 0.34, muted: true },
+                { key: "breakers", label: "BREAKERS", frac: 0.26, muted: true },
+            ];
+
+        let cx = x;
+        cols.forEach((col, idx) => {
+            col.x = cx;
+            col.w = col.frac * w;
+            if (idx > 0) {
+                g.appendChild(svgEl("line", { class: "eng-grid-line-light", x1: cx, y1: thY, x2: cx, y2: y + h }));
+            }
+            g.appendChild(svgEl("text", {
+                class: "eng-sched-th",
+                x: cx + s(6),
+                y: thY + colHdrH * 0.7,
+                style: `font-size:${s(6.8)}px;`,
+            }, [document.createTextNode(col.label)]));
+            cx += col.w;
+        });
+
+        const bodyTop = thY + colHdrH;
+        const bodyAvailH = h - hdrH - colHdrH;
+        const rowH = Math.max(s(15.5), Math.min(s(19), bodyAvailH / Math.max(1, Math.min(rows.length, 7))));
+        const maxRows = Math.max(1, Math.floor(bodyAvailH / rowH));
+        const hasOverflow = rows.length > maxRows;
+        const visibleRows = hasOverflow ? rows.slice(0, maxRows - 1) : rows;
+
+        visibleRows.forEach((row, rIdx) => {
+            const ry = bodyTop + rIdx * rowH;
+            if (rIdx > 0) {
+                g.appendChild(svgEl("line", { class: "eng-grid-line-light", x1: x, y1: ry, x2: x + w, y2: ry }));
+            }
+            cols.forEach((col) => {
+                const rawVal = col.key === "pinCount" ? String(row.pinCount) : String(row[col.key] || "");
+                const charPx = col.muted ? 4.6 * uiScale : 5.0 * uiScale;
+                const maxC = Math.max(4, Math.floor((col.w - s(10)) / charPx));
+                g.appendChild(svgEl("text", {
+                    class: col.muted ? "eng-sched-td-muted" : "eng-sched-td",
+                    x: col.x + s(6),
+                    y: ry + rowH * 0.68,
+                    style: `font-size:${s(col.muted ? 7.2 : 7.8)}px;`,
+                }, [document.createTextNode(truncateEngText(rawVal, maxC))]));
+            });
+        });
+
+        if (hasOverflow) {
+            const ry = bodyTop + visibleRows.length * rowH;
+            g.appendChild(svgEl("line", { class: "eng-grid-line-light", x1: x, y1: ry, x2: x + w, y2: ry }));
+            const rem = rows.length - visibleRows.length;
+            g.appendChild(svgEl("text", {
+                class: "eng-sched-td-muted",
+                x: x + s(6),
+                y: ry + rowH * 0.68,
+                style: `font-size:${s(7.2)}px;`,
+            }, [document.createTextNode(`+ ${rem} additional component${rem === 1 ? "" : "s"} on sheet (see CSV export for full BOM)`)]));
+        }
+
+        svg.appendChild(g);
+    }
+
+    function buildEngineeringDrawingSvg(page, sheetIndex, totalSheets, opts) {
+        const paper = DRAWING_PAPER_SIZES[opts.paperSize] || DRAWING_PAPER_SIZES["ansi-b"];
+        const isMono = opts.style === "monochrome";
+        const W = paper.w;
+        const H = paper.h;
+        const uiScale = W < 1300 ? 0.78 : (W > 1900 ? 1.14 : 1.0);
+        const frameMargin = opts.showZoneGrid ? Math.round(36 * uiScale) : Math.round(18 * uiScale);
+        const ix1 = frameMargin;
+        const iy1 = frameMargin;
+        const ix2 = W - frameMargin;
+        const iy2 = H - frameMargin;
+        const innerW = ix2 - ix1;
+        const innerH = iy2 - iy1;
+        const pad = Math.round(14 * uiScale);
+        const sheetPrefix = `eng-s${sheetIndex}`;
+
+        const svg = svgEl("svg", {
+            xmlns: SVG_NS,
+            viewBox: `0 0 ${W} ${H}`,
+            width: paper.svgW,
+            height: paper.svgH,
+            role: "img",
+            "aria-label": `${opts.title || "Wiring Schematic"} — ${page.name || `Sheet ${sheetIndex + 1}`}`,
+        });
+
+        // Self-contained stylesheet
+        svg.appendChild(svgEl("style", null, [document.createTextNode(buildEngineeringDrawingCss(isMono))]));
+
+        // Pure crisp white drafting sheet background
+        svg.appendChild(svgEl("rect", { class: "eng-paper", x: 0, y: 0, width: W, height: H }));
+
+        // Determine bottom engineering band layout (Title Block, Legend, Schedule)
+        const scheduleRows = opts.showSchedule ? collectSheetScheduleRows(page) : [];
+        const hasTitle = Boolean(opts.showTitleBlock);
+        const hasLegend = Boolean(opts.showLegend);
+        const hasSchedule = Boolean(opts.showSchedule && scheduleRows.length > 0);
+        const hasAnyBottom = hasTitle || hasLegend || hasSchedule;
+        const bottomH = hasAnyBottom ? Math.round(170 * uiScale) : 0;
+        const blockGap = Math.round(8 * uiScale);
+
+        let tbRect = null;
+        let legRect = null;
+        let schedRect = null;
+
+        if (hasAnyBottom) {
+            const by = iy2 - bottomH;
+            const tbW = hasTitle ? Math.min(Math.round(500 * uiScale), Math.round(innerW * 0.36)) : 0;
+            const legW = hasLegend
+                ? Math.min(
+                    Math.round((hasSchedule ? 430 : 540) * uiScale),
+                    Math.round(innerW * (hasSchedule ? 0.30 : 0.45))
+                )
+                : 0;
+
+            if (hasTitle) {
+                tbRect = { x: ix2 - tbW, y: by, w: tbW, h: bottomH };
+            }
+            if (hasLegend) {
+                legRect = { x: ix1, y: by, w: legW, h: bottomH };
+            }
+            if (hasSchedule) {
+                const sx1 = hasLegend ? (legRect.x + legRect.w + blockGap) : ix1;
+                const sx2 = hasTitle ? (tbRect.x - blockGap) : ix2;
+                const availSchedW = sx2 - sx1;
+                if (availSchedW >= 180 * uiScale) {
+                    const maxSchedW = (!hasTitle && !hasLegend) ? Math.min(availSchedW, Math.round(760 * uiScale)) : availSchedW;
+                    schedRect = { x: sx1, y: by, w: maxSchedW, h: bottomH };
+                }
+            }
+        }
+
+        // Strict zero-overlap safe drawing area strictly above the bottom engineering band
+        const safeRect = {
+            x: ix1 + pad,
+            y: iy1 + pad,
+            w: Math.max(120, innerW - pad * 2),
+            h: Math.max(120, innerH - (hasAnyBottom ? bottomH + pad : 0) - pad * 2),
+        };
+
+        // ClipPath guaranteeing schematic content can NEVER touch title block, legend, schedule, or frame
+        const clipId = `${sheetPrefix}-safe-clip`;
+        const defs = svgEl("defs");
+        const clipPath = svgEl("clipPath", { id: clipId });
+        clipPath.appendChild(svgEl("rect", {
+            x: safeRect.x,
+            y: safeRect.y,
+            width: safeRect.w,
+            height: safeRect.h,
+        }));
+        defs.appendChild(clipPath);
+        svg.appendChild(defs);
+
+        // Capture & fit clean schematic layers for this page
+        const { contentGroup, bbox } = captureCleanSchematicLayers(page, opts, sheetPrefix);
+        const schematicWrap = svgEl("g", {
+            class: "eng-schematic-viewport",
+            "clip-path": `url(#${clipId})`,
+        });
+
+        if (bbox && bbox.width > 0 && bbox.height > 0) {
+            const marginPad = 24;
+            const bw = bbox.width + marginPad * 2;
+            const bh = bbox.height + marginPad * 2;
+            const scale = Math.min(safeRect.w / bw, safeRect.h / bh, 1.25);
+            const scaledW = bw * scale;
+            const scaledH = bh * scale;
+            const tx = safeRect.x + (safeRect.w - scaledW) / 2 - (bbox.x - marginPad) * scale;
+            const ty = safeRect.y + (safeRect.h - scaledH) / 2 - (bbox.y - marginPad) * scale;
+            contentGroup.setAttribute("transform", `translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${scale.toFixed(4)})`);
+            schematicWrap.appendChild(contentGroup);
+        } else {
+            schematicWrap.appendChild(svgEl("text", {
+                class: "eng-empty-watermark",
+                x: (safeRect.x + safeRect.w / 2).toFixed(1),
+                y: (safeRect.y + safeRect.h / 2).toFixed(1),
+            }, [document.createTextNode("EMPTY SCHEMATIC SHEET")]));
+        }
+        svg.appendChild(schematicWrap);
+
+        // Draw frame / zone border
+        if (opts.showZoneGrid) {
+            appendEngineeringZoneBorder(svg, paper, frameMargin, uiScale);
+        } else {
+            svg.appendChild(svgEl("rect", {
+                class: "eng-inner-border",
+                x: ix1, y: iy1, width: innerW, height: innerH,
+            }));
+        }
+
+        // Draw bottom engineering panels
+        if (legRect) appendEngineeringLegend(svg, legRect, page, isMono, uiScale);
+        if (schedRect) appendEngineeringSchedule(svg, schedRect, scheduleRows, uiScale);
+        if (tbRect) appendEngineeringTitleBlock(svg, tbRect, page, sheetIndex, totalSheets, paper, opts, uiScale);
+
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(svg)}`;
+        const stats = {
+            boxes: (page.boxes || []).length,
+            wires: (page.wires || []).length,
+            connectors: (page.boxes || []).reduce((s, b) => s + (b.connectors?.length || 0), 0),
+            pins: (page.boxes || []).reduce((s, b) => s + (b.connectors || []).reduce((ps, c) => ps + (c.pins?.length || 0), 0), 0),
+        };
+        return { svgEl: svg, xml, paper, stats };
+    }
+
+    function readDrawingExportOptionsFromDom() {
+        return {
+            paperSize: document.getElementById("drawingPaperSizeSelect")?.value || "ansi-b",
+            style: document.getElementById("drawingStyleSelect")?.value === "monochrome" ? "monochrome" : "color",
+            scope: document.getElementById("drawingScopeSelect")?.value === "all" ? "all" : "current",
+            showZoneGrid: Boolean(document.getElementById("drawingOptZoneGrid")?.checked),
+            showTitleBlock: Boolean(document.getElementById("drawingOptTitleBlock")?.checked),
+            showLegend: Boolean(document.getElementById("drawingOptLegend")?.checked),
+            showWireSpecs: Boolean(document.getElementById("drawingOptWireSpecs")?.checked),
+            showSchedule: Boolean(document.getElementById("drawingOptSchedule")?.checked),
+            title: (document.getElementById("drawingTitleInput")?.value || "").trim() || state.project?.name || "Avionics Wiring Schematic",
+            drawnBy: (document.getElementById("drawingDrawnByInput")?.value || "").trim(),
+            revision: (document.getElementById("drawingRevInput")?.value || "").trim() || "Rev A",
+            drawingNumber: (document.getElementById("drawingNumberInput")?.value || "").trim() || "SW-001",
+            notes: (document.getElementById("drawingNotesInput")?.value || "").trim(),
+        };
+    }
+
+    function openDrawingExportModal(initialScope = "current") {
+        const modal = document.getElementById("drawingExportModal");
+        if (!modal || !state.project || !Array.isArray(state.project.pages) || state.project.pages.length === 0) return;
+
+        const defs = getDrawingSettingsDefaults();
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
+
+        setVal("drawingPaperSizeSelect", defs.paperSize);
+        setVal("drawingStyleSelect", defs.style);
+        setVal("drawingScopeSelect", initialScope === "all" ? "all" : "current");
+        setChk("drawingOptZoneGrid", defs.showZoneGrid);
+        setChk("drawingOptTitleBlock", defs.showTitleBlock);
+        setChk("drawingOptLegend", defs.showLegend);
+        setChk("drawingOptWireSpecs", defs.showWireSpecs);
+        setChk("drawingOptSchedule", defs.showSchedule);
+        setVal("drawingTitleInput", defs.title);
+        setVal("drawingDrawnByInput", defs.drawnBy);
+        setVal("drawingRevInput", defs.revision);
+        setVal("drawingNumberInput", defs.drawingNumber);
+        setVal("drawingNotesInput", defs.notes);
+
+        const pages = state.project.pages || [];
+        const activeIdx = Math.max(0, pages.findIndex((p) => p.id === state.activePageId));
+        state.drawingExport.previewSheetIdx = activeIdx;
+
+        modal.hidden = false;
+        renderDrawingExportPreview();
+        requestAnimationFrame(() => {
+            document.getElementById("exportDrawingPdfBtn")?.focus();
+        });
+    }
+
+    function closeDrawingExportModal() {
+        const modal = document.getElementById("drawingExportModal");
+        if (modal) modal.hidden = true;
+        if (state.drawingExport.debounceTimer) {
+            clearTimeout(state.drawingExport.debounceTimer);
+            state.drawingExport.debounceTimer = null;
+        }
+    }
+
+    function getDrawingTargetPagesAndPreviewIndex(opts) {
+        const pages = state.project?.pages || [];
+        if (pages.length === 0) return { pages: [], previewIdx: 0 };
+        if (opts.scope === "all") {
+            const idx = Math.max(0, Math.min(pages.length - 1, state.drawingExport.previewSheetIdx || 0));
+            return { pages, previewIdx: idx };
+        }
+        const cur = activePage() || pages[0];
+        return { pages: [cur], previewIdx: 0 };
+    }
+
+    function renderDrawingExportPreview() {
+        const stage = document.getElementById("drawingPreviewStage");
+        const metaEl = document.getElementById("drawingPreviewMeta");
+        const sheetNav = document.getElementById("drawingPreviewSheetWrap");
+        const sheetLbl = document.getElementById("drawingPreviewSheetLabel");
+        const prevBtn = document.getElementById("drawingPrevSheetBtn");
+        const nextBtn = document.getElementById("drawingNextSheetBtn");
+        if (!stage || !state.project) return;
+
+        const opts = readDrawingExportOptionsFromDom();
+        saveDrawingSettingsToProject(opts);
+        const { pages, previewIdx } = getDrawingTargetPagesAndPreviewIndex(opts);
+        if (pages.length === 0) return;
+
+        const page = pages[previewIdx];
+        const result = buildEngineeringDrawingSvg(page, previewIdx, pages.length, opts);
+        state.drawingExport.lastResult = result;
+
+        // Render responsive preview SVG inside paper frame at exact aspect ratio
+        const aspect = result.paper.w / result.paper.h;
+        stage.style.setProperty("--dwg-aspect", aspect.toFixed(5));
+        stage.style.aspectRatio = `${result.paper.w} / ${result.paper.h}`;
+        const previewSvg = result.svgEl.cloneNode(true);
+        previewSvg.setAttribute("width", "100%");
+        previewSvg.setAttribute("height", "100%");
+        previewSvg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+        stage.replaceChildren(previewSvg);
+
+        if (sheetNav) {
+            const showNav = opts.scope === "all" && pages.length > 1;
+            sheetNav.hidden = !showNav;
+            if (showNav) {
+                if (sheetLbl) sheetLbl.textContent = `Sheet ${previewIdx + 1} of ${pages.length}`;
+                if (prevBtn) prevBtn.disabled = previewIdx <= 0;
+                if (nextBtn) nextBtn.disabled = previewIdx >= pages.length - 1;
+            }
+        }
+
+        const pdfBtn = document.getElementById("exportDrawingPdfBtn");
+        if (pdfBtn) {
+            pdfBtn.textContent = opts.scope === "all" && pages.length > 1
+                ? `🖨 Print / Save PDF (${pages.length} Sheets)`
+                : "🖨 Print / Save PDF";
+        }
+
+        if (metaEl) {
+            const styleLabel = opts.style === "monochrome" ? "Technical Monochrome (B&W)" : "Avionics Manual (Color)";
+            metaEl.replaceChildren(
+                domEl("span", { textContent: `${result.paper.label} · ${styleLabel}` }),
+                domEl("span", { textContent: `Sheet ${previewIdx + 1}/${pages.length}: ${page.name} (${result.stats.boxes} boxes · ${result.stats.wires} wires · ${result.stats.pins} pins)` })
+            );
+        }
+    }
+
+    function scheduleDrawingExportPreview() {
+        if (state.drawingExport.debounceTimer) {
+            clearTimeout(state.drawingExport.debounceTimer);
+        }
+        state.drawingExport.debounceTimer = setTimeout(() => {
+            state.drawingExport.debounceTimer = null;
+            renderDrawingExportPreview();
+        }, 75);
+    }
+
+    function buildDrawingFileSlug(opts, page) {
+        const proj = (opts.title || state.project?.name || "wiring_drawing")
+            .replace(/[^a-zA-Z0-9_-]+/g, "_")
+            .replace(/^_+|_+$/g, "")
+            .slice(0, 48) || "wiring_drawing";
+        const sht = (page?.name || "sheet")
+            .replace(/[^a-zA-Z0-9_-]+/g, "_")
+            .replace(/^_+|_+$/g, "")
+            .slice(0, 32) || "sheet";
+        const sty = opts.style === "monochrome" ? "bw" : "color";
+        return `${proj}_${sht}_${sty}`;
+    }
+
+    function exportDrawingSvg() {
+        const opts = readDrawingExportOptionsFromDom();
+        const { pages, previewIdx } = getDrawingTargetPagesAndPreviewIndex(opts);
+        if (pages.length === 0) return;
+        const page = pages[previewIdx];
+        const result = buildEngineeringDrawingSvg(page, previewIdx, pages.length, opts);
+        const blob = new Blob([result.xml], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = domEl("a", { href: url, download: `${buildDrawingFileSlug(opts, page)}.svg` });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function exportDrawingPng() {
+        const opts = readDrawingExportOptionsFromDom();
+        const { pages, previewIdx } = getDrawingTargetPagesAndPreviewIndex(opts);
+        if (pages.length === 0) return;
+        const page = pages[previewIdx];
+        const result = buildEngineeringDrawingSvg(page, previewIdx, pages.length, opts);
+
+        const targetW = 2800;
+        const targetH = Math.round((result.paper.h / result.paper.w) * targetW);
+        const svgBlob = new Blob([result.xml], { type: "image/svg+xml;charset=utf-8" });
+        const svgUrl = URL.createObjectURL(svgBlob);
+
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const i = new Image();
+                i.onload = () => resolve(i);
+                i.onerror = (err) => reject(err);
+                i.src = svgUrl;
+            });
+            const canvas = document.createElement("canvas");
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+
+            const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+            if (!pngBlob) return;
+            const pngUrl = URL.createObjectURL(pngBlob);
+            const a = domEl("a", { href: pngUrl, download: `${buildDrawingFileSlug(opts, page)}.png` });
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
+        } catch (err) {
+            console.error("High-res PNG export failed:", err);
+        } finally {
+            URL.revokeObjectURL(svgUrl);
+        }
+    }
+
+    function escapeHtmlText(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function buildEngineeringPrintDocumentHtml(opts) {
+        const { pages } = getDrawingTargetPagesAndPreviewIndex(opts);
+        const paper = DRAWING_PAPER_SIZES[opts.paperSize] || DRAWING_PAPER_SIZES["ansi-b"];
+        const sheetsHtml = pages.map((page, idx) => {
+            const res = buildEngineeringDrawingSvg(page, idx, pages.length, opts);
+            const svgMarkup = new XMLSerializer().serializeToString(res.svgEl);
+            return `<section class="print-sheet">${svgMarkup}</section>`;
+        }).join("\n");
+
+        const docTitle = escapeHtmlText(opts.title || "Simple Wiring — Engineering Drawing");
+        const sheetSummary = `${pages.length} sheet${pages.length === 1 ? "" : "s"} · ${escapeHtmlText(paper.label)} Landscape`;
+
+        return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>${docTitle}</title>
+<style>
+@page { size: ${paper.cssSize}; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #cbd5e1; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.print-toolbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: 0.65rem 1.1rem; background: #0f172a; color: #f8fafc;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+}
+.print-toolbar-title { font-weight: 700; font-size: 0.9rem; }
+.print-toolbar-sub { font-size: 0.78rem; color: #94a3b8; margin-left: 0.6rem; }
+.print-toolbar-btn {
+    border: none; border-radius: 6px; padding: 0.45rem 0.95rem;
+    background: #0284c7; color: #ffffff; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+}
+.print-toolbar-btn:hover { background: #0369a1; }
+.print-sheet {
+    width: ${paper.svgW};
+    height: ${paper.svgH};
+    margin: 18px auto;
+    background: #ffffff;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.28);
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+}
+.print-sheet:last-child { page-break-after: auto; break-after: auto; }
+.print-sheet > svg { display: block; width: 100%; height: 100%; }
+@media print {
+    html, body { background: #ffffff; }
+    .print-toolbar { display: none !important; }
+    .print-sheet { margin: 0; box-shadow: none; width: ${paper.svgW}; height: ${paper.svgH}; }
+}
+</style>
+</head>
+<body>
+<div class="print-toolbar">
+    <div><span class="print-toolbar-title">${docTitle}</span><span class="print-toolbar-sub">${sheetSummary}</span></div>
+    <button type="button" class="print-toolbar-btn" onclick="window.print()">🖨 Print / Save as PDF</button>
+</div>
+${sheetsHtml}
+</body>
+</html>`;
+    }
+
+    function exportDrawingPdf() {
+        const opts = readDrawingExportOptionsFromDom();
+        const html = buildEngineeringPrintDocumentHtml(opts);
+        const win = window.open("", "_blank");
+        if (win && win.document) {
+            win.document.open();
+            win.document.write(html);
+            win.document.close();
+            setTimeout(() => {
+                try {
+                    win.focus();
+                    win.print();
+                } catch (_) {}
+            }, 250);
+            return;
+        }
+        // Popup-blocked fallback: hidden print iframe
+        let frame = document.getElementById("drawingPrintFrame");
+        if (!frame) {
+            frame = document.createElement("iframe");
+            frame.id = "drawingPrintFrame";
+            frame.style.position = "fixed";
+            frame.style.width = "0";
+            frame.style.height = "0";
+            frame.style.border = "0";
+            frame.style.opacity = "0";
+            frame.style.pointerEvents = "none";
+            document.body.appendChild(frame);
+        }
+        const fdoc = frame.contentWindow?.document;
+        if (fdoc) {
+            fdoc.open();
+            fdoc.write(html);
+            fdoc.close();
+            setTimeout(() => {
+                try {
+                    frame.contentWindow?.focus();
+                    frame.contentWindow?.print();
+                } catch (_) {}
+            }, 250);
+        }
+    }
+
     function exportProjectJson() {
         if (!state.auth.authenticated) {
             openAuthModal("login");
@@ -15744,6 +18735,63 @@
         });
         document.getElementById("fitViewBtn")?.addEventListener("click", fitViewToContent);
 
+        document.getElementById("exportDrawingBtn")?.addEventListener("click", () => {
+            closeUserAccountMenu();
+            openDrawingExportModal("current");
+        });
+        document.getElementById("sheetExportDrawingBtn")?.addEventListener("click", () => {
+            closeTopbarAndFooterMenus();
+            openDrawingExportModal("current");
+        });
+        document.getElementById("closeDrawingExportModalBtn")?.addEventListener("click", closeDrawingExportModal);
+        document.getElementById("drawingExportModal")?.addEventListener("click", (e) => {
+            if (e.target && e.target.id === "drawingExportModal") closeDrawingExportModal();
+        });
+        [
+            "drawingPaperSizeSelect",
+            "drawingStyleSelect",
+            "drawingScopeSelect",
+            "drawingOptZoneGrid",
+            "drawingOptTitleBlock",
+            "drawingOptLegend",
+            "drawingOptWireSpecs",
+            "drawingOptSchedule",
+        ].forEach((id) => {
+            document.getElementById(id)?.addEventListener("change", () => {
+                if (id === "drawingScopeSelect") {
+                    const pages = state.project?.pages || [];
+                    const activeIdx = Math.max(0, pages.findIndex((p) => p.id === state.activePageId));
+                    state.drawingExport.previewSheetIdx = activeIdx;
+                }
+                renderDrawingExportPreview();
+            });
+        });
+        [
+            "drawingTitleInput",
+            "drawingDrawnByInput",
+            "drawingRevInput",
+            "drawingNumberInput",
+            "drawingNotesInput",
+        ].forEach((id) => {
+            document.getElementById(id)?.addEventListener("input", scheduleDrawingExportPreview);
+        });
+        document.getElementById("drawingPrevSheetBtn")?.addEventListener("click", () => {
+            if (state.drawingExport.previewSheetIdx > 0) {
+                state.drawingExport.previewSheetIdx -= 1;
+                renderDrawingExportPreview();
+            }
+        });
+        document.getElementById("drawingNextSheetBtn")?.addEventListener("click", () => {
+            const total = (state.project?.pages || []).length;
+            if (state.drawingExport.previewSheetIdx < total - 1) {
+                state.drawingExport.previewSheetIdx += 1;
+                renderDrawingExportPreview();
+            }
+        });
+        document.getElementById("exportDrawingSvgBtn")?.addEventListener("click", exportDrawingSvg);
+        document.getElementById("exportDrawingPngBtn")?.addEventListener("click", exportDrawingPng);
+        document.getElementById("exportDrawingPdfBtn")?.addEventListener("click", exportDrawingPdf);
+
         document.getElementById("exportSvgBtn")?.addEventListener("click", () => {
             closeUserAccountMenu();
             exportCurrentSvg();
@@ -15857,6 +18905,7 @@
         });
         document.getElementById("browserSearchInput")?.addEventListener("input", (e) => {
             state.avionicsLibrary.browserModal.query = e.target.value || "";
+            state.avionicsLibrary.browserModal.selectedComponentId = null;
             renderAvionicsBrowserModal();
         });
         document.getElementById("browserSystemSelect")?.addEventListener("change", (e) => {

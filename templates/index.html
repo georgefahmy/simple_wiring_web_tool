@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=72">
+    <link rel="stylesheet" href="/static/editor.css?v=74">
 </head>
 <body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}" data-initial-sheet="{{ initial_sheet_slug|default('') }}" data-app-version="{{ app_version }}">
     <script>(function(){try{var u=new URLSearchParams(location.search).get("theme");if(u==="dark"||(u!=="light"&&localStorage.getItem("theme")==="dark"))document.body.classList.add("dark-mode");}catch(_){}})();</script>
@@ -112,6 +112,7 @@
                         <button type="button" id="userMenuProjectSettingsBtn" class="cad-ctx-item" role="menuitem">⚙️ Project Settings…</button>
                         <button type="button" id="userMenuShareBtn" class="cad-ctx-item" role="menuitem">🔗 Share Active Project…</button>
                         <div class="cad-ctx-divider"></div>
+                        <button type="button" id="exportDrawingBtn" class="cad-ctx-item" role="menuitem" title="Export manual-style engineering drawing (PDF, SVG, PNG)">📐 Export Engineering Drawing…</button>
                         <button type="button" id="exportSvgBtn" class="cad-ctx-item" role="menuitem" title="Download clean vector SVG">⬇ Download SVG</button>
                         <button type="button" id="exportJsonBtn" class="cad-ctx-item" role="menuitem" title="Download project JSON">⬇ Download JSON</button>
                         <button type="button" id="exportCsvBtn" class="cad-ctx-item" role="menuitem" title="Download project wiring &amp; pinout table as CSV">⬇ Download CSV</button>
@@ -302,6 +303,7 @@
                     <div id="sheetActionsMenu" class="cad-dropdown-menu cad-dropdown-up cad-dropdown-left" role="menu" hidden>
                         <button type="button" id="renamePageBtn" class="cad-ctx-item" role="menuitem">✎ Rename Sheet</button>
                         <button type="button" id="dupPageBtn" class="cad-ctx-item" role="menuitem">⧉ Duplicate Sheet</button>
+                        <button type="button" id="sheetExportDrawingBtn" class="cad-ctx-item" role="menuitem">📐 Export Sheet as Drawing…</button>
                         <div class="cad-ctx-divider"></div>
                         <button type="button" id="delPageBtn" class="cad-ctx-item danger" role="menuitem">🗑 Delete Sheet</button>
                     </div>
@@ -913,6 +915,111 @@ TX1	22	White/Blue"></textarea>
         </div>
     </div>
 
+    <!-- MANUAL-STYLE ENGINEERING DRAWING EXPORT MODAL -->
+    <div id="drawingExportModal" class="cad-modal-backdrop" hidden>
+        <div class="cad-modal cad-modal-drawing-export" role="dialog" aria-modal="true" aria-labelledby="drawingExportModalTitle">
+            <div class="cad-modal-header">
+                <div class="cad-row-inline">
+                    <h2 id="drawingExportModalTitle">📐 Export Engineering Drawing</h2>
+                    <div id="drawingPreviewSheetWrap" class="cad-drawing-sheet-nav" hidden>
+                        <button type="button" id="drawingPrevSheetBtn" class="cad-btn cad-btn-sm" title="Previous sheet" aria-label="Previous sheet">◀</button>
+                        <span id="drawingPreviewSheetLabel" class="cad-drawing-sheet-lbl">Sheet 1 of 1</span>
+                        <button type="button" id="drawingNextSheetBtn" class="cad-btn cad-btn-sm" title="Next sheet" aria-label="Next sheet">▶</button>
+                    </div>
+                </div>
+                <button type="button" id="closeDrawingExportModalBtn" class="cad-btn cad-btn-sm" aria-label="Close">✕</button>
+            </div>
+            <div class="cad-drawing-export-split">
+                <aside class="cad-drawing-controls" aria-label="Drawing export settings">
+                    <div class="cad-drawing-section">
+                        <div class="cad-section-title" style="margin-bottom:0.35rem;">Sheet &amp; Format</div>
+                        <label class="cad-field-label">Paper Size (Landscape)
+                            <select id="drawingPaperSizeSelect" class="cad-select cad-select-sm">
+                                <option value="ansi-b" selected>ANSI B (11×17&quot; Tabloid)</option>
+                                <option value="letter">US Letter (8.5×11&quot;)</option>
+                                <option value="ansi-c">ANSI C (17×22&quot;)</option>
+                                <option value="iso-a3">ISO A3 (420×297mm)</option>
+                                <option value="iso-a4">ISO A4 (297×210mm)</option>
+                            </select>
+                        </label>
+                        <label class="cad-field-label">Drawing Style
+                            <select id="drawingStyleSelect" class="cad-select cad-select-sm">
+                                <option value="color" selected>Avionics Manual (Color)</option>
+                                <option value="monochrome">Technical Monochrome (B&amp;W)</option>
+                            </select>
+                        </label>
+                        <label class="cad-field-label">Export Scope
+                            <select id="drawingScopeSelect" class="cad-select cad-select-sm">
+                                <option value="current" selected>Current Sheet</option>
+                                <option value="all">All Sheets (Multi-Page PDF Packet)</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <div class="cad-drawing-section">
+                        <div class="cad-section-title" style="margin-bottom:0.35rem;">Sheet Overlays</div>
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="drawingOptZoneGrid" checked>
+                            <span>Zone Grid &amp; Engineering Border (A–D / 1–8)</span>
+                        </label>
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="drawingOptTitleBlock" checked>
+                            <span>Engineering Title Block</span>
+                        </label>
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="drawingOptLegend" checked>
+                            <span>Wire Color &amp; Symbol Legend</span>
+                        </label>
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="drawingOptWireSpecs" checked>
+                            <span>Inline Wire Specs (AWG + Color Code)</span>
+                        </label>
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="drawingOptSchedule" checked>
+                            <span>Component &amp; Breaker Schedule</span>
+                        </label>
+                    </div>
+
+                    <div class="cad-drawing-section">
+                        <div class="cad-section-title" style="margin-bottom:0.35rem;">Title Block</div>
+                        <label class="cad-field-label">Drawing Title
+                            <input type="text" id="drawingTitleInput" class="cad-input cad-input-sm" maxlength="100" placeholder="Project / Drawing Title">
+                        </label>
+                        <label class="cad-field-label">Drawn By
+                            <input type="text" id="drawingDrawnByInput" class="cad-input cad-input-sm" maxlength="60" placeholder="Builder / Technician Name">
+                        </label>
+                        <div class="cad-drawing-two-col">
+                            <label class="cad-field-label">Revision
+                                <input type="text" id="drawingRevInput" class="cad-input cad-input-sm" maxlength="20" placeholder="Rev A">
+                            </label>
+                            <label class="cad-field-label">Drawing No.
+                                <input type="text" id="drawingNumberInput" class="cad-input cad-input-sm" maxlength="30" placeholder="SW-001">
+                            </label>
+                        </div>
+                        <label class="cad-field-label">Aircraft / Systems / Notes
+                            <input type="text" id="drawingNotesInput" class="cad-input cad-input-sm" maxlength="140" placeholder="e.g. Garmin G3X Touch · Dual Bus">
+                        </label>
+                    </div>
+                </aside>
+
+                <div class="cad-drawing-preview-pane">
+                    <div id="drawingPreviewMat" class="cad-drawing-preview-mat">
+                        <div id="drawingPreviewStage" class="cad-drawing-preview-stage" aria-label="Live engineering drawing preview"></div>
+                    </div>
+                    <div id="drawingPreviewMeta" class="cad-drawing-preview-meta"></div>
+                </div>
+            </div>
+            <div class="cad-drawing-export-footer">
+                <span class="cad-micro-note" style="margin:0;">Print-ready vector output · Use Landscape at 100% scale for PDF printing.</span>
+                <div class="cad-row-inline cad-drawing-export-actions">
+                    <button type="button" id="exportDrawingPngBtn" class="cad-btn">⬇ Download High-Res PNG</button>
+                    <button type="button" id="exportDrawingSvgBtn" class="cad-btn">⬇ Download Drawing SVG</button>
+                    <button type="button" id="exportDrawingPdfBtn" class="cad-btn cad-btn-primary">🖨 Print / Save PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- WHAT'S NEW IN v3.0.0 RELEASE SPLASH MODAL -->
     <div id="whatsNewModal" class="cad-modal-backdrop" hidden>
         <div class="cad-modal cad-modal-whatsnew" role="dialog" aria-modal="true" aria-labelledby="whatsNewModalTitle">
@@ -1007,6 +1114,6 @@ TX1	22	White/Blue"></textarea>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
     {% if initial_bootstrap_json %}<script id="initialBootstrap" type="application/json">{{ initial_bootstrap_json|safe }}</script>{% endif %}
-    <script src="/static/editor.js?v=94"></script>
+    <script src="/static/editor.js?v=100"></script>
 </body>
 </html>

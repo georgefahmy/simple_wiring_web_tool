@@ -1,5 +1,39 @@
 <p>All file exports and JSON imports execute <strong>100% locally in your browser</strong>.</p>
 
+                    <h3 id="export-engineering-drawing">Export Engineering Drawing (Manual-Style PDF / SVG / High-Res PNG)</h3>
+                    <p>Generate print-ready, avionics-manual-grade schematics complete with ANSI/ASME borders, title blocks, legends, and schedules—ideal for hangar binders, shop printouts, and aircraft build documentation. Open the live 2-pane preview modal from <strong>User Account Menu → 📐 Export Engineering Drawing…</strong> or from the bottom-left <strong>Sheet Actions (⋯) → 📐 Export Sheet as Drawing…</strong> (available in both signed-in and guest modes).</p>
+                    <ul>
+                        <li><strong>5 Landscape Paper Sizes:</strong> <strong>ANSI B (11×17&Prime; Tabloid)</strong> <em>(default—standard avionics manual foldout)</em>, <strong>US Letter (8.5×11&Prime;)</strong>, <strong>ANSI C (17×22&Prime;)</strong>, <strong>ISO A3 (420×297 mm)</strong>, and <strong>ISO A4 (297×210 mm)</strong>.</li>
+                        <li><strong>2 Drawing Styles:</strong>
+                            <ul>
+                                <li><strong>Avionics Manual (Color):</strong> Crisp white drafting paper, dark technical enclosure borders, vivid solid and striped wires with casing outlines for light-colored conductors, and clean callouts.</li>
+                                <li><strong>Technical Monochrome (B&amp;W):</strong> Pure high-contrast black ink on white paper optimized for black-and-white hangar laser printing—pairs dual-stroke striped patterns with inline aviation wire-color abbreviations (<code>20 RED</code>, <code>22 WHT/BLU</code>, <code>18 BLK</code>) so every wire stays unambiguous without color.</li>
+                            </ul>
+                        </li>
+                        <li><strong>Single Sheet or Multi-Page PDF Packet:</strong> Choose <strong>Current Sheet</strong> or <strong>All Sheets (Multi-Page PDF Packet)</strong> (with Previous/Next sheet preview buttons inside the modal and automatic <code>SHEET X OF Y</code> numbering on every page).</li>
+                        <li><strong>Configurable Engineering Overlays:</strong>
+                            <div class="guide-table-wrap">
+                                <table class="guide-table">
+                                    <thead><tr><th>Overlay</th><th>What It Adds</th></tr></thead>
+                                    <tbody>
+                                        <tr><td><strong>Zone Grid &amp; Engineering Border</strong></td><td>ANSI/ASME outer trim + bold inner border with alphanumeric <code>D–A</code> / <code>1–8</code> (or <code>1–6</code>) zone ticks and 4 center registration arrows.</td></tr>
+                                        <tr><td><strong>Engineering Title Block</strong></td><td>Multi-cell bottom-right title block with editable <code>Drawing Title</code>, <code>Drawn By</code>, <code>Revision</code> (e.g., <code>Rev A</code>), <code>Drawing No.</code> (e.g., <code>SW-001</code>), and <code>Aircraft / Notes</code> (auto-filled from your project, active avionics systems, and date; saved with the project), plus <code>SHEET X OF Y</code>, <code>SCALE: NTS</code>, and an official-manual verification notice.</td></tr>
+                                        <tr><td><strong>Wire Color &amp; Symbol Legend</strong></td><td>Compact legend listing actual wire colors used on that sheet (with swatches and MIL/aviation codes such as <code>RED</code>, <code>BLK</code>, <code>WHT/BLU</code>) alongside standard symbols (Shielded Pair, Twisted Pair, Ground <code>⏚</code>, Power Bus <code>⚡</code>, Splice <code>●</code>, NC <code>✕</code>).</td></tr>
+                                        <tr><td><strong>Inline Wire Specs (AWG + Color Code)</strong></td><td>Appends wire gauge and aviation color abbreviations (e.g., <code>22 WHT/BLU</code>) right onto wire callouts.</td></tr>
+                                        <tr><td><strong>Component &amp; Breaker Schedule</strong></td><td>Compact table summarizing placed boxes, connectors, and breaker/fuse ratings (auto-hides on empty sheets). Layout space is strictly reserved below the diagram so the schematic never overlaps the title block, legend, or schedule.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </li>
+                        <li><strong>3 Export Actions:</strong>
+                            <ul>
+                                <li><strong>🖨 Print / Save PDF:</strong> Opens a self-contained print view with exact landscape <code>@page</code> dimensions and one crisp vector sheet per page for single-sheet or multi-sheet PDF packets.</li>
+                                <li><strong>⬇ Download Drawing SVG:</strong> Saves a standalone vector <code>.svg</code> with physical inch/mm dimensions and embedded technical CSS (zero external dependencies; opens identically in browsers, Inkscape, Illustrator, and Affinity).</li>
+                                <li><strong>⬇ Download High-Res PNG:</strong> Rasterizes the drawing to a crisp <code>2800px</code>-wide white-backed <code>.png</code> image ready for reports, forums, or tablet viewing.</li>
+                            </ul>
+                        </li>
+                    </ul>
+
                     <h3 id="download-svg-json-csv-printable-pinouts">Download SVG, JSON, CSV &amp; Printable Pinouts</h3>
                     <ul>
                         <li><strong>⬇ Download SVG:</strong> Exports the active sheet as <code>wiring_&lt;sheet_name&gt;.svg</code> with a tight content bounding box (<code>40px</code> padding, min <code>400 × 300</code>), solid Light (<code>#ffffff</code>) or Dark (<code>#111419</code>) background matching your active theme, and embedded CSS for crisp rendering anywhere.</li>
