@@ -250,7 +250,7 @@
         wireStubSlots: new Map(), // wireId -> { slotA, slotB }
         wireAutoLaneCoord: new Map(), // wireId -> exact grid-aligned lane coordinate (px)
         wireAutoRoutePts: new Map(), // wireId -> Array<{x,y}> optional auto-detour polyline
-        wireRouteCache: { sig: "", routes: new Map() }, // memoized box-avoiding A* routes per layout signature
+        wireRouteCacheByPage: new Map(), // pageId -> { sig, routes: Map } (LRU up to 24 sheets)
         wireDomMap: new Map(), // wireId -> { group, hit, base, stripe, halo, braid, labelGroup }
         boxDomMap: new Map(), // boxId -> SVGGElement
         pinBoxDomMap: new Map(), // boxId -> SVGGElement in pinsLayer
@@ -1668,9 +1668,41 @@
         return lo;
     }
 
+    function buildCompactAxisCoords(rawCoords, perimeterCoords, maxInterior = 38, minEps = 8) {
+        let eps = minEps;
+        let interior = dedupeSortedCoords(rawCoords, eps);
+        while (interior.length > maxInterior && eps < 48) {
+            eps = Math.round(eps * 1.45);
+            interior = dedupeSortedCoords(rawCoords, eps);
+        }
+        return dedupeSortedCoords([...interior, ...perimeterCoords], 2.0);
+    }
+
+    function collectAdjacentGapMidpoints(intervals) {
+        if (!intervals || intervals.length < 2) return [];
+        const sorted = intervals.slice().sort((a, b) => a[0] - b[0]);
+        const merged = [sorted[0].slice()];
+        for (let i = 1; i < sorted.length; i++) {
+            const cur = sorted[i];
+            const last = merged[merged.length - 1];
+            if (cur[0] <= last[1] + 2) {
+                if (cur[1] > last[1]) last[1] = cur[1];
+            } else {
+                merged.push(cur.slice());
+            }
+        }
+        const mids = [];
+        for (let i = 0; i < merged.length - 1; i++) {
+            mids.push((merged[i][1] + merged[i + 1][0]) / 2);
+        }
+        return mids;
+    }
+
     function buildBaseHananGrid(obstacles, terminations) {
         const xs = [];
         const ys = [];
+        const xIntervals = [];
+        const yIntervals = [];
         let minX = Infinity;
         let minY = Infinity;
         let maxX = -Infinity;
@@ -1679,6 +1711,8 @@
         for (const ob of obstacles) {
             xs.push(ob.padded.x1, ob.padded.x2);
             ys.push(ob.padded.y1, ob.padded.y2);
+            xIntervals.push([ob.hard.x1, ob.hard.x2]);
+            yIntervals.push([ob.hard.y1, ob.hard.y2]);
             if (ob.padded.x1 < minX) minX = ob.padded.x1;
             if (ob.padded.y1 < minY) minY = ob.padded.y1;
             if (ob.padded.x2 > maxX) maxX = ob.padded.x2;
@@ -1693,38 +1727,284 @@
             }
         }
 
-        // Centered corridor tracks between every pair of non-overlapping obstacle intervals
-        for (let i = 0; i < obstacles.length; i++) {
-            const a = obstacles[i];
-            for (let j = i + 1; j < obstacles.length; j++) {
-                const b = obstacles[j];
-                if (b.hard.x1 > a.hard.x2 + 2) {
-                    const midX = (a.hard.x2 + b.hard.x1) / 2;
-                    xs.push(midX);
-                } else if (a.hard.x1 > b.hard.x2 + 2) {
-                    const midX = (b.hard.x2 + a.hard.x1) / 2;
-                    xs.push(midX);
+        // O(B log B) centered corridor midpoints between adjacent disjoint obstacle intervals
+        for (const mx of collectAdjacentGapMidpoints(xIntervals)) xs.push(mx);
+        for (const my of collectAdjacentGapMidpoints(yIntervals)) ys.push(my);
+
+        const perimXs = Number.isFinite(minX) ? [minX - 96, minX - 42, maxX + 42, maxX + 96] : [];
+        const perimYs = Number.isFinite(minY) ? [minY - 96, minY - 42, maxY + 42, maxY + 96] : [];
+
+        return {
+            baseXs: buildCompactAxisCoords(xs, perimXs, 40, 8),
+            baseYs: buildCompactAxisCoords(ys, perimYs, 40, 8),
+        };
+    }
+
+    function buildPrecomputedWalkGrid(xs, ys, obstacles) {
+        const Nx = xs.length;
+        const Ny = ys.length;
+        const hHard = new Uint8Array(Ny * Math.max(0, Nx - 1));
+        const hPad = new Uint8Array(Ny * Math.max(0, Nx - 1));
+        const vHard = new Uint8Array(Math.max(0, Ny - 1) * Nx);
+        const vPad = new Uint8Array(Math.max(0, Ny - 1) * Nx);
+        const hOcc = new Uint16Array(Ny * Math.max(0, Nx - 1));
+        const vOcc = new Uint16Array(Math.max(0, Ny - 1) * Nx);
+
+        const lowerBound = (arr, v) => {
+            let lo = 0;
+            let hi = arr.length;
+            while (lo < hi) {
+                const m = (lo + hi) >> 1;
+                if (arr[m] < v) lo = m + 1;
+                else hi = m;
+            }
+            return lo;
+        };
+
+        const markRect = (r, hArr, vArr) => {
+            // Horizontal edges at ys[iy] where r.y1 < ys[iy] < r.y2
+            const iyStart = lowerBound(ys, r.y1 + 0.01);
+            const ixStartH = Math.max(0, lowerBound(xs, r.x1 + 0.01) - 1);
+            for (let iy = iyStart; iy < Ny && ys[iy] < r.y2 - 0.01; iy++) {
+                const rowOff = iy * (Nx - 1);
+                for (let ix = ixStartH; ix < Nx - 1 && xs[ix] < r.x2 - 0.01; ix++) {
+                    if (xs[ix + 1] > r.x1 + 0.01) {
+                        hArr[rowOff + ix] = 1;
+                    }
                 }
-                if (b.hard.y1 > a.hard.y2 + 2) {
-                    const midY = (a.hard.y2 + b.hard.y1) / 2;
-                    ys.push(midY);
-                } else if (a.hard.y1 > b.hard.y2 + 2) {
-                    const midY = (b.hard.y2 + a.hard.y1) / 2;
-                    ys.push(midY);
+            }
+            // Vertical edges at xs[ix] where r.x1 < xs[ix] < r.x2
+            const ixStart = lowerBound(xs, r.x1 + 0.01);
+            const iyStartV = Math.max(0, lowerBound(ys, r.y1 + 0.01) - 1);
+            for (let ix = ixStart; ix < Nx && xs[ix] < r.x2 - 0.01; ix++) {
+                for (let iy = iyStartV; iy < Ny - 1 && ys[iy] < r.y2 - 0.01; iy++) {
+                    if (ys[iy + 1] > r.y1 + 0.01) {
+                        vArr[iy * Nx + ix] = 1;
+                    }
+                }
+            }
+        };
+
+        for (const ob of obstacles) {
+            markRect(ob.hard, hHard, vHard);
+            markRect(ob.padded, hPad, vPad);
+        }
+
+        return { xs, ys, Nx, Ny, hHard, hPad, vHard, vPad, hOcc, vOcc };
+    }
+
+    function markGridOccupancyForPath(walkGrid, gridPath, weight = 1) {
+        if (!walkGrid || !gridPath || gridPath.length < 2) return;
+        const { xs, ys, Nx, Ny, hOcc, vOcc } = walkGrid;
+        for (let k = 0; k < gridPath.length - 1; k++) {
+            const p0 = gridPath[k];
+            const p1 = gridPath[k + 1];
+            if (Math.abs(p0.y - p1.y) < 0.5) {
+                const iy = findClosestCoordIndex(ys, p0.y);
+                if (Math.abs(ys[iy] - p0.y) > 2) continue;
+                const ix0 = findClosestCoordIndex(xs, Math.min(p0.x, p1.x));
+                const ix1 = findClosestCoordIndex(xs, Math.max(p0.x, p1.x));
+                const rowOff = iy * (Nx - 1);
+                for (let ix = ix0; ix < Math.min(ix1, Nx - 1); ix++) {
+                    hOcc[rowOff + ix] = Math.min(65000, hOcc[rowOff + ix] + weight);
+                }
+            } else if (Math.abs(p0.x - p1.x) < 0.5) {
+                const ix = findClosestCoordIndex(xs, p0.x);
+                if (Math.abs(xs[ix] - p0.x) > 2) continue;
+                const iy0 = findClosestCoordIndex(ys, Math.min(p0.y, p1.y));
+                const iy1 = findClosestCoordIndex(ys, Math.max(p0.y, p1.y));
+                for (let iy = iy0; iy < Math.min(iy1, Ny - 1); iy++) {
+                    vOcc[iy * Nx + ix] = Math.min(65000, vOcc[iy * Nx + ix] + weight);
                 }
             }
         }
+    }
 
-        // Generous outer perimeter highway rings so an obstacle-free route ALWAYS exists
-        if (Number.isFinite(minX)) {
-            xs.push(minX - 120, minX - 72, minX - 36, maxX + 36, maxX + 72, maxX + 120);
-            ys.push(minY - 120, minY - 72, minY - 36, maxY + 36, maxY + 72, maxY + 120);
+    const ASTAR_SCRATCH = {
+        cap: 0,
+        gScore: new Float64Array(0),
+        parent: new Int32Array(0),
+        seenStamp: new Int32Array(0),
+        closedStamp: new Int32Array(0),
+        curStamp: 0,
+        heapSt: new Int32Array(4096),
+        heapF: new Float64Array(4096),
+    };
+
+    function ensureAStarScratch(totalStates) {
+        if (ASTAR_SCRATCH.cap < totalStates) {
+            const nextCap = Math.max(totalStates, 4096);
+            ASTAR_SCRATCH.cap = nextCap;
+            ASTAR_SCRATCH.gScore = new Float64Array(nextCap);
+            ASTAR_SCRATCH.parent = new Int32Array(nextCap);
+            ASTAR_SCRATCH.seenStamp = new Int32Array(nextCap);
+            ASTAR_SCRATCH.closedStamp = new Int32Array(nextCap);
+            ASTAR_SCRATCH.curStamp = 0;
+        }
+        if (ASTAR_SCRATCH.heapSt.length < totalStates * 2) {
+            const hCap = Math.max(totalStates * 2, 4096);
+            ASTAR_SCRATCH.heapSt = new Int32Array(hCap);
+            ASTAR_SCRATCH.heapF = new Float64Array(hCap);
+        }
+        ASTAR_SCRATCH.curStamp += 1;
+        if (ASTAR_SCRATCH.curStamp >= 0x3fffffff) {
+            ASTAR_SCRATCH.seenStamp.fill(0);
+            ASTAR_SCRATCH.closedStamp.fill(0);
+            ASTAR_SCRATCH.curStamp = 1;
+        }
+        return ASTAR_SCRATCH;
+    }
+
+    function tryDirectOrthogonalFastPath(portA, portB, sideA, sideB, obstacles, allowedHardIds) {
+        const candidates = [];
+        const dx = Math.abs(portA.x - portB.x);
+        const dy = Math.abs(portA.y - portB.y);
+
+        if (dx < 0.5 || dy < 0.5) {
+            candidates.push({ pts: [portA, portB], bends: 0 });
+        } else {
+            candidates.push({ pts: [portA, { x: portB.x, y: portA.y }, portB], bends: 1 });
+            candidates.push({ pts: [portA, { x: portA.x, y: portB.y }, portB], bends: 1 });
+            if (dx >= 16) {
+                const midX = (portA.x + portB.x) / 2;
+                candidates.push({ pts: [portA, { x: midX, y: portA.y }, { x: midX, y: portB.y }, portB], bends: 2 });
+            }
+            if (dy >= 16) {
+                const midY = (portA.y + portB.y) / 2;
+                candidates.push({ pts: [portA, { x: portA.x, y: midY }, { x: portB.x, y: midY }, portB], bends: 2 });
+            }
         }
 
-        return {
-            baseXs: dedupeSortedCoords(xs, 1.5),
-            baseYs: dedupeSortedCoords(ys, 1.5),
-        };
+        const prefStartH = sideA === "left" || sideA === "right";
+        const prefStartV = sideA === "top" || sideA === "bottom";
+        const prefEndH = sideB === "left" || sideB === "right";
+        const prefEndV = sideB === "top" || sideB === "bottom";
+
+        let best = null;
+        let bestScore = Infinity;
+
+        for (const cand of candidates) {
+            const pts = cand.pts;
+            let hardHit = false;
+            let padHits = 0;
+            for (let k = 0; k < pts.length - 1; k++) {
+                if (segmentHitsAnyHardObstacle(pts[k], pts[k + 1], obstacles, allowedHardIds)) {
+                    hardHit = true;
+                    break;
+                }
+                if (segmentHitsAnyPaddedObstacle(pts[k], pts[k + 1], obstacles)) {
+                    padHits += 1;
+                }
+            }
+            if (hardHit) continue;
+            // Only accept fast-path immediately if completely clear of padded boxes too
+            if (padHits > 0) continue;
+
+            let alignPen = 0;
+            if (pts.length >= 2) {
+                const firstH = Math.abs(pts[1].y - pts[0].y) < 0.5;
+                const lastH = Math.abs(pts[pts.length - 1].y - pts[pts.length - 2].y) < 0.5;
+                if ((prefStartH && !firstH) || (prefStartV && firstH)) alignPen += 24;
+                if ((prefEndH && !lastH) || (prefEndV && lastH)) alignPen += 24;
+            }
+            const score = cand.bends * 165 + alignPen;
+            if (score < bestScore) {
+                bestScore = score;
+                best = pts;
+            }
+        }
+        return best;
+    }
+
+    function snapPortToWalkGrid(port, side, walkGrid, obstacles, allowedHardIds) {
+        const { xs, ys, Nx, Ny } = walkGrid;
+        const ix0 = findClosestCoordIndex(xs, port.x);
+        const iy0 = findClosestCoordIndex(ys, port.y);
+        const candIx = [ix0];
+        if (ix0 + 1 < Nx) candIx.push(ix0 + 1);
+        if (ix0 - 1 >= 0) candIx.push(ix0 - 1);
+        const candIy = [iy0];
+        if (iy0 + 1 < Ny) candIy.push(iy0 + 1);
+        if (iy0 - 1 >= 0) candIy.push(iy0 - 1);
+
+        let best = null;
+        let bestDist = Infinity;
+        const horizPref = side === "left" || side === "right";
+
+        for (const ix of candIx) {
+            for (const iy of candIy) {
+                const gx = xs[ix];
+                const gy = ys[iy];
+                // Prefer outward side when snapping so we don't step back toward the box
+                if (side === "right" && gx < port.x - 1) continue;
+                if (side === "left" && gx > port.x + 1) continue;
+                if (side === "bottom" && gy < port.y - 1) continue;
+                if (side === "top" && gy > port.y + 1) continue;
+
+                const gPt = { x: gx, y: gy };
+                const d = Math.abs(gx - port.x) + Math.abs(gy - port.y);
+                if (d >= bestDist) continue;
+
+                // Test orthogonal 1-bend bridge port -> gPt
+                const mid1 = horizPref ? { x: gx, y: port.y } : { x: port.x, y: gy };
+                const mid2 = horizPref ? { x: port.x, y: gy } : { x: gx, y: port.y };
+                if (
+                    !segmentHitsAnyHardObstacle(port, mid1, obstacles, allowedHardIds) &&
+                    !segmentHitsAnyHardObstacle(mid1, gPt, obstacles, allowedHardIds)
+                ) {
+                    bestDist = d;
+                    best = { ix, iy, bridge: [port, mid1, gPt] };
+                } else if (
+                    !segmentHitsAnyHardObstacle(port, mid2, obstacles, allowedHardIds) &&
+                    !segmentHitsAnyHardObstacle(mid2, gPt, obstacles, allowedHardIds)
+                ) {
+                    bestDist = d;
+                    best = { ix, iy, bridge: [port, mid2, gPt] };
+                }
+            }
+        }
+        if (best) return best;
+
+        // Relax outward preference if tightly constrained
+        for (const ix of candIx) {
+            for (const iy of candIy) {
+                const gPt = { x: xs[ix], y: ys[iy] };
+                const mid = { x: gPt.x, y: port.y };
+                if (
+                    !segmentHitsAnyHardObstacle(port, mid, obstacles, allowedHardIds) &&
+                    !segmentHitsAnyHardObstacle(mid, gPt, obstacles, allowedHardIds)
+                ) {
+                    return { ix, iy, bridge: [port, mid, gPt] };
+                }
+            }
+        }
+        return { ix: ix0, iy: iy0, bridge: [port, { x: xs[ix0], y: port.y }, { x: xs[ix0], y: ys[iy0] }] };
+    }
+
+    function buildGuaranteedPerimeterFallback(portA, portB, walkGrid, obstacles, allowedHardIds) {
+        const { xs, ys } = walkGrid;
+        const topY = ys[0];
+        const botY = ys[ys.length - 1];
+        const leftX = xs[0];
+        const rightX = xs[xs.length - 1];
+
+        const tries = [
+            [portA, { x: portA.x, y: topY }, { x: portB.x, y: topY }, portB],
+            [portA, { x: portA.x, y: botY }, { x: portB.x, y: botY }, portB],
+            [portA, { x: leftX, y: portA.y }, { x: leftX, y: portB.y }, portB],
+            [portA, { x: rightX, y: portA.y }, { x: rightX, y: portB.y }, portB],
+        ];
+        for (const poly of tries) {
+            let blocked = false;
+            for (let k = 0; k < poly.length - 1; k++) {
+                if (segmentHitsAnyHardObstacle(poly[k], poly[k + 1], obstacles, allowedHardIds)) {
+                    blocked = true;
+                    break;
+                }
+            }
+            if (!blocked) return poly;
+        }
+        return tries[0];
     }
 
     function computeEndpointExitPort(ep, side, slot, obstacles, obById) {
@@ -1885,8 +2165,7 @@
         return clean;
     }
 
-    function routeSingleWireAStar(portA, portB, sideA, sideB, baseGrid, obstacles, occVert, occHoriz, useCongestion, costOpts = null) {
-        // Only relax a hard obstacle if an endpoint port itself was forcibly placed inside it (e.g. overlapping boxes)
+    function routeSingleWireAStar(portA, portB, sideA, sideB, walkGrid, obstacles, useCongestion, costOpts = null) {
         const allowedHardIds = new Set();
         for (const ob of obstacles) {
             if (pointStrictlyInRect(portA, ob.hard) || pointStrictlyInRect(portB, ob.hard)) {
@@ -1894,74 +2173,64 @@
             }
         }
 
-        const extraXs = [portA.x, portB.x];
-        const extraYs = [portA.y, portB.y];
-        if (Math.abs(portA.x - portB.x) >= 20) {
-            const midX = Math.round(((portA.x + portB.x) / 2) / GRID_SIZE) * GRID_SIZE;
-            extraXs.push(midX);
-        }
-        if (Math.abs(portA.y - portB.y) >= 20) {
-            const midY = Math.round(((portA.y + portB.y) / 2) / GRID_SIZE) * GRID_SIZE;
-            extraYs.push(midY);
+        // O(1) fast-path: skip A* completely when a clean unobstructed L or Z path exists
+        if (!costOpts?.skipFastPath) {
+            const direct = tryDirectOrthogonalFastPath(portA, portB, sideA, sideB, obstacles, allowedHardIds);
+            if (direct) return direct;
         }
 
-        const xs = insertCoordsSorted(baseGrid.baseXs, extraXs);
-        const ys = insertCoordsSorted(baseGrid.baseYs, extraYs);
-        const Nx = xs.length;
-        const Ny = ys.length;
-        if (Nx === 0 || Ny === 0) return [portA, portB];
+        const { xs, ys, Nx, Ny, hHard, hPad, vHard, vPad, hOcc, vOcc } = walkGrid;
+        if (Nx < 2 || Ny < 2) return [portA, portB];
 
-        const sx = findClosestCoordIndex(xs, portA.x);
-        const sy = findClosestCoordIndex(ys, portA.y);
-        const gx = findClosestCoordIndex(xs, portB.x);
-        const gy = findClosestCoordIndex(ys, portB.y);
-        if (sx === gx && sy === gy) return [portA, portB];
+        const snapA = snapPortToWalkGrid(portA, sideA, walkGrid, obstacles, allowedHardIds);
+        const snapB = snapPortToWalkGrid(portB, sideB, walkGrid, obstacles, allowedHardIds);
+        const sx = snapA.ix;
+        const sy = snapA.iy;
+        const gx = snapB.ix;
+        const gy = snapB.iy;
+
+        if (sx === gx && sy === gy) {
+            return simplifyOrthogonalPts([...snapA.bridge, ...snapB.bridge.slice().reverse()]);
+        }
 
         const gxCoord = xs[gx];
         const gyCoord = ys[gy];
         const totalStates = Nx * Ny * 2;
-        const gScore = new Float64Array(totalStates);
-        gScore.fill(Infinity);
-        const parent = new Int32Array(totalStates);
-        parent.fill(-1);
-        const closed = new Uint8Array(totalStates);
+        const scratch = ensureAStarScratch(totalStates);
+        const { gScore, parent, seenStamp, closedStamp, curStamp, heapSt, heapF } = scratch;
 
-        // Compact binary min-heap on parallel arrays
-        const heapState = [];
-        const heapF = [];
+        let heapLen = 0;
         const heapPush = (st, f) => {
-            let i = heapState.length;
-            heapState.push(st);
-            heapF.push(f);
+            let i = heapLen++;
             while (i > 0) {
                 const p = (i - 1) >> 1;
                 if (heapF[p] <= f) break;
-                heapState[i] = heapState[p];
+                heapSt[i] = heapSt[p];
                 heapF[i] = heapF[p];
                 i = p;
             }
-            heapState[i] = st;
+            heapSt[i] = st;
             heapF[i] = f;
         };
         const heapPop = () => {
-            const top = heapState[0];
-            const lastSt = heapState.pop();
-            const lastF = heapF.pop();
-            if (heapState.length > 0) {
+            const top = heapSt[0];
+            heapLen -= 1;
+            const lastSt = heapSt[heapLen];
+            const lastF = heapF[heapLen];
+            if (heapLen > 0) {
                 let i = 0;
-                const n = heapState.length;
                 while (true) {
                     const l = (i << 1) + 1;
                     const r = l + 1;
                     let sm = i;
-                    if (l < n && heapF[l] < lastF) sm = l;
-                    if (r < n && heapF[r] < (sm === i ? lastF : heapF[l])) sm = r;
+                    if (l < heapLen && heapF[l] < lastF) sm = l;
+                    if (r < heapLen && heapF[r] < (sm === i ? lastF : heapF[l])) sm = r;
                     if (sm === i) break;
-                    heapState[i] = heapState[sm];
+                    heapSt[i] = heapSt[sm];
                     heapF[i] = heapF[sm];
                     i = sm;
                 }
-                heapState[i] = lastSt;
+                heapSt[i] = lastSt;
                 heapF[i] = lastF;
             }
             return top;
@@ -1969,68 +2238,21 @@
 
         const BEND_PENALTY = costOpts?.bendPenalty ?? 165;
         const PADDED_PENALTY = costOpts?.paddedPenalty ?? 220;
-        const OCC_PENALTY = costOpts?.occPenalty ?? 8;
-        const OCC_BAND = costOpts?.occBand ?? 5.5;
-        const CROSS_PENALTY = costOpts?.crossPenalty ?? 14;
+        const OCC_PENALTY = useCongestion ? (costOpts?.occPenalty ?? 8) : 0;
+        const hasAllowedHard = allowedHardIds.size > 0;
+        const MAX_POPS = 1500;
 
         const prefStartDir = (sideA === "left" || sideA === "right") ? 0 : ((sideA === "top" || sideA === "bottom") ? 1 : -1);
+        const prefEndDir = (sideB === "left" || sideB === "right") ? 0 : ((sideB === "top" || sideB === "bottom") ? 1 : -1);
         const h0 = Math.abs(xs[sx] - gxCoord) + Math.abs(ys[sy] - gyCoord);
         for (let d = 0; d < 2; d++) {
             const st = (sy * Nx + sx) * 2 + d;
             const startCost = (prefStartDir !== -1 && d !== prefStartDir) ? 18 : 0;
+            seenStamp[st] = curStamp;
             gScore[st] = startCost;
+            parent[st] = -1;
             heapPush(st, startCost + h0);
         }
-
-        const edgeExtraCost = (isHoriz, fixedCoord, lo, hi) => {
-            let cost = 0;
-            for (const ob of obstacles) {
-                if (allowedHardIds.has(ob.id)) continue;
-                if (isHoriz) {
-                    if (horizSegHitsRect(fixedCoord, lo, hi, ob.hard)) return Infinity;
-                    if (horizSegHitsRect(fixedCoord, lo, hi, ob.padded)) cost += PADDED_PENALTY;
-                } else {
-                    if (vertSegHitsRect(fixedCoord, lo, hi, ob.hard)) return Infinity;
-                    if (vertSegHitsRect(fixedCoord, lo, hi, ob.padded)) cost += PADDED_PENALTY;
-                }
-            }
-            if (useCongestion && (OCC_PENALTY > 0 || CROSS_PENALTY > 0)) {
-                if (isHoriz) {
-                    if (OCC_PENALTY > 0) {
-                        for (const s of occHoriz) {
-                            const band = s.halfW ? (s.halfW + OCC_BAND) : OCC_BAND;
-                            if (Math.abs(s.coord - fixedCoord) < band && s.max > lo + 1 && s.min < hi - 1) {
-                                cost += OCC_PENALTY;
-                            }
-                        }
-                    }
-                    if (CROSS_PENALTY > 0) {
-                        for (const s of occVert) {
-                            if (s.coord > lo + 1 && s.coord < hi - 1 && fixedCoord > s.min + 1 && fixedCoord < s.max - 1) {
-                                cost += CROSS_PENALTY;
-                            }
-                        }
-                    }
-                } else {
-                    if (OCC_PENALTY > 0) {
-                        for (const s of occVert) {
-                            const band = s.halfW ? (s.halfW + OCC_BAND) : OCC_BAND;
-                            if (Math.abs(s.coord - fixedCoord) < band && s.max > lo + 1 && s.min < hi - 1) {
-                                cost += OCC_PENALTY;
-                            }
-                        }
-                    }
-                    if (CROSS_PENALTY > 0) {
-                        for (const s of occHoriz) {
-                            if (s.coord > lo + 1 && s.coord < hi - 1 && fixedCoord > s.min + 1 && fixedCoord < s.max - 1) {
-                                cost += CROSS_PENALTY;
-                            }
-                        }
-                    }
-                }
-            }
-            return cost;
-        };
 
         const DIRS = [
             [1, 0, 0],
@@ -2038,12 +2260,14 @@
             [0, 1, 1],
             [0, -1, 1],
         ];
-
+        const rowStrideH = Nx - 1;
         let goalState = -1;
-        while (heapState.length > 0) {
+        let pops = 0;
+
+        while (heapLen > 0) {
             const cur = heapPop();
-            if (closed[cur]) continue;
-            closed[cur] = 1;
+            if (closedStamp[cur] === curStamp) continue;
+            closedStamp[cur] = curStamp;
 
             const curDir = cur & 1;
             const cell = cur >> 1;
@@ -2053,6 +2277,7 @@
                 goalState = cur;
                 break;
             }
+            if (++pops > MAX_POPS) break;
 
             const curG = gScore[cur];
             const cx = xs[ix];
@@ -2064,26 +2289,42 @@
                 if (nix < 0 || nix >= Nx || niy < 0 || niy >= Ny) continue;
                 const ndir = DIRS[k][2];
                 const nextSt = (niy * Nx + nix) * 2 + ndir;
-                if (closed[nextSt]) continue;
+                if (closedStamp[nextSt] === curStamp) continue;
 
                 const nx = xs[nix];
                 const ny = ys[niy];
-                const dist = ndir === 0 ? Math.abs(nx - cx) : Math.abs(ny - cy);
+                let dist;
+                let extra = 0;
+
+                if (ndir === 0) {
+                    const eIdx = iy * rowStrideH + (ix < nix ? ix : nix);
+                    if (hHard[eIdx]) {
+                        if (!hasAllowedHard) continue;
+                        if (segmentHitsAnyHardObstacle({ x: cx, y: cy }, { x: nx, y: ny }, obstacles, allowedHardIds)) continue;
+                    }
+                    dist = Math.abs(nx - cx);
+                    if (hPad[eIdx]) extra += PADDED_PENALTY;
+                    if (OCC_PENALTY > 0 && hOcc[eIdx] > 0) extra += OCC_PENALTY * Math.min(3, hOcc[eIdx]);
+                } else {
+                    const eIdx = (iy < niy ? iy : niy) * Nx + ix;
+                    if (vHard[eIdx]) {
+                        if (!hasAllowedHard) continue;
+                        if (segmentHitsAnyHardObstacle({ x: cx, y: cy }, { x: nx, y: ny }, obstacles, allowedHardIds)) continue;
+                    }
+                    dist = Math.abs(ny - cy);
+                    if (vPad[eIdx]) extra += PADDED_PENALTY;
+                    if (OCC_PENALTY > 0 && vOcc[eIdx] > 0) extra += OCC_PENALTY * Math.min(3, vOcc[eIdx]);
+                }
+
                 if (dist < 0.01) continue;
-
-                const extra = ndir === 0
-                    ? edgeExtraCost(true, cy, Math.min(cx, nx), Math.max(cx, nx))
-                    : edgeExtraCost(false, cx, Math.min(cy, ny), Math.max(cy, ny));
-                if (!Number.isFinite(extra)) continue;
-
                 let stepCost = dist + extra + (ndir !== curDir ? BEND_PENALTY : 0);
-                if (nix === gx && niy === gy && sideB) {
-                    const prefEndDir = (sideB === "left" || sideB === "right") ? 0 : 1;
-                    if (ndir !== prefEndDir) stepCost += 18;
+                if (nix === gx && niy === gy && prefEndDir !== -1 && ndir !== prefEndDir) {
+                    stepCost += 18;
                 }
 
                 const candG = curG + stepCost;
-                if (candG < gScore[nextSt]) {
+                if (seenStamp[nextSt] !== curStamp || candG < gScore[nextSt]) {
+                    seenStamp[nextSt] = curStamp;
                     gScore[nextSt] = candG;
                     parent[nextSt] = cur;
                     const h = Math.abs(nx - gxCoord) + Math.abs(ny - gyCoord);
@@ -2093,8 +2334,7 @@
         }
 
         if (goalState === -1) {
-            const outerY = ys[0];
-            return [portA, { x: portA.x, y: outerY }, { x: portB.x, y: outerY }, portB];
+            return buildGuaranteedPerimeterFallback(portA, portB, walkGrid, obstacles, allowedHardIds);
         }
 
         const rev = [];
@@ -2107,7 +2347,10 @@
             cur = parent[cur];
         }
         rev.reverse();
-        return rev;
+        if (useCongestion) {
+            markGridOccupancyForPath(walkGrid, rev, costOpts?.occWeight ?? 1);
+        }
+        return simplifyOrthogonalPts([...snapA.bridge, ...rev, ...snapB.bridge.slice().reverse()]);
     }
 
     function isStubOutwardClear(pinEp, nextPt, side) {
@@ -2167,18 +2410,24 @@
     function buildBundleHananGrid(inflatedObs, baseObstacles, terminations, extraMargin) {
         const xs = [];
         const ys = [];
+        const xIntervals = [];
+        const yIntervals = [];
         let minX = Infinity;
         let minY = Infinity;
         let maxX = -Infinity;
         let maxY = -Infinity;
 
         for (const ob of inflatedObs) {
-            xs.push(ob.hard.x1 - 4, ob.hard.x2 + 4, ob.padded.x1, ob.padded.x2);
-            ys.push(ob.hard.y1 - 4, ob.hard.y2 + 4, ob.padded.y1, ob.padded.y2);
+            xs.push(ob.hard.x1 - 4, ob.hard.x2 + 4);
+            ys.push(ob.hard.y1 - 4, ob.hard.y2 + 4);
             if (ob.padded.x1 < minX) minX = ob.padded.x1;
             if (ob.padded.y1 < minY) minY = ob.padded.y1;
             if (ob.padded.x2 > maxX) maxX = ob.padded.x2;
             if (ob.padded.y2 > maxY) maxY = ob.padded.y2;
+        }
+        for (const ob of baseObstacles) {
+            xIntervals.push([ob.hard.x1, ob.hard.x2]);
+            yIntervals.push([ob.hard.y1, ob.hard.y2]);
         }
         for (const t of terminations || []) {
             if (Number.isFinite(t.x) && Number.isFinite(t.y)) {
@@ -2188,26 +2437,16 @@
                 if (t.y > maxY) maxY = t.y;
             }
         }
-        for (let i = 0; i < baseObstacles.length; i++) {
-            const a = baseObstacles[i];
-            for (let j = i + 1; j < baseObstacles.length; j++) {
-                const b = baseObstacles[j];
-                if (b.hard.x1 > a.hard.x2 + 2) xs.push((a.hard.x2 + b.hard.x1) / 2);
-                else if (a.hard.x1 > b.hard.x2 + 2) xs.push((b.hard.x2 + a.hard.x1) / 2);
-                if (b.hard.y1 > a.hard.y2 + 2) ys.push((a.hard.y2 + b.hard.y1) / 2);
-                else if (a.hard.y1 > b.hard.y2 + 2) ys.push((b.hard.y2 + a.hard.y1) / 2);
-            }
-        }
-        if (Number.isFinite(minX)) {
-            const r1 = 28 + extraMargin;
-            const r2 = 72 + extraMargin;
-            const r3 = 124 + extraMargin;
-            xs.push(minX - r3, minX - r2, minX - r1, maxX + r1, maxX + r2, maxX + r3);
-            ys.push(minY - r3, minY - r2, minY - r1, maxY + r1, maxY + r2, maxY + r3);
-        }
+        for (const mx of collectAdjacentGapMidpoints(xIntervals)) xs.push(mx);
+        for (const my of collectAdjacentGapMidpoints(yIntervals)) ys.push(my);
+
+        const r1 = 28 + extraMargin;
+        const r2 = 82 + extraMargin;
+        const perimXs = Number.isFinite(minX) ? [minX - r2, minX - r1, maxX + r1, maxX + r2] : [];
+        const perimYs = Number.isFinite(minY) ? [minY - r2, minY - r1, maxY + r1, maxY + r2] : [];
         return {
-            baseXs: dedupeSortedCoords(xs, 1.5),
-            baseYs: dedupeSortedCoords(ys, 1.5),
+            baseXs: buildCompactAxisCoords(xs, perimXs, 36, 10),
+            baseYs: buildCompactAxisCoords(ys, perimYs, 36, 10),
         };
     }
 
@@ -2439,7 +2678,7 @@
         return results;
     }
 
-    function routeHarnessBundle(bundle, baseObstacles, obById, terminations, occVert, occHoriz, bundleOccVert, bundleOccHoriz, useDeconflict) {
+    function routeHarnessBundle(bundle, baseObstacles, obById, terminations, sharedWalkGrid, useDeconflict) {
         const { items, sideA, sideB } = bundle;
         const K = items.length;
         const horizA = sideA === "left" || sideA === "right";
@@ -2454,8 +2693,11 @@
         });
 
         const preferredGap = K >= 5 ? 8 : 10;
-        const candidateGaps = preferredGap === 8 ? [8, 6, 5] : [10, 8, 6, 5];
+        const candidateGaps = preferredGap === 8 ? [8, 6, 5] : [10, 8, 5];
         let bestSolution = null;
+
+        // Sample up to 16 wires for polarity crossing comparison so huge 50+ wire bundles stay O(1)
+        const sampleStep = K > 16 ? Math.ceil(K / 16) : 1;
 
         const evaluateCenterlineCandidate = (centerline, laneGap, bundleHalfW) => {
             for (const polarity of [1, -1]) {
@@ -2472,8 +2714,8 @@
                     }
                 }
                 let crossings = 0;
-                for (let i = 0; i < K; i++) {
-                    for (let j = i + 1; j < K; j++) {
+                for (let i = 0; i < K; i += sampleStep) {
+                    for (let j = i + sampleStep; j < K; j += sampleStep) {
                         crossings += countOrthoPolylinePairCrossings(polys[i], polys[j]);
                     }
                 }
@@ -2524,42 +2766,45 @@
                 const bundleHalfW = ((K - 1) * laneGap) / 2;
                 const inflateMargin = bundleHalfW + 4;
                 const inflatedObs = inflateObstaclesForBundle(baseObstacles, inflateMargin);
-                const bundleGrid = buildBundleHananGrid(inflatedObs, baseObstacles, terminations, inflateMargin);
                 const centerPortA = computeBundleCenterExitPort(sorted, true, sideA, bundleHalfW, baseObstacles, obById);
                 const centerPortB = computeBundleCenterExitPort(sorted, false, sideB, bundleHalfW, baseObstacles, obById);
 
-                // Route ONE canonical centerline for the entire harness bundle with strong bend penalty
-                const centerline = routeSingleWireAStar(
-                    centerPortA,
-                    centerPortB,
-                    sideA,
-                    sideB,
-                    bundleGrid,
-                    inflatedObs,
-                    bundleOccVert,
-                    bundleOccHoriz,
-                    useDeconflict,
-                    {
-                        bendPenalty: 165,
-                        paddedPenalty: 180,
-                        occPenalty: 65,
-                        occBand: bundleHalfW + 10,
-                        crossPenalty: 25,
+                // Try O(1) direct L/Z fast-path on inflated obstacles BEFORE building bundle walkGrid
+                const allowedInf = new Set();
+                for (const ob of inflatedObs) {
+                    if (pointStrictlyInRect(centerPortA, ob.hard) || pointStrictlyInRect(centerPortB, ob.hard)) {
+                        allowedInf.add(ob.id);
                     }
-                );
+                }
+                let centerline = tryDirectOrthogonalFastPath(centerPortA, centerPortB, sideA, sideB, inflatedObs, allowedInf);
+                if (!centerline) {
+                    const bundleGrid = buildBundleHananGrid(inflatedObs, baseObstacles, terminations, inflateMargin);
+                    const bundleWalk = buildPrecomputedWalkGrid(bundleGrid.baseXs, bundleGrid.baseYs, inflatedObs);
+                    centerline = routeSingleWireAStar(
+                        centerPortA,
+                        centerPortB,
+                        sideA,
+                        sideB,
+                        bundleWalk,
+                        inflatedObs,
+                        useDeconflict,
+                        {
+                            skipFastPath: true,
+                            bendPenalty: 165,
+                            paddedPenalty: 180,
+                            occPenalty: 60,
+                            occWeight: 3,
+                        }
+                    );
+                }
 
                 evaluateCenterlineCandidate(centerline, laneGap, bundleHalfW);
                 if (bestSolution && bestSolution.boxHits === 0) break;
             }
         }
 
-        // Reserve the bundle's full strip footprint so subsequent bundles run parallel beside it
-        if (bestSolution && bestSolution.centerline) {
-            for (const s of extractCleanSegments(bestSolution.centerline)) {
-                const entry = { ...s, halfW: bestSolution.bundleHalfW };
-                if (s.axis === "V") bundleOccVert.push(entry);
-                else bundleOccHoriz.push(entry);
-            }
+        if (bestSolution && bestSolution.centerline && useDeconflict) {
+            markGridOccupancyForPath(sharedWalkGrid, bestSolution.centerline, Math.min(8, Math.max(2, Math.ceil(K / 2))));
         }
 
         return bestSolution;
@@ -2676,16 +2921,44 @@
         }
     }
 
+    function getCachedPageRoutes(pageId, sig) {
+        if (!pageId || !state.wireRouteCacheByPage) return null;
+        const entry = state.wireRouteCacheByPage.get(pageId);
+        if (!entry || entry.sig !== sig) return null;
+        // Refresh LRU order
+        state.wireRouteCacheByPage.delete(pageId);
+        state.wireRouteCacheByPage.set(pageId, entry);
+        return entry.routes;
+    }
+
+    function setCachedPageRoutes(pageId, sig, routes) {
+        if (!pageId || !state.wireRouteCacheByPage) return;
+        state.wireRouteCacheByPage.delete(pageId);
+        state.wireRouteCacheByPage.set(pageId, { sig, routes });
+        if (state.wireRouteCacheByPage.size > 24) {
+            const oldestKey = state.wireRouteCacheByPage.keys().next().value;
+            if (oldestKey !== undefined) state.wireRouteCacheByPage.delete(oldestKey);
+        }
+    }
+
+    function invalidatePageRouteCache(pageId = null) {
+        if (!state.wireRouteCacheByPage) return;
+        if (pageId) state.wireRouteCacheByPage.delete(pageId);
+        else state.wireRouteCacheByPage.clear();
+    }
+
     function routeAutoWiresAvoidingBoxes(page, _connObstacles = []) {
         const wires = page.wires || [];
+        const pageKey = page.id || "__default__";
         if (wires.length === 0) {
-            state.wireRouteCache = { sig: "", routes: new Map() };
+            invalidatePageRouteCache(pageKey);
             return;
         }
 
         const sig = buildPageRoutingSignature(page);
-        if (state.wireRouteCache.sig === sig && state.wireRouteCache.routes.size > 0) {
-            for (const [wid, pts] of state.wireRouteCache.routes.entries()) {
+        const cachedRoutes = getCachedPageRoutes(pageKey, sig);
+        if (cachedRoutes) {
+            for (const [wid, pts] of cachedRoutes.entries()) {
                 state.wireAutoRoutePts.set(wid, pts);
             }
             return;
@@ -2695,11 +2968,10 @@
         const obById = new Map(obstacles.map((ob) => [ob.id, ob]));
         const terminations = page.terminations || [];
         const baseGrid = buildBaseHananGrid(obstacles, terminations);
+        const sharedWalkGrid = buildPrecomputedWalkGrid(baseGrid.baseXs, baseGrid.baseYs, obstacles);
         const useDeconflict = page.autoDeconflictWires !== false;
         const occVert = [];
         const occHoriz = [];
-        const bundleOccVert = [];
-        const bundleOccHoriz = [];
 
         const registerPts = (pts) => {
             for (const s of extractCleanSegments(pts)) {
@@ -2797,12 +3069,10 @@
                 portB,
                 sideA,
                 sideB,
-                baseGrid,
+                sharedWalkGrid,
                 obstacles,
-                occVert,
-                occHoriz,
                 useDeconflict,
-                { bendPenalty: 165, paddedPenalty: 220, occPenalty: 8, crossPenalty: 14 }
+                { bendPenalty: 165, paddedPenalty: 220, occPenalty: 8 }
             );
             const rawFull = [];
             if (hasStubA) rawFull.push({ x: a.x, y: a.y });
@@ -2824,17 +3094,13 @@
                 obstacles,
                 obById,
                 terminations,
-                occVert,
-                occHoriz,
-                bundleOccVert,
-                bundleOccHoriz,
+                sharedWalkGrid,
                 useDeconflict
             );
             if (!sol) continue;
             for (let i = 0; i < sol.sorted.length; i++) {
                 const it = sol.sorted[i];
                 let pts = sol.polys[i];
-                // Strict zero-box-overlap safeguard: fall back individually ONLY if cramped layout clips a box
                 if (!isWireStrictlyClearOfBoxes(pts, it.a, it.b, bundle.sideA, bundle.sideB, obstacles)) {
                     pts = routeSingleWireFallback(it.wire, it.a, it.b, bundle.sideA, bundle.sideB).pts;
                 }
@@ -2873,7 +3139,7 @@
             registerPts(finalPts);
         }
 
-        state.wireRouteCache = { sig, routes: nextCache };
+        setCachedPageRoutes(pageKey, sig, nextCache);
     }
 
     function extractCleanSegments(cleanPts) {
@@ -4432,20 +4698,23 @@
         // Pass 2: shrink/shift avoiding both boxes (hard) and existing wire labels
         const bothObs = [...boxes, ...placed];
         let bestBoth = null;
-        for (const cand of nudgedList) {
-            const fit = fitCandidate(cand, bothObs);
+        const maxCands = Math.min(nudgedList.length, 18);
+        for (let ci = 0; ci < maxCands; ci++) {
+            const fit = fitCandidate(nudgedList[ci], bothObs);
             if (fit && (!bestBoth || fit.width > bestBoth.width)) {
                 bestBoth = fit;
+                if (bestBoth.width >= desiredW - 2) break;
             }
         }
         if (bestBoth) return bestBoth;
 
         // Pass 3: dense bundle fallback — strictly outside all boxes
         let bestBoxFree = null;
-        for (const cand of nudgedList) {
-            const fit = fitCandidate(cand, boxes);
+        for (let ci = 0; ci < maxCands; ci++) {
+            const fit = fitCandidate(nudgedList[ci], boxes);
             if (fit && (!bestBoxFree || fit.width > bestBoxFree.width)) {
                 bestBoxFree = fit;
+                if (bestBoxFree.width >= desiredW - 2) break;
             }
         }
         if (bestBoxFree) return bestBoxFree;
@@ -4481,8 +4750,10 @@
             if (token !== postLayoutRefreshToken) return;
             const page = activePage();
             if (!page || state.drag || state.componentsView.open) return;
-            if (doRefit) fitViewToContent();
-            renderAll({ skipInspector: true, skipComponentsView: true });
+            if (doRefit) {
+                fitViewToContent();
+                renderAll({ skipInspector: true, skipComponentsView: true });
+            }
             forceSvgRepaint();
         };
         const scheduleFrames = () => {
@@ -4513,7 +4784,9 @@
         if (!page) return;
         state.hoveredWireId = null;
         pruneWireGroups(page);
-        recomputePagePinIndex(page);
+        if (!options.skipPinIndex) {
+            recomputePagePinIndex(page);
+        }
         renderNotesLayer(page);
         renderBoxesLayer(page);
         renderWiresLayer(page);
@@ -5219,12 +5492,15 @@
         const desiredW = Math.max(40, displayText.length * 5.5 + 12);
         let lw = desiredW;
         const lh = 14;
-        const placement = computeWireLabelPlacement(geom, desiredW, lh, placedRects, boxRects);
+        const labelVisible = isWireLabelVisible(page, wire);
+        const placement = labelVisible
+            ? computeWireLabelPlacement(geom, desiredW, lh, placedRects, boxRects)
+            : { x: geom.mid?.x || 0, y: geom.mid?.y || 0, rotate: 0, width: 0, rect: null, hidden: true };
 
         let labelNode = null;
         let labelRect = null;
         let labelText = null;
-        if (isWireLabelVisible(page, wire) && !placement.hidden) {
+        if (labelVisible && !placement.hidden) {
             if (placement.width < desiredW) {
                 const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.5));
                 displayText = computeCompactWireLabel(page, wire, fitChars);
@@ -9580,7 +9856,7 @@
         if (!skipHistory) {
             syncSheetUrl({ replace: Boolean(replaceUrl) });
         }
-        renderAll();
+        renderAll({ skipPinIndex: !state.componentsView.open });
         if (!state.componentsView.open) {
             schedulePostLayoutSvgRefresh(false);
         }
@@ -9720,7 +9996,7 @@
             w.midCoord = null;
             w.waypoints = [];
         }
-        state.wireRouteCache = { sig: "", routes: new Map() };
+        invalidatePageRouteCache(page.id);
         renderAll();
         const hud = document.getElementById("hoverHud");
         if (hud) {
