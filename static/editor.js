@@ -19,6 +19,7 @@
     const IS_READ_ONLY_VIEWER = Boolean((VIEWER_MODE === "embed" || VIEWER_MODE === "view") && SHARE_TOKEN);
     const IS_EMBED_MODE = VIEWER_MODE === "embed" && Boolean(SHARE_TOKEN);
     const APP_VERSION = (document.body?.dataset?.appVersion || "3.0.0").trim();
+    const WHATS_NEW_RELEASE_ID = "3.x";
     const WHATS_NEW_STORAGE_KEY = "simple_wiring_seen_release";
     const RESERVED_SHEET_SLUGS = new Set([
         "api", "static", "guide", "terms", "privacy", "view", "embed",
@@ -8438,18 +8439,20 @@
     }
 
     function hasSeenWhatsNew() {
-        if (!APP_VERSION) return true;
+        if (!WHATS_NEW_RELEASE_ID) return true;
         try {
-            return localStorage.getItem(WHATS_NEW_STORAGE_KEY) === APP_VERSION;
+            const stored = (localStorage.getItem(WHATS_NEW_STORAGE_KEY) || "").trim();
+            if (!stored) return false;
+            return stored === WHATS_NEW_RELEASE_ID || /^3\./.test(stored);
         } catch (_) {
             return true;
         }
     }
 
     function markWhatsNewSeen() {
-        if (!APP_VERSION) return;
+        if (!WHATS_NEW_RELEASE_ID) return;
         try {
-            localStorage.setItem(WHATS_NEW_STORAGE_KEY, APP_VERSION);
+            localStorage.setItem(WHATS_NEW_STORAGE_KEY, WHATS_NEW_RELEASE_ID);
         } catch (_) {}
     }
 

@@ -124,7 +124,7 @@
                             <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
                         </label>
                         <div class="cad-ctx-divider"></div>
-                        <button type="button" id="userMenuWhatsNewBtn" class="cad-ctx-item" role="menuitem">✨ What&rsquo;s New in v{{ app_version }}</button>
+                        <button type="button" id="userMenuWhatsNewBtn" class="cad-ctx-item" role="menuitem">✨ What&rsquo;s New in v3</button>
                         <a href="/guide" id="userMenuGuideLink" class="cad-ctx-item" role="menuitem">📖 User Guide</a>
                         <button type="button" id="userMenuFeedbackBtn" class="cad-ctx-item" role="menuitem">💬 Send Feedback…</button>
                         <a href="/privacy" target="_blank" rel="noopener" class="cad-ctx-item" role="menuitem">🔒 Privacy Policy</a>
@@ -315,7 +315,7 @@
             <div id="pageTabsList" class="cad-page-tabs" aria-label="Schematic sheets"></div>
             <div class="cad-footer-right">
                 <div id="footerStats" class="cad-footer-stats"></div>
-                <button type="button" id="footerVersionBadge" class="cad-version-badge cad-footer-version cad-version-btn" title="What's New in Simple Wiring v{{ app_version }}">v{{ app_version }}</button>
+                <button type="button" id="footerVersionBadge" class="cad-version-badge cad-footer-version cad-version-btn" title="What's New in Simple Wiring v3">v{{ app_version }}</button>
             </div>
         </footer>
     </div>
@@ -1039,17 +1039,17 @@ TX1	22	White/Blue"></textarea>
         </div>
     </div>
 
-    <!-- WHAT'S NEW IN v3.0.0 RELEASE SPLASH MODAL -->
+    <!-- WHAT'S NEW IN v3 RELEASE SPLASH MODAL -->
     <div id="whatsNewModal" class="cad-modal-backdrop" hidden>
         <div class="cad-modal cad-modal-whatsnew" role="dialog" aria-modal="true" aria-labelledby="whatsNewModalTitle">
             <div class="cad-whatsnew-hero">
                 <div class="cad-whatsnew-hero-top">
-                    <span class="cad-whatsnew-pill">✨ What&rsquo;s New in v{{ app_version }}</span>
+                    <span class="cad-whatsnew-pill">✨ What&rsquo;s New in v3</span>
                     <button type="button" id="closeWhatsNewModalBtn" class="cad-btn cad-btn-sm" aria-label="Close">✕</button>
                 </div>
-                <h2 id="whatsNewModalTitle" class="cad-whatsnew-title">Simple Wiring v{{ app_version }} is Here</h2>
+                <h2 id="whatsNewModalTitle" class="cad-whatsnew-title">Simple Wiring v3 is Here</h2>
                 <p class="cad-whatsnew-subtitle">
-                    Build complete experimental aircraft wiring schematics faster with pre-built avionics pinouts, one-click Auto-Wire, automatic wire harness colors, and multi-touch tablet navigation.
+                    Build complete experimental aircraft wiring schematics faster with pre-built avionics pinouts, one-click Auto-Wire, manual-style Engineering Drawing export, and Schematic Pin List mode.
                 </p>
                 <div class="cad-whatsnew-stats" aria-label="Library catalog summary">
                     <span class="cad-whatsnew-stat"><strong>18</strong> Systems</span>
@@ -1064,28 +1064,42 @@ TX1	22	White/Blue"></textarea>
                         <div class="cad-whatsnew-card-icon" aria-hidden="true">✈️</div>
                         <div class="cad-whatsnew-card-copy">
                             <h3>18 Experimental Avionics &amp; Airframe Systems</h3>
-                            <p>Pre-built boxes, connectors, and pinouts for Dynon HDX, Garmin G3X / AXIS / G5, GRT, AFS EFIS/ACM, MGL iEFIS, Kanardia, Vertical Power VP-X/PPS, uAvionix, Trig, PS Engineering, IFR Navigators, Engine Sensor Packs, Aveo ZipTips, Ignition/EFI, EarthX / Plane-Power / B&amp;C / Ray Allen, and 406 MHz ELTs.</p>
+                            <p>Pre-built boxes, connectors, and pinouts for Dynon HDX, Garmin G3X / AXIS / G5, GRT, AFS EFIS/ACM, MGL iEFIS, Kanardia, VP-X/PPS, uAvionix, Trig, PS Engineering, IFR Navigators, Engine Sensor Packs, ZipTips, Ignition/EFI, Power/Trim, and 406 MHz ELTs.</p>
                         </div>
                     </div>
                     <div class="cad-whatsnew-card">
                         <div class="cad-whatsnew-card-icon" aria-hidden="true">⚡</div>
                         <div class="cad-whatsnew-card-copy">
-                            <h3>One-Click Auto-Wire</h3>
-                            <p>Wire complete panels automatically with Garmin CAN linear daisy-chain &amp; 120Ω end-only termination, Dynon SV-NET hub/chain routing, Engine Sensor Packs, interactive preview, and single-step Undo.</p>
+                            <h3>Auto-Wire &amp; Parallel Ribbon Routing</h3>
+                            <p>Garmin CAN 120Ω ends-only daisy-chain, Dynon SV-NET hub/chain, Engine Sensor Packs, box-avoiding parallel wire ribbons, zero-overlap wire labels, and single-step Undo.</p>
+                        </div>
+                    </div>
+                    <div class="cad-whatsnew-card">
+                        <div class="cad-whatsnew-card-icon" aria-hidden="true">📐</div>
+                        <div class="cad-whatsnew-card-copy">
+                            <h3>Manual-Style Engineering Drawing Export</h3>
+                            <p>ANSI B/C/Letter &amp; A3/A4 borders, zone grid, title block, legends, breaker schedule, 400% zoomable vector preview, and PDF/SVG/PNG output.</p>
+                        </div>
+                    </div>
+                    <div class="cad-whatsnew-card">
+                        <div class="cad-whatsnew-card-icon" aria-hidden="true">▤</div>
+                        <div class="cad-whatsnew-card-copy">
+                            <h3>Schematic Pin List &amp; Pin Hiding</h3>
+                            <p>Single-column unrolled connectors, sheet-wide, per-box &amp; export Hide Unpopulated Pins, straight unobstructed exits, crisp pin hairlines, and jacketed wire contrast.</p>
                         </div>
                     </div>
                     <div class="cad-whatsnew-card">
                         <div class="cad-whatsnew-card-icon" aria-hidden="true">🎨</div>
                         <div class="cad-whatsnew-card-copy">
                             <h3>Harness Colors &amp; Pop-Out Library Browser</h3>
-                            <p>Automatic wire color, stripe, and AWG inheritance directly from pin definitions, plus a spacious Brand &amp; Category library browser with pinout inspection and multi-select batch placement.</p>
+                            <p>Automatic wire color, stripe, and AWG inheritance from pin definitions, plus pure Brand &amp; Category browsing, relevance search, pinout inspection, and batch placement.</p>
                         </div>
                     </div>
                     <div class="cad-whatsnew-card">
                         <div class="cad-whatsnew-card-icon" aria-hidden="true">📱</div>
                         <div class="cad-whatsnew-card-copy">
                             <h3>Mobile &amp; Tablet Multi-Touch</h3>
-                            <p>Natural pinch-to-zoom, simultaneous 2-finger pan, double-tap fit/zoom, long-press context menus, touch-friendly pin hit targets, and responsive slide-over drawers.</p>
+                            <p>Pinch-to-zoom, 2-finger pan, double-tap fit/zoom, long-press context menus, touch-friendly pin hit targets, and responsive slide-over drawers.</p>
                         </div>
                     </div>
                 </div>
@@ -1096,7 +1110,7 @@ TX1	22	White/Blue"></textarea>
             <div class="cad-whatsnew-footer">
                 <div class="cad-row-inline cad-whatsnew-secondary-actions">
                     <button type="button" id="whatsNewOpenSettingsBtn" class="cad-btn">⚙️ Choose Project Systems</button>
-                    <a href="/guide/avionics-library" target="_blank" rel="noopener" id="whatsNewGuideLink" class="cad-btn">📖 Read v3.0 Guide</a>
+                    <a href="/guide/avionics-library" target="_blank" rel="noopener" id="whatsNewGuideLink" class="cad-btn">📖 Read User Guide</a>
                 </div>
                 <button type="button" id="whatsNewStartBtn" class="cad-btn cad-btn-primary">Start Wiring</button>
             </div>
@@ -1133,6 +1147,6 @@ TX1	22	White/Blue"></textarea>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
     {% if initial_bootstrap_json %}<script id="initialBootstrap" type="application/json">{{ initial_bootstrap_json|safe }}</script>{% endif %}
-    <script src="/static/editor.js?v=108"></script>
+    <script src="/static/editor.js?v=109"></script>
 </body>
 </html>
