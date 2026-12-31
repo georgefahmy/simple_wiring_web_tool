@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% if viewer_project_name %}{{ viewer_project_name }} — Simple Wiring Viewer{% else %}Simple Wiring — SVG Wiring Schematic Editor{% endif %}</title>
     <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v=15">
-    <link rel="stylesheet" href="/static/editor.css?v=74">
+    <link rel="stylesheet" href="/static/editor.css?v=76">
 </head>
 <body data-viewer-mode="{{ viewer_mode|default('') }}" data-share-token="{{ share_token|default('') }}" data-initial-sheet="{{ initial_sheet_slug|default('') }}" data-app-version="{{ app_version }}">
     <script>(function(){try{var u=new URLSearchParams(location.search).get("theme");if(u==="dark"||(u!=="light"&&localStorage.getItem("theme")==="dark"))document.body.classList.add("dark-mode");}catch(_){}})();</script>
@@ -63,6 +63,9 @@
                     </button>
                     <button type="button" id="toggleHideUnpopulatedPinsBtn" class="cad-ctx-item cad-menu-check-item" role="menuitemcheckbox" aria-checked="false" title="Hide unwired (unpopulated) pins and their labels on connectors">
                         <span class="cad-menu-check">✓</span><span>◌ Hide Unpopulated Pins</span>
+                    </button>
+                    <button type="button" id="toggleSchematicPinListBtn" class="cad-ctx-item cad-menu-check-item" role="menuitemcheckbox" aria-checked="false" title="Unroll multi-row connectors into single-column schematic pin strips (preserves physical connector layout)">
+                        <span class="cad-menu-check">✓</span><span>▤ Schematic Pin List</span>
                     </button>
                     <button type="button" id="toggleDimWiresBtn" class="cad-ctx-item cad-menu-check-item active" role="menuitemcheckbox" aria-checked="true" title="Dim unselected wires when a wire, group, or connector is selected">
                         <span class="cad-menu-check">✓</span><span>🔦 Focus Selected</span>
@@ -978,6 +981,14 @@ TX1	22	White/Blue"></textarea>
                             <input type="checkbox" id="drawingOptSchedule" checked>
                             <span>Component &amp; Breaker Schedule</span>
                         </label>
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="dwgOptHideUnconnected">
+                            <span>Hide Unconnected Pins</span>
+                        </label>
+                        <label class="cad-check-label">
+                            <input type="checkbox" id="dwgOptSingleColConnectors">
+                            <span>Single-Column Schematic Connectors</span>
+                        </label>
                     </div>
 
                     <div class="cad-drawing-section">
@@ -1003,10 +1014,18 @@ TX1	22	White/Blue"></textarea>
                 </aside>
 
                 <div class="cad-drawing-preview-pane">
-                    <div id="drawingPreviewMat" class="cad-drawing-preview-mat">
+                    <div id="drawingPreviewMat" class="cad-drawing-preview-mat" title="Scroll to zoom, drag to pan when zoomed, double-click to inspect">
                         <div id="drawingPreviewStage" class="cad-drawing-preview-stage" aria-label="Live engineering drawing preview"></div>
                     </div>
-                    <div id="drawingPreviewMeta" class="cad-drawing-preview-meta"></div>
+                    <div class="cad-drawing-preview-bar">
+                        <div id="drawingPreviewMeta" class="cad-drawing-preview-meta"></div>
+                        <div class="cad-drawing-zoom-controls" role="group" aria-label="Drawing preview zoom">
+                            <button type="button" id="drawingZoomOutBtn" class="cad-btn cad-btn-sm" title="Zoom out preview" aria-label="Zoom out preview" disabled>−</button>
+                            <button type="button" id="drawingZoomPctBtn" class="cad-btn cad-btn-sm cad-drawing-zoom-pct" title="Reset preview zoom to Fit">Fit</button>
+                            <button type="button" id="drawingZoomInBtn" class="cad-btn cad-btn-sm" title="Zoom in preview (up to 400%)" aria-label="Zoom in preview">+</button>
+                            <button type="button" id="drawingZoomFitBtn" class="cad-btn cad-btn-sm" title="Fit drawing to preview pane" disabled>Fit</button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="cad-drawing-export-footer">
@@ -1114,6 +1133,6 @@ TX1	22	White/Blue"></textarea>
     <div id="compWirePickerPopover" class="cad-comp-wire-picker" hidden></div>
 
     {% if initial_bootstrap_json %}<script id="initialBootstrap" type="application/json">{{ initial_bootstrap_json|safe }}</script>{% endif %}
-    <script src="/static/editor.js?v=101"></script>
+    <script src="/static/editor.js?v=108"></script>
 </body>
 </html>

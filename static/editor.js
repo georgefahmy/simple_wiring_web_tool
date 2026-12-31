@@ -168,6 +168,10 @@
             previewSheetIdx: 0,
             lastResult: null,
             debounceTimer: null,
+            zoom: 1,
+            baseFitW: 0,
+            baseFitH: 0,
+            lastPaperSize: "",
         },
         _drawingRenderOpts: null,
         roLastSelectionKey: "",
@@ -670,21 +674,61 @@
         const orient = normalizeConnOrientation(conn?.orientation);
         if (orient === "horizontal") return true;
         if (orient === "vertical") return false;
-        if (conn?.layout === "circular") return true;
+        if (conn?.layout === "circular" && !isSchematicPinListActive()) return true;
         return conn?.side === "top" || conn?.side === "bottom";
     }
 
-    function measureConnector(conn) {
+    function isSchematicPinListActive(page = null) {
+        if (state._drawingRenderOpts && typeof state._drawingRenderOpts.singleColumnConnectors === "boolean") {
+            return state._drawingRenderOpts.singleColumnConnectors;
+        }
+        const p = page || activePage();
+        return Boolean(p && p.schematicPinList);
+    }
+
+    function getEffectivePinsForConnector(conn, box = null) {
+        const pins = conn?.pins || [];
+        if (!isSchematicPinListActive() || !box || !shouldHideUnpopulatedPinsForBox(box)) {
+            return pins;
+        }
+        return pins.filter((p) => (state.pinWireCounts.get(pinKey(box.id, conn.id, p.id)) || 0) > 0);
+    }
+
+    function measureConnector(conn, box = null) {
+        const horizontal = isConnectorHorizontal(conn);
+        if (isSchematicPinListActive()) {
+            const visiblePins = getEffectivePinsForConnector(conn, box);
+            const n = visiblePins.length;
+            const pinSpan = n <= 1 ? 0 : (n - 1) * PIN_SPACING;
+            const mainLen = Math.max(26, Math.ceil(pinSpan + 22));
+            const crossLen = 22;
+            return {
+                isDual: false,
+                isDualGrid: false,
+                isTriple: false,
+                isCircular: false,
+                isSchematicSingleCol: true,
+                effectivePins: visiblePins,
+                horizontal,
+                pinSpan,
+                stagger: 0,
+                cw: horizontal ? mainLen : crossLen,
+                ch: horizontal ? crossLen : mainLen,
+            };
+        }
+
         const pins = conn.pins || [];
         const n = pins.length;
-        const horizontal = isConnectorHorizontal(conn);
         if (conn.layout === "circular") {
             const ringR = n <= 1 ? 0 : Math.max(18, (n * 15) / (2 * Math.PI));
             const size = Math.ceil((ringR + 13) * 2);
             return {
                 isDual: false,
+                isDualGrid: false,
                 isTriple: false,
                 isCircular: true,
+                isSchematicSingleCol: false,
+                effectivePins: pins,
                 ringR,
                 horizontal,
                 cw: size,
@@ -724,6 +768,8 @@
                 isDualGrid,
                 isTriple,
                 isCircular: false,
+                isSchematicSingleCol: false,
+                effectivePins: pins,
                 horizontal,
                 pinSpan,
                 stagger,
@@ -736,6 +782,8 @@
             isDualGrid,
             isTriple,
             isCircular: false,
+            isSchematicSingleCol: false,
+            effectivePins: pins,
             horizontal,
             pinSpan,
             stagger,
@@ -773,7 +821,8 @@
         return Math.ceil(clampedChars * 4.9 + 16);
     }
 
-    function ensureBoxFitsConnectors(box) {
+    function ensureBoxFitsConnectors(box, options = {}) {
+        const shrinkToFit = Boolean(options && options.shrinkToFit);
         if (isFreeformBox(box)) {
             const conns = box.connectors || [];
             if (conns.length === 0) {
@@ -784,7 +833,7 @@
             let maxRight = 160;
             let maxBottom = 120;
             for (const c of conns) {
-                const dims = measureConnector(c);
+                const dims = measureConnector(c, box);
                 const lblPos = normalizeConnLabelPos(c.labelPos);
                 const topClear = lblPos === "top" ? HEADER_H + FREEFORM_LABEL_H + 6 : FREEFORM_PAD_TOP;
                 const botClear = lblPos === "bottom" ? FREEFORM_LABEL_H + 6 : FREEFORM_PAD_BOTTOM;
@@ -808,7 +857,7 @@
         const bySide = { top: [], bottom: [], left: [], right: [] };
         for (const c of conns) {
             const side = bySide[c.side] ? c.side : "bottom";
-            const dims = measureConnector(c);
+            const dims = measureConnector(c, box);
             bySide[side].push({ conn: c, dims, slotW: measureConnectorLabelSlotW(c, dims) });
         }
 
@@ -836,7 +885,8 @@
         const botH = bySide.bottom.reduce((m, d) => Math.max(m, d.dims.ch + 20), 0);
         const sideItemH = (d) => {
             if (!d.dims.horizontal && !d.dims.isCircular && connectorHasPinLabels(d.conn)) {
-                const labeledCount = (d.conn.pins || []).filter((p) => p.label && p.label.trim()).length;
+                const effPins = d.dims.effectivePins || d.conn.pins || [];
+                const labeledCount = effPins.filter((p) => p.label && p.label.trim()).length;
                 if (labeledCount > 0 && labeledCount <= 40) {
                     return Math.max(d.dims.ch, Math.ceil(labeledCount * 9.8) + 12);
                 }
@@ -854,7 +904,7 @@
         );
 
         box.width = Math.max(box.width || 140, Math.ceil(reqW));
-        box.height = Math.max(box.height || 90, Math.ceil(reqH));
+        box.height = shrinkToFit ? Math.ceil(reqH) : Math.max(box.height || 90, Math.ceil(reqH));
     }
 
     const VALID_CONNECTOR_GENDERS = new Set(["", "male", "female"]);
@@ -1086,7 +1136,7 @@
         if (isFreeformBox(box)) {
             const results = new Map();
             for (const conn of box.connectors || []) {
-                const dims = measureConnector(conn);
+                const dims = measureConnector(conn, box);
                 const rx = Number.isFinite(conn.rx) ? conn.rx : FREEFORM_PAD_X;
                 const ry = Number.isFinite(conn.ry) ? conn.ry : FREEFORM_PAD_TOP;
                 results.set(conn.id, buildPinCoords(conn, box.x + rx, box.y + ry, dims));
@@ -1096,7 +1146,7 @@
         const bySide = { top: [], bottom: [], left: [], right: [] };
         for (const conn of box.connectors || []) {
             const side = bySide[conn.side] ? conn.side : "bottom";
-            const dims = measureConnector(conn);
+            const dims = measureConnector(conn, box);
             bySide[side].push({ conn, dims, slotW: measureConnectorLabelSlotW(conn, dims) });
         }
 
@@ -1190,13 +1240,19 @@
     }
 
     function buildPinCoords(conn, cx, cy, dims) {
-        const pins = conn.pins || [];
+        const pins = dims.effectivePins || conn.pins || [];
         const n = pins.length;
-        const { cw, ch, horizontal, isDual, isDualGrid, isTriple, isCircular, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5 } = dims;
-        const isFemale = normalizeConnGender(conn.gender) === "female";
+        const {
+            cw, ch, horizontal, isDual, isDualGrid, isTriple, isCircular,
+            isSchematicSingleCol = false, ringR, pinSpan = 0, stagger = PIN_SPACING * 0.5,
+        } = dims;
+        const isFemale = !isSchematicSingleCol && normalizeConnGender(conn.gender) === "female";
+        const effLayout = isSchematicSingleCol ? "single" : (conn.layout || "single");
+        const rowCount = isTriple ? 3 : ((isDual || isDualGrid) ? 2 : 1);
 
         const pinCoords = pins.map((pin, idx) => {
             let px, py;
+            let rowIdx = 0;
             if (isCircular) {
                 const centerX = cx + cw / 2;
                 const centerY = cy + ch / 2;
@@ -1226,6 +1282,7 @@
                     row = 2;
                     col = idx - row1Count - row2Count;
                 }
+                rowIdx = row;
                 const rowShift = row === 1 ? stagger : 0;
                 const offsetAlong = col * PIN_SPACING + rowShift;
                 if (horizontal) {
@@ -1249,6 +1306,7 @@
                 const row1Count = Math.ceil(n / 2);
                 const row = idx < row1Count ? 0 : 1;
                 const col = row === 0 ? idx : idx - row1Count;
+                rowIdx = row;
                 const rowShift = row === 1 ? stagger : 0;
                 const offsetAlong = col * PIN_SPACING + rowShift;
                 if (horizontal) {
@@ -1278,10 +1336,16 @@
                     px = cx + cw / 2;
                 }
             }
-            return { pin, x: px, y: py };
+            return { pin, x: px, y: py, rowIdx, rowCount, connLayout: effLayout };
         });
 
-        return { cx, cy, cw, ch, horizontal, isCircular: Boolean(isCircular), pinCoords };
+        return {
+            cx, cy, cw, ch, horizontal,
+            isCircular: Boolean(isCircular),
+            isMultiRow: Boolean(isDual || isDualGrid || isTriple),
+            isSchematicSingleCol: Boolean(isSchematicSingleCol),
+            pinCoords,
+        };
     }
 
     function resolvePinExitSide(box, conn, layout, pinX, pinY) {
@@ -1473,7 +1537,11 @@
                         box,
                         conn,
                         connRect,
+                        connPinCoords: layout.pinCoords,
                         pin: item.pin,
+                        rowIdx: item.rowIdx || 0,
+                        rowCount: item.rowCount || 1,
+                        connLayout: item.connLayout || (conn.layout || "single"),
                     });
                 }
             }
@@ -1509,11 +1577,16 @@
     // BOX-AVOIDING ORTHOGONAL CHANNEL-GRID (HANAN GRID) A* WIRE ROUTER (v3.1)
     // =========================================================================
     function buildPageRoutingSignature(page) {
-        const parts = [page.id || "", page.autoDeconflictWires !== false ? "1" : "0"];
+        const parts = [
+            page.id || "",
+            page.autoDeconflictWires !== false ? "1" : "0",
+            isSchematicPinListActive(page) ? "S1" : "S0",
+            state.hideUnpopulatedPins ? "H1" : "H0",
+        ];
         for (const b of page.boxes || []) {
-            parts.push(`B:${b.id},${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)},${Math.round(b.height)},${b.layout || ""}`);
+            parts.push(`B:${b.id},${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)},${Math.round(b.height)},${b.layout || ""},${b.hideUnpopulatedPins ? 1 : 0}`);
             for (const c of b.connectors || []) {
-                parts.push(`C:${c.id},${c.side || ""},${c.offset ?? ""},${c.x ?? ""},${c.y ?? ""},${(c.pins || []).length}`);
+                parts.push(`C:${c.id},${c.side || ""},${c.offset ?? ""},${c.x ?? ""},${c.y ?? ""},${c.layout || ""},${(c.pins || []).length}`);
             }
         }
         for (const t of page.terminations || []) {
@@ -2007,20 +2080,60 @@
         return tries[0];
     }
 
+    function hasVisibleBlockingPinOnExit(ep, side) {
+        if (!ep || !ep.box || !ep.conn || !ep.pin) return true;
+        const exitSide = side || ep.side;
+        if (!exitSide) return false;
+        const pinCoords = ep.connPinCoords;
+        if (!Array.isArray(pinCoords) || pinCoords.length === 0) return true;
+        const hideUnpop = shouldHideUnpopulatedPinsForBox(ep.box);
+        for (const other of pinCoords) {
+            if (!other || !other.pin || other.pin.id === ep.pin.id) continue;
+            if (hideUnpop && (state.pinWireCounts.get(pinKey(ep.box.id, ep.conn.id, other.pin.id)) || 0) === 0) {
+                continue;
+            }
+            if (exitSide === "left" && other.x < ep.x - 2 && Math.abs(other.y - ep.y) < 12) return true;
+            if (exitSide === "right" && other.x > ep.x + 2 && Math.abs(other.y - ep.y) < 12) return true;
+            if (exitSide === "top" && other.y < ep.y - 2 && Math.abs(other.x - ep.x) < 12) return true;
+            if (exitSide === "bottom" && other.y > ep.y + 2 && Math.abs(other.x - ep.x) < 12) return true;
+        }
+        return false;
+    }
+
+    function getInnerColumnEscapeOffset(ep, side = null) {
+        if (!ep || !ep.box || isSchematicPinListActive()) return 0;
+        const rowIdx = ep.rowIdx || 0;
+        if (rowIdx <= 0) return 0;
+        if (!hasVisibleBlockingPinOnExit(ep, side)) return 0;
+        if (ep.connLayout === "dual-grid") return 8;
+        if (ep.connLayout === "triple-dsub" && rowIdx === 2) return -6.5;
+        return 0;
+    }
+
+    function getPinChannelAnchor(ep, side) {
+        const esc = getInnerColumnEscapeOffset(ep, side);
+        if (!esc || !side) return { x: ep.x, y: ep.y, escaped: false };
+        if (side === "left" || side === "right") {
+            return { x: ep.x, y: ep.y + esc, escaped: true };
+        }
+        return { x: ep.x + esc, y: ep.y, escaped: true };
+    }
+
     function computeEndpointExitPort(ep, side, slot, obstacles, obById) {
         if (!ep || !ep.box || !side) {
             return { x: ep.x, y: ep.y };
         }
+        const anch = getPinChannelAnchor(ep, side);
         const own = obById.get(ep.box.id);
-        if (!own) return stubPoint(ep, side, 18 + slot * 8);
+        if (!own) return stubPoint(anch, side, 18 + slot * 8);
 
         const extraSlot = slot * 8;
         if (side === "right") {
-            let ex = Math.max(own.padded.x2, own.body.x2 + 16, ep.x + 16) + extraSlot;
+            let ex = Math.max(own.padded.x2, own.body.x2 + 16, anch.x + 16) + extraSlot;
             let nearest = Infinity;
             for (const ob of obstacles) {
                 if (ob.id === own.id) continue;
-                if (ep.y > ob.hard.y1 && ep.y < ob.hard.y2 && ob.hard.x1 >= own.body.x2 - 2) {
+                if (anch.y > ob.hard.y1 && anch.y < ob.hard.y2 && ob.hard.x1 >= own.body.x2 - 2) {
                     if (ob.hard.x1 < nearest) nearest = ob.hard.x1;
                 }
             }
@@ -2028,14 +2141,14 @@
                 const gap = nearest - own.body.x2;
                 ex = gap >= 2 ? own.body.x2 + gap * 0.5 : own.body.x2 + 2;
             }
-            return { x: ex, y: ep.y };
+            return { x: ex, y: anch.y };
         }
         if (side === "left") {
-            let ex = Math.min(own.padded.x1, own.body.x1 - 16, ep.x - 16) - extraSlot;
+            let ex = Math.min(own.padded.x1, own.body.x1 - 16, anch.x - 16) - extraSlot;
             let nearest = -Infinity;
             for (const ob of obstacles) {
                 if (ob.id === own.id) continue;
-                if (ep.y > ob.hard.y1 && ep.y < ob.hard.y2 && ob.hard.x2 <= own.body.x1 + 2) {
+                if (anch.y > ob.hard.y1 && anch.y < ob.hard.y2 && ob.hard.x2 <= own.body.x1 + 2) {
                     if (ob.hard.x2 > nearest) nearest = ob.hard.x2;
                 }
             }
@@ -2043,14 +2156,14 @@
                 const gap = own.body.x1 - nearest;
                 ex = gap >= 2 ? own.body.x1 - gap * 0.5 : own.body.x1 - 2;
             }
-            return { x: ex, y: ep.y };
+            return { x: ex, y: anch.y };
         }
         if (side === "bottom") {
-            let ey = Math.max(own.padded.y2, own.body.y2 + 16, ep.y + 16) + extraSlot;
+            let ey = Math.max(own.padded.y2, own.body.y2 + 16, anch.y + 16) + extraSlot;
             let nearest = Infinity;
             for (const ob of obstacles) {
                 if (ob.id === own.id) continue;
-                if (ep.x > ob.hard.x1 && ep.x < ob.hard.x2 && ob.hard.y1 >= own.body.y2 - 2) {
+                if (anch.x > ob.hard.x1 && anch.x < ob.hard.x2 && ob.hard.y1 >= own.body.y2 - 2) {
                     if (ob.hard.y1 < nearest) nearest = ob.hard.y1;
                 }
             }
@@ -2058,14 +2171,14 @@
                 const gap = nearest - own.body.y2;
                 ey = gap >= 2 ? own.body.y2 + gap * 0.5 : own.body.y2 + 2;
             }
-            return { x: ep.x, y: ey };
+            return { x: anch.x, y: ey };
         }
         if (side === "top") {
-            let ey = Math.min(own.padded.y1, own.body.y1 - 16, ep.y - 16) - extraSlot;
+            let ey = Math.min(own.padded.y1, own.body.y1 - 16, anch.y - 16) - extraSlot;
             let nearest = -Infinity;
             for (const ob of obstacles) {
                 if (ob.id === own.id) continue;
-                if (ep.x > ob.hard.x1 && ep.x < ob.hard.x2 && ob.hard.y2 <= own.body.y1 + 2) {
+                if (anch.x > ob.hard.x1 && anch.x < ob.hard.x2 && ob.hard.y2 <= own.body.y1 + 2) {
                     if (ob.hard.y2 > nearest) nearest = ob.hard.y2;
                 }
             }
@@ -2073,9 +2186,9 @@
                 const gap = own.body.y1 - nearest;
                 ey = gap >= 2 ? own.body.y1 - gap * 0.5 : own.body.y1 - 2;
             }
-            return { x: ep.x, y: ey };
+            return { x: anch.x, y: ey };
         }
-        return { x: ep.x, y: ep.y };
+        return { x: anch.x, y: anch.y };
     }
 
     function horizSegHitsRect(y, xLo, xHi, r) {
@@ -2365,20 +2478,36 @@
 
     function isWireStrictlyClearOfBoxes(poly, a, b, sideA, sideB, obstacles, allowedHardIds = null) {
         if (!poly || poly.length < 2) return false;
-        if (poly.length >= 2) {
-            if (!isStubOutwardClear(a, poly[1], sideA)) return false;
-            if (!isStubOutwardClear(b, poly[poly.length - 2], sideB)) return false;
-        }
+        const anchA = a ? getPinChannelAnchor(a, sideA) : null;
+        const anchB = b ? getPinChannelAnchor(b, sideB) : null;
+        const hasEscA = Boolean(
+            anchA && anchA.escaped && poly.length >= 3 &&
+            Math.hypot(poly[1].x - anchA.x, poly[1].y - anchA.y) < 0.6
+        );
+        const hasEscB = Boolean(
+            anchB && anchB.escaped && poly.length >= 3 &&
+            Math.hypot(poly[poly.length - 2].x - anchB.x, poly[poly.length - 2].y - anchB.y) < 0.6
+        );
+        const checkStartEp = hasEscA ? { ...a, x: anchA.x, y: anchA.y } : a;
+        const checkStartNext = hasEscA ? poly[2] : poly[1];
+        const checkEndEp = hasEscB ? { ...b, x: anchB.x, y: anchB.y } : b;
+        const checkEndPrev = hasEscB ? poly[poly.length - 3] : poly[poly.length - 2];
+
+        if (!isStubOutwardClear(checkStartEp, checkStartNext, sideA)) return false;
+        if (!isStubOutwardClear(checkEndEp, checkEndPrev, sideB)) return false;
+
         const allowBase = allowedHardIds ? new Set(allowedHardIds) : new Set();
         const allowFirst = new Set(allowBase);
         if (a && a.box) allowFirst.add(a.box.id);
         const allowLast = new Set(allowBase);
         if (b && b.box) allowLast.add(b.box.id);
 
+        const firstEndIdx = hasEscA ? 1 : 0;
+        const lastStartIdx = hasEscB ? poly.length - 3 : poly.length - 2;
         for (let k = 0; k < poly.length - 1; k++) {
-            const allow = k === 0
+            const allow = k <= firstEndIdx
                 ? allowFirst
-                : (k === poly.length - 2 ? allowLast : allowBase);
+                : (k >= lastStartIdx ? allowLast : allowBase);
             if (segmentHitsAnyHardObstacle(poly[k], poly[k + 1], obstacles, allow)) return false;
         }
         return !hasPolylineSelfIntersection(poly);
@@ -2599,7 +2728,12 @@
         const results = [];
         for (let i = 0; i < K; i++) {
             const item = items[i];
-            const { a, b } = item;
+            const rawA = item.a;
+            const rawB = item.b;
+            const anchA = getPinChannelAnchor(rawA, sideA);
+            const anchB = getPinChannelAnchor(rawB, sideB);
+            const a = anchA;
+            const b = anchB;
             const d = polarity * (i - (K - 1) / 2) * laneGap;
             let pts;
 
@@ -2637,7 +2771,6 @@
                     const endSegIdx = horizB === lastSeg.isHoriz ? M - 2 : M - 1;
 
                     if (startSegIdx > endSegIdx) {
-                        // Degenerate 2-segment fallback
                         const midX = (a.x + b.x) / 2 + d;
                         const midY = (a.y + b.y) / 2 + d;
                         pts = horizA
@@ -2645,14 +2778,12 @@
                             : [{ x: a.x, y: a.y }, { x: a.x, y: midY }, { x: b.x, y: midY }, { x: b.x, y: b.y }];
                     } else {
                         pts = [{ x: a.x, y: a.y }];
-                        // Join pin A directly onto offset line of startSegIdx
                         const cStart = lineCoord(startSegIdx);
                         pts.push(
                             segs[startSegIdx].isHoriz
                                 ? { x: a.x, y: cStart }
                                 : { x: cStart, y: a.y }
                         );
-                        // Miter every 90° corner between consecutive active ribbon segments
                         for (let s = startSegIdx; s < endSegIdx; s++) {
                             const c0 = lineCoord(s);
                             const c1 = lineCoord(s + 1);
@@ -2662,7 +2793,6 @@
                                     : { x: c0, y: c1 }
                             );
                         }
-                        // Exit offset line of endSegIdx directly into pin B
                         const cEnd = lineCoord(endSegIdx);
                         pts.push(
                             segs[endSegIdx].isHoriz
@@ -2673,6 +2803,8 @@
                     }
                 }
             }
+            if (anchA.escaped) pts.unshift({ x: rawA.x, y: rawA.y });
+            if (anchB.escaped) pts.push({ x: rawB.x, y: rawB.y });
             results.push(simplifyOrthogonalPts(pts));
         }
         return results;
@@ -3060,10 +3192,12 @@
 
         const routeSingleWireFallback = (wire, a, b, sideA, sideB) => {
             const slots = state.wireStubSlots.get(wire.id) || { slotA: 0, slotB: 0 };
+            const anchA = getPinChannelAnchor(a, sideA);
+            const anchB = getPinChannelAnchor(b, sideB);
             const portA = computeEndpointExitPort(a, sideA, slots.slotA, obstacles, obById);
             const portB = computeEndpointExitPort(b, sideB, slots.slotB, obstacles, obById);
-            const hasStubA = Boolean(a.box && sideA && Math.hypot(portA.x - a.x, portA.y - a.y) > 0.35);
-            const hasStubB = Boolean(b.box && sideB && Math.hypot(portB.x - b.x, portB.y - b.y) > 0.35);
+            const hasStubA = Boolean(a.box && sideA && Math.hypot(portA.x - anchA.x, portA.y - anchA.y) > 0.35);
+            const hasStubB = Boolean(b.box && sideB && Math.hypot(portB.x - anchB.x, portB.y - anchB.y) > 0.35);
             const gridPts = routeSingleWireAStar(
                 portA,
                 portB,
@@ -3075,9 +3209,11 @@
                 { bendPenalty: 165, paddedPenalty: 220, occPenalty: 8 }
             );
             const rawFull = [];
-            if (hasStubA) rawFull.push({ x: a.x, y: a.y });
+            if (hasStubA || anchA.escaped) rawFull.push({ x: a.x, y: a.y });
+            if (anchA.escaped) rawFull.push({ x: anchA.x, y: anchA.y });
             for (const p of gridPts) rawFull.push(p);
-            if (hasStubB) rawFull.push({ x: b.x, y: b.y });
+            if (anchB.escaped) rawFull.push({ x: anchB.x, y: anchB.y });
+            if (hasStubB || anchB.escaped) rawFull.push({ x: b.x, y: b.y });
             const allowedHardIds = new Set();
             for (const ob of obstacles) {
                 if (pointStrictlyInRect(portA, ob.hard) || pointStrictlyInRect(portB, ob.hard)) {
@@ -4571,155 +4707,178 @@
     }
 
     function rectsOverlap(a, b) {
-        return !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
+        return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
     }
 
-    function computeWireLabelPlacement(geom, desiredW, pillH, placedRects, boxRects) {
-        const candidates = [];
+    function rectOverlapArea(a, b) {
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        if (ox <= 0) return 0;
+        const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return oy > 0 ? ox * oy : 0;
+    }
+
+    function computeWireLabelPlacement(geom, desiredW, pillH, placedRects, boxRects, shieldRects = null) {
         const boxes = boxRects || [];
+        const shields = shieldRects || [];
+        const hardObs = shields.length > 0 ? [...boxes, ...shields] : boxes;
+        const placed = placedRects || [];
+        const T_FRACS = [0.50, 0.36, 0.64, 0.24, 0.76, 0.43, 0.57, 0.16, 0.84, 0.30, 0.70, 0.12, 0.88];
+        const V_FRACS = [0.50, 0.32, 0.68, 0.18, 0.82, 0.42, 0.58];
+
+        const makeRect = (lx, ly, rw) => ({
+            left: lx - rw / 2 - 3,
+            right: lx + rw / 2 + 3,
+            top: ly - pillH / 2 - 3,
+            bottom: ly + pillH / 2 + 3,
+        });
+
+        const horizSegs = [];
+        const vertSegs = [];
         if (geom.cleanPts && geom.cleanPts.length >= 2) {
-            const horizSegs = [];
             for (let i = 0; i < geom.cleanPts.length - 1; i++) {
                 const p0 = geom.cleanPts[i];
                 const p1 = geom.cleanPts[i + 1];
                 const dx = Math.abs(p1.x - p0.x);
                 const dy = Math.abs(p1.y - p0.y);
                 const len = Math.hypot(dx, dy);
-                if (dx >= dy && len >= 26) {
-                    horizSegs.push({ p0, p1, len });
-                }
-            }
-            horizSegs.sort((u, v) => v.len - u.len);
-            for (const s of horizSegs) {
-                const sy = (s.p0.y + s.p1.y) / 2;
-                const segMinX = Math.min(s.p0.x, s.p1.x);
-                const segMaxX = Math.max(s.p0.x, s.p1.x);
-                const blockers = boxes
-                    .filter((b) => b.top <= sy + 20 && b.bottom >= sy - 20 && b.right > segMinX && b.left < segMaxX)
-                    .sort((a, b) => a.left - b.left);
-                let curX = segMinX;
-                for (const b of blockers) {
-                    if (b.left - curX >= 26) {
-                        candidates.push({ x: (curX + b.left) / 2, y: sy, vertical: false, segMinX: curX, segMaxX: b.left });
-                    }
-                    curX = Math.max(curX, b.right);
-                }
-                if (blockers.length > 0 && segMaxX - curX >= 26) {
-                    candidates.push({ x: (curX + segMaxX) / 2, y: sy, vertical: false, segMinX: curX, segMaxX });
-                }
-                for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.16, 0.84]) {
-                    candidates.push({
-                        x: s.p0.x + (s.p1.x - s.p0.x) * t,
-                        y: s.p0.y + (s.p1.y - s.p0.y) * t,
-                        vertical: false,
-                        segMinX,
-                        segMaxX,
+                if (len < 20) continue;
+                if (dx >= dy) {
+                    horizSegs.push({
+                        p0, p1, len,
+                        y: (p0.y + p1.y) / 2,
+                        minX: Math.min(p0.x, p1.x),
+                        maxX: Math.max(p0.x, p1.x),
+                    });
+                } else {
+                    vertSegs.push({
+                        p0, p1, len,
+                        x: (p0.x + p1.x) / 2,
+                        minY: Math.min(p0.y, p1.y),
+                        maxY: Math.max(p0.y, p1.y),
                     });
                 }
             }
-            for (const f of [0.5, 0.42, 0.58, 0.34, 0.66, 0.25, 0.75, 0.16, 0.84]) {
-                candidates.push(samplePolylineAtFraction(geom.cleanPts, f));
-            }
-        } else {
-            candidates.push(geom.mid || { x: 0, y: 0, vertical: false });
+            horizSegs.sort((u, v) => v.len - u.len);
+            vertSegs.sort((u, v) => v.len - u.len);
         }
 
-        const makeRect = (lx, ly, rw) => ({
-            left: lx - rw / 2 - 3,
-            right: lx + rw / 2 + 3,
-            top: ly - pillH / 2 - 2,
-            bottom: ly + pillH / 2 + 2,
-        });
-
-        const offsetsForPt = (pt) => (
-            pt.vertical
-                ? [
-                    { x: pt.x, y: pt.y, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
-                    { x: pt.x + desiredW / 2 + 8, y: pt.y, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
-                    { x: pt.x - desiredW / 2 - 8, y: pt.y, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
-                ]
-                : [
-                    { x: pt.x, y: pt.y - 8.5, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
-                    { x: pt.x, y: pt.y + 9.5, segMinX: pt.segMinX, segMaxX: pt.segMaxX },
-                ]
-        );
-
+        // Build ordered candidate list:
+        // Tier A: centered right on horizontal wire (offset 0) across staggered t — cascades cleanly on parallel bundles!
+        // Tier B: above/below horizontal wire (±9px) across staggered t
+        // Tier C: centered & side-offset on vertical segments
         const tested = [];
-        for (const pt of candidates) {
-            for (const pos of offsetsForPt(pt)) {
-                tested.push({ ...pos, rect: makeRect(pos.x, pos.y, desiredW) });
+        const addCand = (x, y, segMinX, segMaxX) => {
+            tested.push({ x, y, segMinX, segMaxX, rect: makeRect(x, y, desiredW) });
+        };
+
+        for (const dy of [0, -9, 9.5, -16, 16.5, -23, 23.5]) {
+            for (const s of horizSegs) {
+                const edgeInset = Math.min(s.len * 0.16, Math.max(6, desiredW * 0.35));
+                const xLo = s.minX + edgeInset;
+                const xHi = s.maxX - edgeInset;
+                for (const t of T_FRACS) {
+                    const rawX = s.minX + s.len * t;
+                    const cx = xHi >= xLo ? Math.max(xLo, Math.min(xHi, rawX)) : (s.minX + s.maxX) / 2;
+                    addCand(cx, s.y + dy, s.minX, s.maxX);
+                }
             }
         }
 
-        const placed = placedRects || [];
+        for (const s of vertSegs) {
+            for (const dx of [0, desiredW / 2 + 6, -(desiredW / 2 + 6)]) {
+                for (const t of V_FRACS) {
+                    const cy = s.minY + s.len * t;
+                    addCand(s.x + dx, cy, -Infinity, Infinity);
+                }
+            }
+        }
 
-        // Pass 1: full desiredW avoiding both existing wire labels and boxes
-        for (const cand of tested) {
-            if (!placed.some((r) => rectsOverlap(cand.rect, r)) && !boxes.some((r) => rectsOverlap(cand.rect, r))) {
+        if (tested.length === 0) {
+            const mid = geom.mid || { x: 0, y: 0 };
+            addCand(mid.x, mid.y, -Infinity, Infinity);
+            addCand(mid.x, mid.y - 9, -Infinity, Infinity);
+            addCand(mid.x, mid.y + 9.5, -Infinity, Infinity);
+        }
+
+        const hitsAny = (rect, list) => {
+            for (let i = 0; i < list.length; i++) {
+                if (rectsOverlap(rect, list[i])) return true;
+            }
+            return false;
+        };
+
+        // Pass 1: full desiredW with ZERO overlap against placed labels, boxes, and shield ovals
+        for (let i = 0; i < tested.length; i++) {
+            const cand = tested[i];
+            if (!hitsAny(cand.rect, placed) && !hitsAny(cand.rect, hardObs)) {
                 return { x: cand.x, y: cand.y, rotate: 0, width: desiredW, rect: cand.rect, truncated: false, hidden: false };
             }
         }
 
-        // Helper: fit/shrink pill into obstacle-free horizontal corridor at pos.y
+        // Helper: fit/shrink pill cleanly inside obstacle-free horizontal corridor at pos.y
         const fitCandidate = (pos, obstacles) => {
-            const bandTop = pos.y - pillH / 2 - 2;
-            const bandBot = pos.y + pillH / 2 + 2;
-            const inBand = obstacles.filter((r) => r.bottom >= bandTop && r.top <= bandBot);
-            if (inBand.some((r) => pos.x >= r.left && pos.x <= r.right)) return null;
-
+            const bandTop = pos.y - pillH / 2 - 3;
+            const bandBot = pos.y + pillH / 2 + 3;
             let leftBound = -Infinity;
             let rightBound = Infinity;
-            for (const r of inBand) {
-                if (r.right <= pos.x) leftBound = Math.max(leftBound, r.right);
-                if (r.left >= pos.x) rightBound = Math.min(rightBound, r.left);
+            for (let i = 0; i < obstacles.length; i++) {
+                const r = obstacles[i];
+                if (r.bottom < bandTop || r.top > bandBot) continue;
+                if (pos.x >= r.left && pos.x <= r.right) return null;
+                if (r.right <= pos.x && r.right > leftBound) leftBound = r.right;
+                if (r.left >= pos.x && r.left < rightBound) rightBound = r.left;
             }
             const corridorL = leftBound === -Infinity
-                ? (Number.isFinite(pos.segMinX) ? pos.segMinX - 10 : pos.x - desiredW / 2 - 4)
+                ? (Number.isFinite(pos.segMinX) ? pos.segMinX - 8 : pos.x - desiredW / 2 - 4)
                 : leftBound + 3;
             const corridorR = rightBound === Infinity
-                ? (Number.isFinite(pos.segMaxX) ? pos.segMaxX + 10 : pos.x + desiredW / 2 + 4)
+                ? (Number.isFinite(pos.segMaxX) ? pos.segMaxX + 8 : pos.x + desiredW / 2 + 4)
                 : rightBound - 3;
             const availW = Math.min(desiredW, Math.floor(corridorR - corridorL));
-            if (availW < 24) return null;
+            if (availW < 26) return null;
 
             const cx = Math.max(corridorL + availW / 2, Math.min(corridorR - availW / 2, pos.x));
             const rect = makeRect(cx, pos.y, availW);
-            if (obstacles.some((r) => rectsOverlap(rect, r))) return null;
+            if (hitsAny(rect, obstacles)) return null;
             return { x: cx, y: pos.y, rotate: 0, width: availW, rect, truncated: availW < desiredW, hidden: false };
         };
 
-        const nudgedList = [...tested];
-        if (tested[0]) {
-            for (const dy of [15, -15, 30, -30]) {
-                nudgedList.push({ ...tested[0], y: tested[0].y + dy });
+        // Pass 2: shrink/shift avoiding placed labels, boxes, AND shield ovals (ZERO overlaps)
+        const allObs = [...hardObs, ...placed];
+        let bestZero = null;
+        const maxFitCands = Math.min(tested.length, 72);
+        for (let ci = 0; ci < maxFitCands; ci++) {
+            const fit = fitCandidate(tested[ci], allObs);
+            if (fit && (!bestZero || fit.width > bestZero.width)) {
+                bestZero = fit;
+                if (bestZero.width >= desiredW - 2) break;
             }
         }
+        if (bestZero) return bestZero;
 
-        // Pass 2: shrink/shift avoiding both boxes (hard) and existing wire labels
-        const bothObs = [...boxes, ...placed];
-        let bestBoth = null;
-        const maxCands = Math.min(nudgedList.length, 18);
-        for (let ci = 0; ci < maxCands; ci++) {
-            const fit = fitCandidate(nudgedList[ci], bothObs);
-            if (fit && (!bestBoth || fit.width > bestBoth.width)) {
-                bestBoth = fit;
-                if (bestBoth.width >= desiredW - 2) break;
+        // Pass 3: if wire runs completely through a shield badge area, relax ONLY shield margin
+        // while still strictly guaranteeing ZERO label-on-label and ZERO label-on-box overlap
+        if (shields.length > 0) {
+            for (let i = 0; i < tested.length; i++) {
+                const cand = tested[i];
+                if (!hitsAny(cand.rect, placed) && !hitsAny(cand.rect, boxes)) {
+                    return { x: cand.x, y: cand.y, rotate: 0, width: desiredW, rect: cand.rect, truncated: false, hidden: false };
+                }
             }
-        }
-        if (bestBoth) return bestBoth;
-
-        // Pass 3: dense bundle fallback — strictly outside all boxes
-        let bestBoxFree = null;
-        for (let ci = 0; ci < maxCands; ci++) {
-            const fit = fitCandidate(nudgedList[ci], boxes);
-            if (fit && (!bestBoxFree || fit.width > bestBoxFree.width)) {
-                bestBoxFree = fit;
-                if (bestBoxFree.width >= desiredW - 2) break;
+            const boxesAndPlaced = [...boxes, ...placed];
+            let bestNoShield = null;
+            for (let ci = 0; ci < maxFitCands; ci++) {
+                const fit = fitCandidate(tested[ci], boxesAndPlaced);
+                if (fit && (!bestNoShield || fit.width > bestNoShield.width)) {
+                    bestNoShield = fit;
+                    if (bestNoShield.width >= desiredW - 2) break;
+                }
             }
+            if (bestNoShield) return bestNoShield;
         }
-        if (bestBoxFree) return bestBoxFree;
 
-        // Pass 4: zero box-free room along wire — suppress resting label rather than overlapping a box
+        // Pass 4: zero non-overlapping room along this tight corridor — suppress resting label cleanly
+        // rather than painting one label on top of another (hover/select still reveals full wire info).
         const fallback = tested[0] || { x: 0, y: 0 };
         return { x: fallback.x, y: fallback.y, rotate: 0, width: 0, rect: null, truncated: true, hidden: true };
     }
@@ -5071,10 +5230,11 @@
                     "data-conn-box-id": box.id,
                 }, [document.createTextNode(formatConnectorDisplayLabel(conn))]));
                 const isFemaleConn = normalizeConnGender(conn.gender) === "female";
+                const hideUnpopForBox = shouldHideUnpopulatedPinsForBox(box);
                 for (const item of layout.pinCoords) {
                     const key = pinKey(box.id, conn.id, item.pin.id);
                     const wireCount = state.pinWireCounts.get(key) || 0;
-                    if (state.hideUnpopulatedPins && wireCount === 0) continue;
+                    if (hideUnpopForBox && wireCount === 0) continue;
                     const pinGroup = svgEl("g", { class: "cad-pin-item" });
 
                     pinGroup.appendChild(svgEl("circle", {
@@ -5101,6 +5261,15 @@
                                 "stroke-dasharray": "4 4",
                             }));
                         }
+                        pinGroup.appendChild(svgEl("circle", {
+                            class: "cad-pin-outer-outline",
+                            cx: item.x, cy: item.y, r: 7.3,
+                        }));
+                    } else {
+                        pinGroup.appendChild(svgEl("circle", {
+                            class: "cad-pin-outer-outline cad-pin-outer-plain",
+                            cx: item.x, cy: item.y, r: 6.15,
+                        }));
                     }
                     const pinNumText = String(item.pin.number ?? "");
                     const pinFontSize = pinNumText.length >= 3 ? "6px" : null;
@@ -5123,14 +5292,11 @@
 
                 if (page.showAllPinLabels && (conn.side === "left" || conn.side === "right") && !layout.horizontal && !layout.isCircular) {
                     const hasOtherSideConns = box.connectors.some((oc) => oc.side === (conn.side === "left" ? "right" : "left"));
-                    const isMultiRow =
-                        (conn.layout === "dual-dsub" && (conn.pins || []).length > 6) ||
-                        (conn.layout === "dual-grid" && (conn.pins || []).length >= 2) ||
-                        (conn.layout === "triple-dsub" && (conn.pins || []).length >= 3);
+                    const isMultiRow = Boolean(layout.isMultiRow);
                     const labeled = layout.pinCoords
                         .filter((it) => {
                             if (!it.pin.label || !it.pin.label.trim()) return false;
-                            if (state.hideUnpopulatedPins) {
+                            if (hideUnpopForBox) {
                                 const pKey = pinKey(box.id, conn.id, it.pin.id);
                                 if ((state.pinWireCounts.get(pKey) || 0) === 0) return false;
                             }
@@ -5141,7 +5307,7 @@
                     if (labeled.length > 0) {
                         const boxBotReserve = (box.connectors || [])
                             .filter((oc) => (oc.side || "bottom") === "bottom")
-                            .reduce((m, oc) => Math.max(m, measureConnector(oc).ch + 20), 0);
+                            .reduce((m, oc) => Math.max(m, measureConnector(oc, box).ch + 20), 0);
                         let minLabelY = box.y + HEADER_H + 10;
                         let maxLabelY = box.y + box.height - (boxBotReserve > 0 ? boxBotReserve + 10 : 8);
                         if (conn.side !== "top") {
@@ -5228,17 +5394,25 @@
                                 const pKey = pinKey(box.id, conn.id, item.pin.id);
                                 const hasWire = (state.pinWireCounts.get(pKey) || 0) > 0;
                                 const wireCls = hasWire ? " has-wire" : "";
-                                const pinY = item.y;
+                                const pinColor = normalizeHexColor(item.pin.color);
+                                // Separate leader anchor dots for same-Y multi-column pins (e.g. dual-grid Pin 1 & Pin 6)
+                                let anchorY = item.y;
+                                const sameYPrev = idx > 0 && Math.abs(visibleLabeled[idx - 1].y - item.y) < 1.0;
+                                const sameYNext = idx < visibleLabeled.length - 1 && Math.abs(visibleLabeled[idx + 1].y - item.y) < 1.0;
+                                if (sameYNext && !sameYPrev) anchorY = item.y - 3.8;
+                                else if (sameYPrev && !sameYNext) anchorY = item.y + 3.8;
+                                else if (sameYPrev && sameYNext) anchorY = item.y;
                                 const labelMidY = actualY - 2.5;
                                 g.appendChild(svgEl("circle", {
                                     class: `cad-pin-leader-dot${wireCls}`,
                                     cx: edgeX.toFixed(1),
-                                    cy: pinY.toFixed(1),
-                                    r: 1.6,
+                                    cy: anchorY.toFixed(1),
+                                    r: 1.9,
+                                    ...(pinColor ? { fill: pinColor, opacity: "0.95" } : {}),
                                 }));
                                 g.appendChild(svgEl("path", {
                                     class: `cad-pin-leader${wireCls}`,
-                                    d: `M ${edgeX.toFixed(1)} ${pinY.toFixed(1)} L ${(edgeX + dir * 4).toFixed(1)} ${pinY.toFixed(1)} L ${(tx - dir * 5).toFixed(1)} ${labelMidY.toFixed(1)} L ${(tx - dir * 2).toFixed(1)} ${labelMidY.toFixed(1)}`,
+                                    d: `M ${edgeX.toFixed(1)} ${anchorY.toFixed(1)} L ${(edgeX + dir * 4.5).toFixed(1)} ${anchorY.toFixed(1)} L ${(tx - dir * 5).toFixed(1)} ${labelMidY.toFixed(1)} L ${(tx - dir * 2).toFixed(1)} ${labelMidY.toFixed(1)}`,
                                 }));
                             }
 
@@ -5379,11 +5553,52 @@
         renderAll();
     }
 
+    function shouldHideUnpopulatedPinsForBox(box) {
+        return Boolean(state.hideUnpopulatedPins || (box && box.hideUnpopulatedPins));
+    }
+
     function setHideUnpopulatedPins(enabled) {
         state.hideUnpopulatedPins = Boolean(enabled);
         try {
             localStorage.setItem("sw_hide_unpopulated_pins", state.hideUnpopulatedPins ? "1" : "0");
         } catch (_) {}
+        const page = activePage();
+        if (page && page.schematicPinList) {
+            recomputePagePinIndex(page);
+            for (const box of page.boxes || []) {
+                if (!Number.isFinite(box._preSchematicH)) box._preSchematicH = box.height;
+                ensureBoxFitsConnectors(box, { shrinkToFit: Boolean(state.hideUnpopulatedPins || box.hideUnpopulatedPins) });
+            }
+            invalidatePageRouteCache(page.id);
+        }
+        renderAll();
+    }
+
+    function toggleSchematicPinList(page) {
+        if (!page || !canEdit()) return;
+        pushUndo();
+        const next = !Boolean(page.schematicPinList);
+        page.schematicPinList = next;
+        recomputePagePinIndex(page);
+        for (const box of page.boxes || []) {
+            if (next) {
+                if (!Number.isFinite(box._preSchematicW)) box._preSchematicW = box.width;
+                if (!Number.isFinite(box._preSchematicH)) box._preSchematicH = box.height;
+                ensureBoxFitsConnectors(box, { shrinkToFit: shouldHideUnpopulatedPinsForBox(box) });
+            } else {
+                if (Number.isFinite(box._preSchematicW)) {
+                    box.width = box._preSchematicW;
+                    delete box._preSchematicW;
+                }
+                if (Number.isFinite(box._preSchematicH)) {
+                    box.height = box._preSchematicH;
+                    delete box._preSchematicH;
+                }
+                ensureBoxFitsConnectors(box);
+            }
+        }
+        invalidatePageRouteCache(page.id);
+        markDirty(true);
         renderAll();
     }
 
@@ -5419,7 +5634,7 @@
         return null;
     }
 
-    function createWireElement(page, wire, placedRects, boxRects, focusedWireIds = null) {
+    function createWireElement(page, wire, placedRects, boxRects, focusedWireIds = null, shieldRects = null) {
         const geom = computeWireGeometry(page, wire);
         if (!geom) return null;
         const isPrimarySel = state.selection && state.selection.type === "wire" && state.selection.id === wire.id;
@@ -5434,6 +5649,9 @@
             class: `cad-wire-group ${isSel ? "selected" : ""} ${isGroupHighlight ? "group-highlight" : ""} ${isDimmed ? "dimmed" : ""}`,
             "data-wire-id": wire.id,
         });
+
+        const wireW = isSel ? 3 : 2.1;
+        const wireColor = wire.color || "#334155";
 
         const halo = svgEl("path", { class: "cad-wire-halo", d: geom.d, fill: "none" });
         g.appendChild(halo);
@@ -5451,12 +5669,31 @@
             g.appendChild(braid);
         }
 
+        const sepHalo = svgEl("path", {
+            class: "cad-wire-sep-halo",
+            d: geom.d,
+            fill: "none",
+            "stroke-width": (wireW + 2.2).toFixed(1),
+        });
+        g.appendChild(sepHalo);
+
+        let casing = null;
+        if (isLightWireColor(wireColor)) {
+            casing = svgEl("path", {
+                class: "cad-wire-casing",
+                d: geom.d,
+                fill: "none",
+                "stroke-width": (wireW + 0.9).toFixed(1),
+            });
+            g.appendChild(casing);
+        }
+
         const base = svgEl("path", {
             class: "cad-wire-path",
             d: geom.d,
             fill: "none",
-            stroke: wire.color || "#334155",
-            "stroke-width": isSel ? 3 : 2.1,
+            stroke: wireColor,
+            "stroke-width": wireW,
         });
         if (wire.dashed && !wire.stripeColor) {
             base.setAttribute("stroke-dasharray", "6 4");
@@ -5484,17 +5721,18 @@
         });
         g.appendChild(hit);
 
-        const availPx = Math.max(46, Math.min(156, (geom.totalLen || 120) * 0.72));
-        const maxChars = Math.max(10, Math.floor((availPx - 12) / 5.5));
+        const charPx = state._drawingRenderOpts ? 6.0 : 5.7;
+        const availPx = Math.max(46, Math.min(180, (geom.totalLen || 120) * 0.72));
+        const maxChars = Math.max(10, Math.floor((availPx - 12) / charPx));
         const fullText = computeAutoWireLabel(page, wire);
         let displayText = computeCompactWireLabel(page, wire, maxChars);
         const detailText = computeWireHoverDetail(page, wire);
-        const desiredW = Math.max(40, displayText.length * 5.5 + 12);
+        const desiredW = Math.max(38, Math.ceil(displayText.length * charPx + 12));
         let lw = desiredW;
         const lh = 14;
         const labelVisible = isWireLabelVisible(page, wire);
         const placement = labelVisible
-            ? computeWireLabelPlacement(geom, desiredW, lh, placedRects, boxRects)
+            ? computeWireLabelPlacement(geom, desiredW, lh, placedRects, boxRects, shieldRects)
             : { x: geom.mid?.x || 0, y: geom.mid?.y || 0, rotate: 0, width: 0, rect: null, hidden: true };
 
         let labelNode = null;
@@ -5502,16 +5740,16 @@
         let labelText = null;
         if (labelVisible && !placement.hidden) {
             if (placement.width < desiredW) {
-                const fitChars = Math.max(3, Math.floor((placement.width - 10) / 5.5));
+                const fitChars = Math.max(3, Math.floor((placement.width - 10) / charPx));
                 displayText = computeCompactWireLabel(page, wire, fitChars);
-                lw = Math.min(placement.width, Math.max(24, displayText.length * 5.5 + 10));
+                lw = Math.min(placement.width, Math.max(24, Math.ceil(displayText.length * charPx + 10)));
             }
             if (placedRects && placement.rect) {
                 placedRects.push({
                     left: placement.x - lw / 2 - 3,
                     right: placement.x + lw / 2 + 3,
-                    top: placement.y - lh / 2 - 2,
-                    bottom: placement.y + lh / 2 + 2,
+                    top: placement.y - lh / 2 - 3,
+                    bottom: placement.y + lh / 2 + 3,
                 });
             }
             const labelFill = state._drawingRenderOpts
@@ -5564,6 +5802,8 @@
             base,
             stripe,
             halo,
+            sepHalo,
+            casing,
             braid,
             segGroup,
             wpGroup,
@@ -5594,11 +5834,25 @@
             top: b.y - 4,
             bottom: b.y + b.height + 4,
         }));
+        const shieldRects = [];
+        for (const group of page.wireGroups || []) {
+            const vis = computeWireGroupVisual(page, group);
+            if (!vis) continue;
+            const drainExtraB = (group.shielded && vis.axis === "H") ? 22 : 6;
+            const drainExtraR = (group.shielded && vis.axis !== "H") ? 22 : 6;
+            const badgeExtraT = group.label ? 18 : 4;
+            shieldRects.push({
+                left: vis.x - 4,
+                right: vis.x + vis.width + drainExtraR,
+                top: vis.y - badgeExtraT,
+                bottom: vis.y + vis.height + drainExtraB,
+            });
+        }
         const focusedWireIds = computeFocusedWireIds(page);
         const wireNodes = [];
         const labelNodes = [];
         for (const wire of page.wires || []) {
-            const built = createWireElement(page, wire, placedRects, boxRects, focusedWireIds);
+            const built = createWireElement(page, wire, placedRects, boxRects, focusedWireIds, shieldRects);
             if (!built) continue;
             wireNodes.push(built.wireNode);
             if (built.labelNode) labelNodes.push(built.labelNode);
@@ -6118,6 +6372,8 @@
         dom.hit.setAttribute("d", geom.d);
         dom.base.setAttribute("d", geom.d);
         dom.halo.setAttribute("d", geom.d);
+        if (dom.sepHalo) dom.sepHalo.setAttribute("d", geom.d);
+        if (dom.casing) dom.casing.setAttribute("d", geom.d);
         if (dom.stripe) dom.stripe.setAttribute("d", geom.d);
         if (dom.braid) dom.braid.setAttribute("d", geom.d);
         dom.cleanPts = geom.cleanPts || null;
@@ -10090,6 +10346,7 @@
         const wl = document.getElementById("toggleWireLabelsBtn");
         const pl = document.getElementById("togglePinLabelsBtn");
         const hup = document.getElementById("toggleHideUnpopulatedPinsBtn");
+        const spl = document.getElementById("toggleSchematicPinListBtn");
         const dw = document.getElementById("toggleDimWiresBtn");
         const lpMenu = document.getElementById("toggleLockPositionsBtn");
         const lpBtn = document.getElementById("lockPositionsBtn");
@@ -10110,6 +10367,7 @@
         syncCheckBtn(wl, Boolean(page.showAllWireLabels));
         syncCheckBtn(pl, Boolean(page.showAllPinLabels));
         syncCheckBtn(hup, Boolean(state.hideUnpopulatedPins));
+        syncCheckBtn(spl, Boolean(page.schematicPinList));
         syncCheckBtn(dw, Boolean(state.dimUnselectedWires));
         syncCheckBtn(lpMenu, Boolean(state.lockPositions));
         document.body.classList.toggle("positions-locked", Boolean(state.lockPositions) && !IS_READ_ONLY_VIEWER);
@@ -13051,6 +13309,39 @@
                             },
                         })
                     )),
+                    domEl("label", {
+                        className: "cad-check-label",
+                        style: { marginTop: "0.15rem" },
+                        title: "Hide unwired pins and pin labels on this box only (also respected in Engineering Drawing exports)",
+                    }, [
+                        domEl("input", {
+                            type: "checkbox",
+                            id: "inspBoxHideUnpopulated",
+                            checked: Boolean(box.hideUnpopulatedPins),
+                            disabled,
+                            onChange: (e) => {
+                                if (!canEdit()) return;
+                                pushUndo();
+                                box.hideUnpopulatedPins = Boolean(e.target.checked);
+                                if (page.schematicPinList) {
+                                    if (!Number.isFinite(box._preSchematicH)) box._preSchematicH = box.height;
+                                    recomputePagePinIndex(page);
+                                    ensureBoxFitsConnectors(box, { shrinkToFit: shouldHideUnpopulatedPinsForBox(box) });
+                                    invalidatePageRouteCache(page.id);
+                                }
+                                markDirty(true);
+                                renderAll();
+                            },
+                        }),
+                        domEl("span", { textContent: "◌ Hide Unpopulated Pins (This Box)" }),
+                    ]),
+                    state.hideUnpopulatedPins
+                        ? domEl("p", {
+                              className: "cad-micro-note",
+                              style: { margin: "0" },
+                              textContent: "Sheet-wide View → Hide Unpopulated Pins is currently ON for all boxes.",
+                          })
+                        : null,
                     domEl("div", { className: "cad-row-inline" }, [
                         domEl("button", {
                             type: "button",
@@ -13873,7 +14164,7 @@
 
         for (const [k, pinfo] of state.pinPositions.entries()) {
             if (endpointKey(dragObj.fromEp) === k) continue;
-            if (state.hideUnpopulatedPins && (state.pinWireCounts.get(k) || 0) === 0) continue;
+            if (shouldHideUnpopulatedPinsForBox(pinfo.box) && (state.pinWireCounts.get(k) || 0) === 0) continue;
             const d = Math.hypot(pinfo.x - worldPt.x, pinfo.y - worldPt.y);
             if (d < bestD) {
                 bestD = d;
@@ -14144,6 +14435,86 @@
         const wrapRect = wrap.getBoundingClientRect();
         const menuW = menu.offsetWidth || 210;
         const menuH = menu.offsetHeight || 200;
+        const x = Math.max(8, Math.min(wrapRect.width - menuW - 8, clientX - wrapRect.left));
+        const y = Math.max(8, Math.min(wrapRect.height - menuH - 8, clientY - wrapRect.top));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+    }
+
+    function openBoxMenu(page, box, clientX, clientY) {
+        const menu = document.getElementById("connContextMenu");
+        const wrap = menu ? menu.parentElement : null;
+        if (!menu || !wrap) return;
+
+        const disabled = !canEdit();
+        const isHidden = Boolean(box.hideUnpopulatedPins);
+        menu.replaceChildren(
+            domEl("div", { className: "cad-ctx-header", textContent: box.label || "Box" }),
+            domEl("button", {
+                type: "button",
+                className: `cad-ctx-item${isHidden ? " active" : ""}`,
+                disabled,
+                textContent: isHidden ? "✓ Hide Unpopulated Pins" : "◌ Hide Unpopulated Pins",
+                onClick: () => {
+                    if (!canEdit()) return;
+                    closeConnectorMenu();
+                    pushUndo();
+                    box.hideUnpopulatedPins = !box.hideUnpopulatedPins;
+                    if (page.schematicPinList) {
+                        if (!Number.isFinite(box._preSchematicH)) box._preSchematicH = box.height;
+                        recomputePagePinIndex(page);
+                        ensureBoxFitsConnectors(box, { shrinkToFit: shouldHideUnpopulatedPinsForBox(box) });
+                        invalidatePageRouteCache(page.id);
+                    }
+                    markDirty(true);
+                    renderAll();
+                },
+            }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item",
+                disabled,
+                textContent: "⧉ Duplicate Box",
+                onClick: () => {
+                    if (!canEdit()) return;
+                    closeConnectorMenu();
+                    pushUndo();
+                    const copy = clone(box);
+                    copy.id = uid("box");
+                    const pos = findNonOverlappingBoxPosition(page, box);
+                    copy.x = pos.x;
+                    copy.y = pos.y;
+                    copy.label = `${box.label} Copy`;
+                    (copy.connectors || []).forEach((c) => {
+                        c.id = uid("conn");
+                        (c.pins || []).forEach((p) => { p.id = uid("pin"); });
+                    });
+                    page.boxes.push(copy);
+                    state.selection = { type: "box", id: copy.id };
+                    markDirty(true);
+                    renderAll();
+                },
+            }),
+            domEl("div", { className: "cad-ctx-divider" }),
+            domEl("button", {
+                type: "button",
+                className: "cad-ctx-item danger",
+                disabled,
+                textContent: "🗑 Delete Box",
+                onClick: () => {
+                    if (!canEdit()) return;
+                    closeConnectorMenu();
+                    state.selection = { type: "box", id: box.id };
+                    state.multiSelectedIds.clear();
+                    deleteSelection();
+                },
+            })
+        );
+
+        menu.hidden = false;
+        const wrapRect = wrap.getBoundingClientRect();
+        const menuW = menu.offsetWidth || 205;
+        const menuH = menu.offsetHeight || 135;
         const x = Math.max(8, Math.min(wrapRect.width - menuW - 8, clientX - wrapRect.left));
         const y = Math.max(8, Math.min(wrapRect.height - menuH - 8, clientY - wrapRect.top));
         menu.style.left = `${x}px`;
@@ -14874,6 +15245,22 @@
                     state.multiSelectedIds.clear();
                     renderAll();
                     openNoteMenu(page, note, clientX, clientY);
+                    return true;
+                }
+            }
+
+            const boxTarget = targetEl.closest ? targetEl.closest("[data-box-id], [data-pins-box-id]") : null;
+            if (boxTarget) {
+                const bid = boxTarget.getAttribute("data-box-id") || boxTarget.getAttribute("data-pins-box-id");
+                const page = activePage();
+                const box = (page?.boxes || []).find((b) => b.id === bid);
+                if (page && box) {
+                    state.drag = null;
+                    state.selection = { type: "box", id: box.id };
+                    state.selectedConnector = null;
+                    state.multiSelectedIds.clear();
+                    renderAll();
+                    openBoxMenu(page, box, clientX, clientY);
                     return true;
                 }
             }
@@ -16296,6 +16683,8 @@
                 ".cad-conn-label{fill:#0f172a;font-family:sans-serif;font-size:9.5px;font-weight:700;paint-order:stroke;stroke:#ffffff;stroke-width:3.5px;stroke-linejoin:round;}" +
                 ".cad-pin-circle{fill:#ffffff;stroke:#334155;stroke-width:1.5;}" +
                 ".cad-pin-circle.has-wire{fill:#bae6fd;stroke:#0284c7;}" +
+                ".cad-pin-outer-outline{fill:none;stroke:rgba(15,23,42,0.75);stroke-width:0.8;}" +
+                ".cad-pin-outer-plain{stroke:rgba(15,23,42,0.45);stroke-width:0.7;}" +
                 ".cad-pin-num{fill:#0f172a;font-family:monospace;font-size:7.5px;font-weight:700;}" +
                 ".cad-pin-inline-lbl{fill:#475569;font-family:sans-serif;font-size:8px;font-weight:500;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round;}" +
                 ".cad-pin-inline-num{fill:#0f172a;font-weight:700;}" +
@@ -16304,6 +16693,8 @@
                 ".cad-pin-leader-dot{fill:#64748b;opacity:0.58;}" +
                 ".cad-pin-leader-dot.has-wire{fill:#0284c7;opacity:0.85;}" +
                 ".cad-wire-path{fill:none;stroke-linecap:round;stroke-linejoin:round;}" +
+                ".cad-wire-sep-halo{fill:none;stroke:#ffffff;stroke-opacity:0.88;stroke-linecap:round;stroke-linejoin:round;}" +
+                ".cad-wire-casing{fill:none;stroke:#334155;stroke-opacity:0.58;stroke-linecap:round;stroke-linejoin:round;}" +
                 ".cad-wire-halo{fill:none;stroke:none;}" +
                 ".cad-wire-group-ring{fill:rgba(148,163,184,0.12);stroke:#64748b;stroke-width:1.4;}" +
                 ".cad-wire-group-ring.shielded{fill:rgba(148,163,184,0.16);stroke:#475569;stroke-width:1.7;stroke-dasharray:4 2.5;}" +
@@ -16436,11 +16827,20 @@
         ];
     }
 
+    const LIGHT_WIRE_CASING_HEXES = new Set([
+        "#ffffff", "#f8fafc", "#f1f5f9", "#e2e8f0", "#cbd5e1", "#94a3b8",
+        "#eab308", "#facc15", "#fde047", "#ca8a04",
+        "#06b6d4", "#22d3ee",
+    ]);
+
     function isLightWireColor(hex) {
-        const rgb = parseHexRgb(hex);
+        const clean = normalizeHexColor(hex);
+        if (!clean) return false;
+        if (LIGHT_WIRE_CASING_HEXES.has(clean)) return true;
+        const rgb = parseHexRgb(clean);
         if (!rgb) return false;
         const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-        return lum > 0.72;
+        return lum > 0.60;
     }
 
     function getAviationColorInfo(hex) {
@@ -16523,6 +16923,12 @@
             showLegend: saved.showLegend !== false,
             showWireSpecs: saved.showWireSpecs !== false,
             showSchedule: saved.showSchedule !== false,
+            hideUnconnectedPins: typeof saved.hideUnconnectedPins === "boolean"
+                ? saved.hideUnconnectedPins
+                : Boolean(state.hideUnpopulatedPins),
+            singleColumnConnectors: typeof saved.singleColumnConnectors === "boolean"
+                ? saved.singleColumnConnectors
+                : Boolean(activePage()?.schematicPinList),
             title: typeof saved.title === "string" && saved.title.trim()
                 ? saved.title
                 : (state.project?.name || "Avionics Wiring Schematic"),
@@ -16554,6 +16960,8 @@
             revision: opts.revision,
             drawingNumber: opts.drawingNumber,
             notes: opts.notes,
+            hideUnconnectedPins: Boolean(opts.hideUnconnectedPins),
+            singleColumnConnectors: Boolean(opts.singleColumnConnectors),
         };
         const prev = state.project.settings.drawing || {};
         const changed = Object.keys(next).some((k) => prev[k] !== next[k]);
@@ -16589,20 +16997,38 @@
         ];
     }
 
-    function collectSheetScheduleRows(page) {
+    function buildConnectedPinKeySet(page) {
+        const connected = new Set();
+        for (const w of page?.wires || []) {
+            if (w.from && w.from.type === "pin") {
+                connected.add(pinKey(w.from.boxId, w.from.connectorId, w.from.pinId));
+            }
+            if (w.to && w.to.type === "pin") {
+                connected.add(pinKey(w.to.boxId, w.to.connectorId, w.to.pinId));
+            }
+        }
+        return connected;
+    }
+
+    function collectSheetScheduleRows(page, connectedPinKeys = null, hideUnconnectedPins = false) {
         const rows = [];
         for (const box of page.boxes || []) {
             const conns = box.connectors || [];
-            const connLabels = conns
-                .map((c) => (c.label || "").trim())
-                .filter(Boolean);
+            const hideForBox = Boolean(hideUnconnectedPins || box.hideUnpopulatedPins);
+            const connLabels = [];
             const breakers = [];
             const seenB = new Set();
             let pinCount = 0;
             for (const c of conns) {
                 const pins = c.pins || [];
-                pinCount += pins.length;
-                for (const p of pins) {
+                const activePins = hideForBox && connectedPinKeys
+                    ? pins.filter((p) => connectedPinKeys.has(pinKey(box.id, c.id, p.id)))
+                    : pins;
+                if (hideForBox && activePins.length === 0) continue;
+                const cLbl = (c.label || "").trim();
+                if (cLbl) connLabels.push(cLbl);
+                pinCount += activePins.length;
+                for (const p of activePins) {
                     const brk = String(p.breaker || "").trim();
                     if (brk && !seenB.has(brk.toUpperCase())) {
                         seenB.add(brk.toUpperCase());
@@ -16613,7 +17039,7 @@
             rows.push({
                 name: (box.label || "Box").trim(),
                 subtitle: (box.subtitle || "").trim(),
-                connectors: connLabels.length > 0 ? connLabels.join(", ") : `${conns.length} conn`,
+                connectors: connLabels.length > 0 ? connLabels.join(", ") : (hideForBox ? "—" : `${conns.length} conn`),
                 breakers: breakers.length > 0 ? breakers.join(", ") : "—",
                 pinCount,
             });
@@ -16665,6 +17091,7 @@
             selection: state.selection,
             multiSelectedIds: new Set(state.multiSelectedIds),
             dimUnselectedWires: state.dimUnselectedWires,
+            hideUnpopulatedPins: state.hideUnpopulatedPins,
             searchHits: new Set(state.searchHits),
             pendingAutoConnect: state.pendingAutoConnect,
             expandedConnectorId: state.expandedConnectorId,
@@ -16683,12 +17110,15 @@
         ];
 
         const contentGroup = svgEl("g", { class: "eng-schematic-layers" });
+        const emptyConnKeys = new Set();
+        const savedBoxDims = (page.boxes || []).map((b) => ({ b, w: b.width, h: b.height }));
         let bbox = null;
 
         try {
             state.selection = null;
             state.multiSelectedIds = new Set();
             state.dimUnselectedWires = false;
+            state.hideUnpopulatedPins = Boolean(opts.hideUnconnectedPins);
             state.searchHits = new Set();
             state.pendingAutoConnect = null;
             state.expandedConnectorId = null;
@@ -16696,10 +17126,31 @@
             state._drawingRenderOpts = {
                 style: opts.style,
                 showWireSpecs: Boolean(opts.showWireSpecs),
+                hideUnconnectedPins: Boolean(opts.hideUnconnectedPins),
+                singleColumnConnectors: Boolean(opts.singleColumnConnectors),
             };
 
             pruneWireGroups(page);
             recomputePagePinIndex(page);
+            if (opts.singleColumnConnectors) {
+                for (const box of page.boxes || []) {
+                    const compactBox = Boolean(opts.hideUnconnectedPins || box.hideUnpopulatedPins);
+                    ensureBoxFitsConnectors(box, { shrinkToFit: compactBox });
+                }
+                recomputePagePinIndex(page);
+            }
+            for (const box of page.boxes || []) {
+                const hideForBox = Boolean(opts.hideUnconnectedPins || box.hideUnpopulatedPins);
+                if (!hideForBox) continue;
+                for (const conn of box.connectors || []) {
+                    const hasWired = (conn.pins || []).some(
+                        (p) => (state.pinWireCounts.get(pinKey(box.id, conn.id, p.id)) || 0) > 0
+                    );
+                    if (!hasWired) {
+                        emptyConnKeys.add(`${box.id}::${conn.id}`);
+                    }
+                }
+            }
             renderNotesLayer(page);
             renderBoxesLayer(page);
             renderWiresLayer(page);
@@ -16751,9 +17202,14 @@
             }
         } finally {
             state._drawingRenderOpts = null;
+            for (const s of savedBoxDims) {
+                s.b.width = s.w;
+                s.b.height = s.h;
+            }
             state.selection = saved.selection;
             state.multiSelectedIds = saved.multiSelectedIds;
             state.dimUnselectedWires = saved.dimUnselectedWires;
+            state.hideUnpopulatedPins = saved.hideUnpopulatedPins;
             state.searchHits = saved.searchHits;
             state.pendingAutoConnect = saved.pendingAutoConnect;
             state.expandedConnectorId = saved.expandedConnectorId;
@@ -16770,6 +17226,13 @@
         contentGroup.querySelectorAll("text").forEach((t) => {
             if (t.textContent === "🔒") t.remove();
         });
+        // When Hide Unconnected Pins is active, remove completely unwired connector shells & labels
+        if (emptyConnKeys.size > 0) {
+            contentGroup.querySelectorAll("[data-conn-id][data-conn-box-id]").forEach((el) => {
+                const key = `${el.getAttribute("data-conn-box-id")}::${el.getAttribute("data-conn-id")}`;
+                if (emptyConnKeys.has(key)) el.remove();
+            });
+        }
 
         // Namespace SVG mask IDs so multi-sheet print documents never collide
         const maskIdMap = new Map();
@@ -16835,6 +17298,7 @@
             const stripePath = nonBraid.length > 1 ? nonBraid[1] : null;
 
             if (isMono) {
+                wg.querySelectorAll(".cad-wire-casing").forEach((n) => n.remove());
                 if (braidPath) {
                     braidPath.setAttribute("stroke", "#94a3b8");
                     braidPath.setAttribute("stroke-opacity", "0.45");
@@ -16850,13 +17314,12 @@
                 }
             } else if (basePath) {
                 const baseColor = basePath.getAttribute("stroke") || "";
-                if (isLightWireColor(baseColor)) {
+                if (isLightWireColor(baseColor) && !wg.querySelector(".cad-wire-casing")) {
                     const casing = svgEl("path", {
-                        class: "cad-wire-path eng-wire-casing",
+                        class: "cad-wire-casing eng-wire-casing",
                         d: basePath.getAttribute("d") || "",
                         fill: "none",
-                        stroke: "#334155",
-                        "stroke-width": "3.4",
+                        "stroke-width": "3.0",
                     });
                     wg.insertBefore(casing, basePath);
                 }
@@ -16924,6 +17387,8 @@
             `.cad-conn-label{fill:#0f172a;font-family:${fontSans};font-size:9.5px;font-weight:700;paint-order:stroke;stroke:#ffffff;stroke-width:3.5px;stroke-linejoin:round;}`,
             `.cad-pin-circle{fill:#ffffff;stroke:#0f172a;stroke-width:1.4;}`,
             `.cad-pin-circle.has-wire{fill:${isMono ? "#e2e8f0" : "#dbeafe"};stroke:${isMono ? "#0f172a" : "#0369a1"};stroke-width:1.55;}`,
+            `.cad-pin-outer-outline{fill:none;stroke:#1e293b;stroke-opacity:0.78;stroke-width:0.8;}`,
+            `.cad-pin-outer-plain{stroke:#1e293b;stroke-opacity:0.45;stroke-width:0.7;}`,
             `.cad-pin-num{fill:#0f172a;font-family:${fontMono};font-size:7.5px;font-weight:700;}`,
             `.cad-pin-inline-lbl{fill:#334155;font-family:${fontSans};font-size:8px;font-weight:600;paint-order:stroke;stroke:#ffffff;stroke-width:3.8px;stroke-linejoin:round;}`,
             `.cad-pin-inline-num{fill:#0f172a;font-weight:700;}`,
@@ -16932,6 +17397,8 @@
             `.cad-pin-leader-dot{fill:#475569;opacity:0.65;}`,
             `.cad-pin-leader-dot.has-wire{fill:${isMono ? "#0f172a" : "#0369a1"};opacity:0.9;}`,
             `.cad-wire-path{fill:none;stroke-linecap:round;stroke-linejoin:round;}`,
+            `.cad-wire-sep-halo{fill:none;stroke:#ffffff;stroke-opacity:0.92;stroke-linecap:round;stroke-linejoin:round;}`,
+            `.cad-wire-casing{fill:none;stroke:#334155;stroke-opacity:0.62;stroke-linecap:round;stroke-linejoin:round;}`,
             `.cad-wire-group-ring{fill:rgba(148,163,184,0.1);stroke:#334155;stroke-width:1.35;}`,
             `.cad-wire-group-ring.shielded{fill:rgba(148,163,184,0.12);stroke:#0f172a;stroke-width:1.65;stroke-dasharray:4 2.5;}`,
             `.cad-wire-group-drain{fill:none;stroke:#0f172a;stroke-width:1.35;stroke-dasharray:3 2;}`,
@@ -17483,7 +17950,10 @@
         svg.appendChild(svgEl("rect", { class: "eng-paper", x: 0, y: 0, width: W, height: H }));
 
         // Determine bottom engineering band layout (Title Block, Legend, Schedule)
-        const scheduleRows = opts.showSchedule ? collectSheetScheduleRows(page) : [];
+        const connectedPinKeys = buildConnectedPinKeySet(page);
+        const scheduleRows = opts.showSchedule
+            ? collectSheetScheduleRows(page, connectedPinKeys, Boolean(opts.hideUnconnectedPins))
+            : [];
         const hasTitle = Boolean(opts.showTitleBlock);
         const hasLegend = Boolean(opts.showLegend);
         const hasSchedule = Boolean(opts.showSchedule && scheduleRows.length > 0);
@@ -17586,11 +18056,27 @@
         if (tbRect) appendEngineeringTitleBlock(svg, tbRect, page, sheetIndex, totalSheets, paper, opts, uiScale);
 
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(svg)}`;
+        let totalPins = 0;
+        let connectedPins = 0;
+        let shownPins = 0;
+        for (const b of page.boxes || []) {
+            const hideForBox = Boolean(opts.hideUnconnectedPins || b.hideUnpopulatedPins);
+            for (const c of b.connectors || []) {
+                for (const p of c.pins || []) {
+                    totalPins += 1;
+                    const isConn = connectedPinKeys.has(pinKey(b.id, c.id, p.id));
+                    if (isConn) connectedPins += 1;
+                    if (!hideForBox || isConn) shownPins += 1;
+                }
+            }
+        }
         const stats = {
             boxes: (page.boxes || []).length,
             wires: (page.wires || []).length,
             connectors: (page.boxes || []).reduce((s, b) => s + (b.connectors?.length || 0), 0),
-            pins: (page.boxes || []).reduce((s, b) => s + (b.connectors || []).reduce((ps, c) => ps + (c.pins?.length || 0), 0), 0),
+            pins: totalPins,
+            connectedPins,
+            shownPins,
         };
         return { svgEl: svg, xml, paper, stats };
     }
@@ -17605,6 +18091,8 @@
             showLegend: Boolean(document.getElementById("drawingOptLegend")?.checked),
             showWireSpecs: Boolean(document.getElementById("drawingOptWireSpecs")?.checked),
             showSchedule: Boolean(document.getElementById("drawingOptSchedule")?.checked),
+            hideUnconnectedPins: Boolean(document.getElementById("dwgOptHideUnconnected")?.checked),
+            singleColumnConnectors: Boolean(document.getElementById("dwgOptSingleColConnectors")?.checked),
             title: (document.getElementById("drawingTitleInput")?.value || "").trim() || state.project?.name || "Avionics Wiring Schematic",
             drawnBy: (document.getElementById("drawingDrawnByInput")?.value || "").trim(),
             revision: (document.getElementById("drawingRevInput")?.value || "").trim() || "Rev A",
@@ -17629,6 +18117,8 @@
         setChk("drawingOptLegend", defs.showLegend);
         setChk("drawingOptWireSpecs", defs.showWireSpecs);
         setChk("drawingOptSchedule", defs.showSchedule);
+        setChk("dwgOptHideUnconnected", defs.hideUnconnectedPins);
+        setChk("dwgOptSingleColConnectors", defs.singleColumnConnectors);
         setVal("drawingTitleInput", defs.title);
         setVal("drawingDrawnByInput", defs.drawnBy);
         setVal("drawingRevInput", defs.revision);
@@ -17638,10 +18128,16 @@
         const pages = state.project.pages || [];
         const activeIdx = Math.max(0, pages.findIndex((p) => p.id === state.activePageId));
         state.drawingExport.previewSheetIdx = activeIdx;
+        state.drawingExport.zoom = 1;
+        state.drawingExport.lastPaperSize = defs.paperSize;
 
         modal.hidden = false;
         renderDrawingExportPreview();
         requestAnimationFrame(() => {
+            if (state.drawingExport.lastResult) {
+                computeDrawingPreviewBaseFit(state.drawingExport.lastResult.paper);
+                applyDrawingPreviewZoom(state.drawingExport.zoom);
+            }
             document.getElementById("exportDrawingPdfBtn")?.focus();
         });
     }
@@ -17649,9 +18145,105 @@
     function closeDrawingExportModal() {
         const modal = document.getElementById("drawingExportModal");
         if (modal) modal.hidden = true;
+        state.drawingExport.zoom = 1;
         if (state.drawingExport.debounceTimer) {
             clearTimeout(state.drawingExport.debounceTimer);
             state.drawingExport.debounceTimer = null;
+        }
+    }
+
+    function computeDrawingPreviewBaseFit(paper) {
+        const mat = document.getElementById("drawingPreviewMat");
+        const aspect = (paper?.w || 1700) / (paper?.h || 1100);
+        const pad = 36;
+        const availW = Math.max(240, (mat && mat.clientWidth > 60 ? mat.clientWidth : 940) - pad);
+        const availH = Math.max(180, (mat && mat.clientHeight > 60 ? mat.clientHeight : 600) - pad);
+        const fitW = Math.min(availW, availH * aspect);
+        const fitH = fitW / aspect;
+        state.drawingExport.baseFitW = fitW;
+        state.drawingExport.baseFitH = fitH;
+        return { fitW, fitH };
+    }
+
+    function syncDrawingZoomControlsUi() {
+        const z = state.drawingExport.zoom || 1;
+        const isFit = z <= 1.01;
+        const pctBtn = document.getElementById("drawingZoomPctBtn");
+        const outBtn = document.getElementById("drawingZoomOutBtn");
+        const inBtn = document.getElementById("drawingZoomInBtn");
+        const fitBtn = document.getElementById("drawingZoomFitBtn");
+        const mat = document.getElementById("drawingPreviewMat");
+        if (pctBtn) pctBtn.textContent = isFit ? "Fit" : `${Math.round(z * 100)}%`;
+        if (outBtn) outBtn.disabled = isFit;
+        if (inBtn) inBtn.disabled = z >= 3.99;
+        if (fitBtn) fitBtn.disabled = isFit;
+        if (mat) mat.classList.toggle("is-zoomed", !isFit);
+    }
+
+    function applyDrawingPreviewZoom(nextZoom, anchorClient = null) {
+        const mat = document.getElementById("drawingPreviewMat");
+        const stage = document.getElementById("drawingPreviewStage");
+        const paper = state.drawingExport.lastResult?.paper;
+        if (!mat || !stage || !paper) return;
+
+        let z = Math.max(1.0, Math.min(4.0, Number(nextZoom) || 1.0));
+        if (z < 1.02) z = 1.0;
+
+        if (!state.drawingExport.baseFitW || !state.drawingExport.baseFitH) {
+            computeDrawingPreviewBaseFit(paper);
+        }
+        const { baseFitW, baseFitH } = state.drawingExport;
+
+        // Capture normalized anchor inside stage BEFORE resizing so cursor stays locked on exact text
+        let anchorRelX = 0.5;
+        let anchorRelY = 0.5;
+        let targetClientX = null;
+        let targetClientY = null;
+        const prevSr = stage.getBoundingClientRect();
+        const matRect = mat.getBoundingClientRect();
+        if (prevSr.width > 1 && prevSr.height > 1) {
+            if (anchorClient && Number.isFinite(anchorClient.clientX) && Number.isFinite(anchorClient.clientY)) {
+                targetClientX = anchorClient.clientX;
+                targetClientY = anchorClient.clientY;
+            } else {
+                targetClientX = matRect.left + matRect.width / 2;
+                targetClientY = matRect.top + matRect.height / 2;
+            }
+            anchorRelX = Math.max(0, Math.min(1, (targetClientX - prevSr.left) / prevSr.width));
+            anchorRelY = Math.max(0, Math.min(1, (targetClientY - prevSr.top) / prevSr.height));
+        }
+
+        state.drawingExport.zoom = z;
+        const newW = Math.round(baseFitW * z);
+        const newH = Math.round(baseFitH * z);
+        stage.style.width = `${newW}px`;
+        stage.style.height = `${newH}px`;
+        syncDrawingZoomControlsUi();
+
+        if (z <= 1.01) {
+            mat.scrollLeft = 0;
+            mat.scrollTop = 0;
+        } else if (targetClientX !== null && targetClientY !== null) {
+            const nextSr = stage.getBoundingClientRect();
+            const newPtX = nextSr.left + anchorRelX * nextSr.width;
+            const newPtY = nextSr.top + anchorRelY * nextSr.height;
+            mat.scrollLeft += newPtX - targetClientX;
+            mat.scrollTop += newPtY - targetClientY;
+        }
+    }
+
+    function stepDrawingPreviewZoom(dir) {
+        const stops = [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0];
+        const cur = state.drawingExport.zoom || 1.0;
+        if (dir > 0) {
+            const next = stops.find((s) => s > cur + 0.05) || 4.0;
+            applyDrawingPreviewZoom(next);
+        } else {
+            let prev = 1.0;
+            for (const s of stops) {
+                if (s < cur - 0.05) prev = s;
+            }
+            applyDrawingPreviewZoom(prev);
         }
     }
 
@@ -17680,11 +18272,18 @@
         const { pages, previewIdx } = getDrawingTargetPagesAndPreviewIndex(opts);
         if (pages.length === 0) return;
 
+        const mat = document.getElementById("drawingPreviewMat");
+        const paperChanged = Boolean(state.drawingExport.lastPaperSize && state.drawingExport.lastPaperSize !== opts.paperSize);
+        state.drawingExport.lastPaperSize = opts.paperSize;
+        if (paperChanged) state.drawingExport.zoom = 1;
+        const prevScrollLeft = !paperChanged && mat ? mat.scrollLeft : 0;
+        const prevScrollTop = !paperChanged && mat ? mat.scrollTop : 0;
+
         const page = pages[previewIdx];
         const result = buildEngineeringDrawingSvg(page, previewIdx, pages.length, opts);
         state.drawingExport.lastResult = result;
 
-        // Render responsive preview SVG inside paper frame at exact aspect ratio
+        // Render responsive vector-crisp preview SVG inside paper frame at exact aspect & zoom
         const aspect = result.paper.w / result.paper.h;
         stage.style.setProperty("--dwg-aspect", aspect.toFixed(5));
         stage.style.aspectRatio = `${result.paper.w} / ${result.paper.h}`;
@@ -17693,6 +18292,21 @@
         previewSvg.setAttribute("height", "100%");
         previewSvg.setAttribute("preserveAspectRatio", "xMidYMid meet");
         stage.replaceChildren(previewSvg);
+
+        const { fitW, fitH } = computeDrawingPreviewBaseFit(result.paper);
+        const curZoom = state.drawingExport.zoom || 1;
+        stage.style.width = `${Math.round(fitW * curZoom)}px`;
+        stage.style.height = `${Math.round(fitH * curZoom)}px`;
+        syncDrawingZoomControlsUi();
+        if (mat) {
+            if (curZoom <= 1.01) {
+                mat.scrollLeft = 0;
+                mat.scrollTop = 0;
+            } else {
+                mat.scrollLeft = prevScrollLeft;
+                mat.scrollTop = prevScrollTop;
+            }
+        }
 
         if (sheetNav) {
             const showNav = opts.scope === "all" && pages.length > 1;
@@ -17713,9 +18327,14 @@
 
         if (metaEl) {
             const styleLabel = opts.style === "monochrome" ? "Technical Monochrome (B&W)" : "Avionics Manual (Color)";
+            const pinSummary = opts.hideUnconnectedPins
+                ? `${result.stats.connectedPins} connected / ${result.stats.pins} total pins`
+                : (result.stats.shownPins < result.stats.pins
+                    ? `${result.stats.shownPins} shown / ${result.stats.pins} total pins`
+                    : `${result.stats.pins} pins`);
             metaEl.replaceChildren(
                 domEl("span", { textContent: `${result.paper.label} · ${styleLabel}` }),
-                domEl("span", { textContent: `Sheet ${previewIdx + 1}/${pages.length}: ${page.name} (${result.stats.boxes} boxes · ${result.stats.wires} wires · ${result.stats.pins} pins)` })
+                domEl("span", { textContent: `Sheet ${previewIdx + 1}/${pages.length}: ${page.name} (${result.stats.boxes} boxes · ${result.stats.wires} wires · ${pinSummary})` })
             );
         }
     }
@@ -18960,6 +19579,9 @@ ${sheetsHtml}
         document.getElementById("toggleHideUnpopulatedPinsBtn")?.addEventListener("click", () => {
             setHideUnpopulatedPins(!state.hideUnpopulatedPins);
         });
+        document.getElementById("toggleSchematicPinListBtn")?.addEventListener("click", () => {
+            toggleSchematicPinList(activePage());
+        });
         document.getElementById("toggleDimWiresBtn")?.addEventListener("click", () => {
             setDimUnselectedWires(!state.dimUnselectedWires);
         });
@@ -19032,6 +19654,8 @@ ${sheetsHtml}
             "drawingOptLegend",
             "drawingOptWireSpecs",
             "drawingOptSchedule",
+            "dwgOptHideUnconnected",
+            "dwgOptSingleColConnectors",
         ].forEach((id) => {
             document.getElementById(id)?.addEventListener("change", () => {
                 if (id === "drawingScopeSelect") {
@@ -19067,6 +19691,98 @@ ${sheetsHtml}
         document.getElementById("exportDrawingSvgBtn")?.addEventListener("click", exportDrawingSvg);
         document.getElementById("exportDrawingPngBtn")?.addEventListener("click", exportDrawingPng);
         document.getElementById("exportDrawingPdfBtn")?.addEventListener("click", exportDrawingPdf);
+
+        // Zoomable & pannable Engineering Drawing preview controls
+        document.getElementById("drawingZoomInBtn")?.addEventListener("click", () => stepDrawingPreviewZoom(1));
+        document.getElementById("drawingZoomOutBtn")?.addEventListener("click", () => stepDrawingPreviewZoom(-1));
+        document.getElementById("drawingZoomPctBtn")?.addEventListener("click", () => applyDrawingPreviewZoom(1));
+        document.getElementById("drawingZoomFitBtn")?.addEventListener("click", () => applyDrawingPreviewZoom(1));
+
+        const dwgMat = document.getElementById("drawingPreviewMat");
+        if (dwgMat) {
+            dwgMat.addEventListener("wheel", (e) => {
+                const modal = document.getElementById("drawingExportModal");
+                if (!modal || modal.hidden) return;
+                e.preventDefault();
+                const step = e.ctrlKey ? 0.012 : 0.0022;
+                const factor = Math.exp(-e.deltaY * step);
+                applyDrawingPreviewZoom((state.drawingExport.zoom || 1) * factor, {
+                    clientX: e.clientX,
+                    clientY: e.clientY,
+                });
+            }, { passive: false });
+
+            dwgMat.addEventListener("dblclick", (e) => {
+                const modal = document.getElementById("drawingExportModal");
+                if (!modal || modal.hidden) return;
+                if ((state.drawingExport.zoom || 1) <= 1.05) {
+                    applyDrawingPreviewZoom(2.25, { clientX: e.clientX, clientY: e.clientY });
+                } else {
+                    applyDrawingPreviewZoom(1);
+                }
+            });
+
+            let panState = null;
+            dwgMat.addEventListener("pointerdown", (e) => {
+                if (e.pointerType === "touch" || e.button !== 0) return;
+                if ((state.drawingExport.zoom || 1) <= 1.01) return;
+                panState = {
+                    pointerId: e.pointerId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    scrollLeft: dwgMat.scrollLeft,
+                    scrollTop: dwgMat.scrollTop,
+                };
+                dwgMat.classList.add("is-panning");
+                try { dwgMat.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+            dwgMat.addEventListener("pointermove", (e) => {
+                if (!panState || e.pointerId !== panState.pointerId) return;
+                dwgMat.scrollLeft = panState.scrollLeft - (e.clientX - panState.startX);
+                dwgMat.scrollTop = panState.scrollTop - (e.clientY - panState.startY);
+            });
+            const endMatPan = (e) => {
+                if (!panState || e.pointerId !== panState.pointerId) return;
+                panState = null;
+                dwgMat.classList.remove("is-panning");
+                try { dwgMat.releasePointerCapture(e.pointerId); } catch (_) {}
+            };
+            dwgMat.addEventListener("pointerup", endMatPan);
+            dwgMat.addEventListener("pointercancel", endMatPan);
+
+            // Two-finger pinch-to-zoom on touch screens
+            let pinchState = null;
+            dwgMat.addEventListener("touchstart", (e) => {
+                if (e.touches.length === 2) {
+                    const [t0, t1] = [e.touches[0], e.touches[1]];
+                    pinchState = {
+                        startDist: Math.max(10, Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY)),
+                        startZoom: state.drawingExport.zoom || 1,
+                    };
+                }
+            }, { passive: true });
+            dwgMat.addEventListener("touchmove", (e) => {
+                if (!pinchState || e.touches.length !== 2) return;
+                e.preventDefault();
+                const [t0, t1] = [e.touches[0], e.touches[1]];
+                const curDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+                const ratio = curDist / pinchState.startDist;
+                applyDrawingPreviewZoom(pinchState.startZoom * ratio, {
+                    clientX: (t0.clientX + t1.clientX) / 2,
+                    clientY: (t0.clientY + t1.clientY) / 2,
+                });
+            }, { passive: false });
+            dwgMat.addEventListener("touchend", (e) => {
+                if (e.touches.length < 2) pinchState = null;
+            }, { passive: true });
+        }
+
+        window.addEventListener("resize", () => {
+            const modal = document.getElementById("drawingExportModal");
+            if (!modal || modal.hidden || !state.drawingExport.lastResult) return;
+            computeDrawingPreviewBaseFit(state.drawingExport.lastResult.paper);
+            applyDrawingPreviewZoom(state.drawingExport.zoom || 1);
+        });
 
         document.getElementById("exportSvgBtn")?.addEventListener("click", () => {
             closeUserAccountMenu();

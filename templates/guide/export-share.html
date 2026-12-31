@@ -11,6 +11,7 @@
                             </ul>
                         </li>
                         <li><strong>Single Sheet or Multi-Page PDF Packet:</strong> Choose <strong>Current Sheet</strong> or <strong>All Sheets (Multi-Page PDF Packet)</strong> (with Previous/Next sheet preview buttons inside the modal and automatic <code>SHEET X OF Y</code> numbering on every page).</li>
+                        <li><strong>Zoomable &amp; Pannable Live Preview (up to 400%):</strong> Proofread pin numbers, wire specs, and title-block text at full vector sharpness before exporting—use the preview bar's <strong>−</strong> / <strong>Fit</strong> / <strong>+</strong> controls, scroll wheel / trackpad / two-finger touch pinch (cursor-anchored), click-and-drag to pan while zoomed in, or <strong>double-click</strong> any detail to jump straight to <code>225%</code> (double-click again to return to <strong>Fit</strong>). Your zoom and pan position stays locked while toggling overlays or editing Title Block fields.</li>
                         <li><strong>Configurable Engineering Overlays:</strong>
                             <div class="guide-table-wrap">
                                 <table class="guide-table">
@@ -21,6 +22,8 @@
                                         <tr><td><strong>Wire Color &amp; Symbol Legend</strong></td><td>Compact legend listing actual wire colors used on that sheet (with swatches and MIL/aviation codes such as <code>RED</code>, <code>BLK</code>, <code>WHT/BLU</code>) alongside standard symbols (Shielded Pair, Twisted Pair, Ground <code>⏚</code>, Power Bus <code>⚡</code>, Splice <code>●</code>, NC <code>✕</code>).</td></tr>
                                         <tr><td><strong>Inline Wire Specs (AWG + Color Code)</strong></td><td>Appends wire gauge and aviation color abbreviations (e.g., <code>22 WHT/BLU</code>) right onto wire callouts.</td></tr>
                                         <tr><td><strong>Component &amp; Breaker Schedule</strong></td><td>Compact table summarizing placed boxes, connectors, and breaker/fuse ratings (auto-hides on empty sheets). Layout space is strictly reserved below the diagram so the schematic never overlaps the title block, legend, or schedule.</td></tr>
+                                        <tr><td><strong>Hide Unconnected Pins</strong></td><td>Hides all unwired pins (such as <em>Not Connected</em> / <em>Not Used</em> pins) and their labels from the exported drawing while preserving every wired pin's exact physical pin number and connection—producing cleaner, simpler as-built schematics without modifying your live canvas.</td></tr>
+                                        <tr><td><strong>Single-Column Schematic Connectors</strong></td><td>Unrolls multi-row D-Sub, Molex, HD-Sub, and circular connectors into clean 1-pin-per-row schematic strips with directly aligned labels and zero wire overlaps across preview, SVG, PNG, and PDF exports (and compacts away unwired rows when paired with <strong>Hide Unconnected Pins</strong>)—without mutating your live editor canvas.</td></tr>
                                     </tbody>
                                 </table>
                             </div>
